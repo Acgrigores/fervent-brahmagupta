@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { FARM_CROPS } from '@/data/animals';
-import { BiomeId } from '@/types/game';
+import { BiomeId, FarmCropBiome } from '@/types/game';
 import { sounds } from '@/utils/soundEffects';
 import {
   ChevronDown,
@@ -17,6 +17,7 @@ import {
   Sun,
   Flame,
   Waves,
+  Store,
 } from 'lucide-react';
 
 interface BiomeTheme {
@@ -37,6 +38,22 @@ interface BiomeTheme {
 }
 
 const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
+  town: {
+    title: 'OAKVALE TOWN',
+    subtitle: 'Supply food to shops & talk to Grandma',
+    icon: Store,
+    headerBg: '#78350f',
+    headerBorderColor: '#451a03',
+    iconBg: '#92400e',
+    iconBorderColor: '#fde68a',
+    iconColor: '#fde68a',
+    titleColor: '#fde68a',
+    subtextColor: 'rgba(253, 230, 138, 0.85)',
+    panelBorderColor: '#78350f',
+    badgeBg: '#b45309',
+    badgeBorderColor: '#fde68a',
+    badgeTextColor: '#fffbeb',
+  },
   clearing: {
     title: 'CENTRAL FARM',
     subtitle: 'Save biomes to revive crops',
@@ -87,7 +104,7 @@ const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
   },
   forest: {
     title: 'FOREST',
-    subtitle: 'Canopy Apple & Berry Orchard',
+    subtitle: 'Canopy Coffee Orchard',
     icon: Trees,
     headerBg: '#14532d',
     headerBorderColor: '#052e16',
@@ -152,7 +169,7 @@ const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
 };
 
 // Biome-specific color themes for the "GO" buttons
-const BIOME_BTN_STYLES: Record<Exclude<BiomeId, 'clearing'>, {
+const BIOME_BTN_STYLES: Record<FarmCropBiome, {
   bg: string;
   borderHighlight: string;
   borderShadow: string;
@@ -269,7 +286,9 @@ export default function FarmStatusWidget() {
               >
                 {currentBiome === 'clearing'
                   ? 'Save biomes to revive crops'
-                  : `Current Biome • ${FARM_CROPS[currentBiome as Exclude<BiomeId, 'clearing'>]?.name || 'Revive Crop'}`}
+                  : currentBiome === 'town'
+                  ? 'Oakvale Town Community'
+                  : `Current Biome • ${FARM_CROPS[currentBiome as FarmCropBiome]?.name || 'Revive Crop'}`}
               </p>
             </div>
           </div>

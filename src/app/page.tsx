@@ -24,6 +24,7 @@ import DesertAquiferModal from '@/components/quests/DesertAquiferModal';
 import GamePremiseModal from '@/components/popups/GamePremiseModal';
 import CropCrisisModal from '@/components/popups/CropCrisisModal';
 import NemoLostModal from '@/components/popups/NemoLostModal';
+import TownBuildingModal from '@/components/town/TownBuildingModal';
 
 export default function Home() {
   return (
@@ -52,6 +53,7 @@ export default function Home() {
           <GamePremiseModal />
           <CropCrisisModal />
           <NemoLostModal />
+          <TownBuildingModal />
         </div>
 
         {/* Bottom Dummy Ad Banner for Eco-Sponsorship */}

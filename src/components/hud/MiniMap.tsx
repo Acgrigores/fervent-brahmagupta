@@ -24,6 +24,13 @@ export default function MiniMap() {
 
   const biomeNodes: BiomeNode[] = [
     {
+      id: 'town',
+      label: 'Town',
+      cx: 30,
+      cy: 135,
+      cropName: 'Oakvale Shops & Porch',
+    },
+    {
       id: 'lake',
       label: 'Lake',
       cx: 32,

@@ -4,7 +4,7 @@ import React from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { BiomeId } from '@/types/game';
 import { sounds } from '@/utils/soundEffects';
-import { Compass, Home, Droplets, Trees, Snowflake, Sun, Flame, Waves } from 'lucide-react';
+import { Compass, Home, Droplets, Trees, Snowflake, Sun, Flame, Waves, Store } from 'lucide-react';
 
 interface BiomeDockEntry {
   id: BiomeId;
@@ -13,9 +13,10 @@ interface BiomeDockEntry {
 }
 
 const DOCK_ENTRIES: BiomeDockEntry[] = [
+  { id: 'town', label: 'Oakvale Town', icon: <Store className="w-3.5 h-3.5 text-amber-600" /> },
   { id: 'clearing', label: 'Central Farm', icon: <Home className="w-3.5 h-3.5 text-amber-600" /> },
   { id: 'lake', label: 'Lake (Corn)', icon: <Droplets className="w-3.5 h-3.5 text-cyan-600" /> },
-  { id: 'forest', label: 'Forest (Apples)', icon: <Trees className="w-3.5 h-3.5 text-emerald-600" /> },
+  { id: 'forest', label: 'Forest (Coffee Beans)', icon: <Trees className="w-3.5 h-3.5 text-emerald-600" /> },
   { id: 'tundra', label: 'Tundra (Wheat)', icon: <Snowflake className="w-3.5 h-3.5 text-sky-600" /> },
   { id: 'grasslands', label: 'Prairie (Sunflowers)', icon: <Sun className="w-3.5 h-3.5 text-amber-600" /> },
   { id: 'desert', label: 'Desert (Melons)', icon: <Flame className="w-3.5 h-3.5 text-orange-600" /> },

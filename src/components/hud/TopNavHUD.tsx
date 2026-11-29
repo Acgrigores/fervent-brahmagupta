@@ -18,12 +18,20 @@ import {
   Sprout,
   X,
   BookOpen,
+  FlaskConical,
+  DollarSign,
 } from 'lucide-react';
 
 export default function TopNavHUD() {
   const {
     globalFlourish,
     totalCoins,
+    townMoney,
+    cropInventory,
+    testHarvestCrop,
+    testHarvestAllCrops,
+    addTownMoney,
+    townFoodSupplyPercent,
     quests,
     settings,
     updateSettings,
@@ -39,6 +47,7 @@ export default function TopNavHUD() {
   } = useGameState();
 
   const [tempApiKey, setTempApiKey] = useState(settings.geminiApiKey || '');
+  const [isTestHarvestOpen, setIsTestHarvestOpen] = useState(false);
 
   const uncompletedQuestsCount = quests.filter((q) => !q.completed).length;
 
@@ -100,6 +109,34 @@ export default function TopNavHUD() {
 
         {/* Right HUD Controls (Pixel Farm Buttons) */}
         <div className="flex items-center gap-1.5">
+          {/* Oakvale Town Cash & Food Supply */}
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[10px] font-bold shadow-inner"
+            title="Oakvale Town Cash & Town Food Supply Level"
+          >
+            <div className="flex items-center gap-0.5">
+              <DollarSign className="w-3.5 h-3.5 text-[#fde68a]" />
+              <span>${townMoney}</span>
+            </div>
+            <span className="text-[#fde68a]/60 hidden sm:inline">|</span>
+            <span className="text-[#fde68a] text-[9px] hidden sm:inline" title="Town Food Supply Level (0-100%)">
+              Food: <span className={townFoodSupplyPercent > 0 ? 'text-[#86efac]' : 'text-[#f87171]'}>{townFoodSupplyPercent}%</span>
+            </span>
+          </div>
+
+          {/* Test Harvest Menu Button */}
+          <button
+            onClick={() => {
+              sounds.playClick();
+              setIsTestHarvestOpen(!isTestHarvestOpen);
+            }}
+            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] bg-[#15803d] text-[#fffbeb] border-[#86efac] font-bold shadow-md hover:bg-[#166534]"
+            title="Open Test Harvest Menu"
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-[#fde68a]" />
+            <span className="font-extrabold text-[#fde68a] hidden md:inline">TEST HARVEST</span>
+          </button>
+
           {/* Coin Treasury Button */}
           <button
             onClick={() => {
@@ -199,6 +236,109 @@ export default function TopNavHUD() {
         </div>
       </header>
 
+      {/* Test Harvest Menu Dropdown Modal */}
+      {isTestHarvestOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-14 px-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel select-none">
+          <div className="relative w-full max-w-lg pixel-panel p-4 text-[#2e1005] bg-[#fffbf2] border-4 border-[#5c2c16] shadow-2xl">
+            <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2 mb-3">
+              <h3 className="font-pixel-heading text-xs text-[#5c2c16] flex items-center gap-2">
+                <FlaskConical className="w-4 h-4 text-[#b45309]" />
+                <span>TEST HARVEST MENU</span>
+              </h3>
+              <button
+                onClick={() => setIsTestHarvestOpen(false)}
+                className="p-1 pixel-btn-red text-[9px]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <p className="text-[9.5px] text-[#78350f] mb-3 leading-snug">
+              Click any button below to instantly harvest crops for testing the town shops (Bakery, Coffee Shop, Grocer, Diner, and Farm Supply Store):
+            </p>
+
+            {/* Individual Crop Harvest Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+              <button
+                onClick={() => testHarvestCrop('corn')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🌽 Corn</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
+              </button>
+
+              <button
+                onClick={() => testHarvestCrop('coffee_beans')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">☕ Coffee Beans</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Coffee Shop</span>
+              </button>
+
+              <button
+                onClick={() => testHarvestCrop('wheat')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🌾 Winter Wheat</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Bakery (Bread)</span>
+              </button>
+
+              <button
+                onClick={() => testHarvestCrop('sunflower')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🌻 Sunflower</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
+              </button>
+
+              <button
+                onClick={() => testHarvestCrop('melon')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🍈 Sugar Melon</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
+              </button>
+
+              <button
+                onClick={() => testHarvestCrop('rice')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🍚 Tidal Rice</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
+              </button>
+            </div>
+
+            {/* Quick All-in-One Buttons */}
+            <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t-2 border-[#5c2c16]">
+              <button
+                onClick={testHarvestAllCrops}
+                className="pixel-btn flex-1 py-2 text-[10.5px] font-bold text-amber-950 bg-[#fde68a] flex items-center justify-center gap-1.5"
+              >
+                <span>✨ HARVEST 1 OF EVERY CROP (+6)</span>
+              </button>
+              <button
+                onClick={() => {
+                  sounds.playCoin();
+                  addTownMoney(50);
+                }}
+                className="pixel-btn py-2 px-3 text-[10.5px] font-bold text-emerald-950 bg-[#bbf7d0] flex items-center justify-center gap-1"
+              >
+                <DollarSign className="w-3.5 h-3.5 text-emerald-800" />
+                <span>+$50 CASH</span>
+              </button>
+            </div>
+
+            {/* Current Inventory Summary */}
+            <div className="mt-3 p-2 bg-[#f5ebe0] border border-[#7f5539] text-[9.5px]">
+              <span className="font-bold text-[#5c2c16]">Your Current Inventory: </span>
+              <span>
+                🌾 {cropInventory.wheat} Wheat • ☕ {cropInventory.coffee_beans} Coffee • 🌽 {cropInventory.corn} Corn • 🌻 {cropInventory.sunflower} Sunflower • 🍈 {cropInventory.melon} Melon • 🍚 {cropInventory.rice} Rice • 💵 ${townMoney} Cash
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Settings Modal - Pixel Art Farm Theme with Reset Progress */}
       {isSettingsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
@@ -244,6 +384,30 @@ export default function TopNavHUD() {
                     className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
                   />
                 </div>
+              </div>
+
+              {/* Test Harvest Tools in Settings */}
+              <div className="p-3 bg-emerald-50 border-2 border-emerald-600 space-y-2">
+                <div className="font-bold text-emerald-900 text-[10px] flex items-center gap-1.5">
+                  <FlaskConical className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>TEST HARVEST TOOLS:</span>
+                </div>
+                <p className="text-[8px] text-emerald-800">Harvest crops instantly for testing Oakvale town shops:</p>
+                <div className="grid grid-cols-3 gap-1">
+                  <button type="button" onClick={() => testHarvestCrop('corn')} className="pixel-btn py-1 text-[8.5px]">🌽 +1 Corn</button>
+                  <button type="button" onClick={() => testHarvestCrop('coffee_beans')} className="pixel-btn py-1 text-[8.5px]">☕ +1 Coffee</button>
+                  <button type="button" onClick={() => testHarvestCrop('wheat')} className="pixel-btn py-1 text-[8.5px]">🌾 +1 Wheat</button>
+                  <button type="button" onClick={() => testHarvestCrop('sunflower')} className="pixel-btn py-1 text-[8.5px]">🌻 +1 Sunflwr</button>
+                  <button type="button" onClick={() => testHarvestCrop('melon')} className="pixel-btn py-1 text-[8.5px]">🍈 +1 Melon</button>
+                  <button type="button" onClick={() => testHarvestCrop('rice')} className="pixel-btn py-1 text-[8.5px]">🍚 +1 Rice</button>
+                </div>
+                <button
+                  type="button"
+                  onClick={testHarvestAllCrops}
+                  className="w-full pixel-btn py-1 text-[9px] font-bold text-emerald-950 bg-emerald-200 mt-1"
+                >
+                  ✨ HARVEST 1 OF EVERY CROP (+6)
+                </button>
               </div>
 
               {/* Reset Progress Button KEPT IN SETTINGS ONLY as requested */}

@@ -1,4 +1,4 @@
-import { AnimalId, AnimalInfo, BiomeId, Badge, Quest, CropInfo, CharityOrg } from '@/types/game';
+import { AnimalId, AnimalInfo, BiomeId, FarmCropBiome, Badge, Quest, CropInfo, CharityOrg } from '@/types/game';
 
 export const BIOMES_INFO: Record<BiomeId, {
   name: string;
@@ -9,11 +9,20 @@ export const BIOMES_INFO: Record<BiomeId, {
   charredColor: string;
   flourishColor: string;
 }> = {
+  town: {
+    name: 'Oakvale Town',
+    theme: 'Charming Urban Community in Need of Food',
+    color: '#d97706',
+    flourishDescription: 'The town is lively and flourishing! Fresh bread from the bakery, hot meals at the diner, and steaming coffee in the air.',
+    ashDescription: 'The town pantry is completely empty with no food supply. The local shops need fresh farm harvest!',
+    charredColor: '#451a03',
+    flourishColor: '#d97706',
+  },
   clearing: {
     name: 'Bayer Central Eco-Farm',
     theme: 'Community Farm Hub & 6 Failing Crops',
     color: '#ef4444',
-    flourishDescription: 'All 6 crops have burst into a bountiful harvest! Golden corn, sunflowers, apples, and wheat flourish under sunny skies.',
+    flourishDescription: 'All 6 crops have burst into a bountiful harvest! Golden corn, sunflowers, coffee beans, and wheat flourish under sunny skies.',
     ashDescription: 'Scorched earth, smoldering wildfire embers, and 6 withered crops dying from ecological crises in neighboring biomes.',
     charredColor: '#262626',
     flourishColor: '#15803d',
@@ -74,7 +83,7 @@ export const BIOMES_INFO: Record<BiomeId, {
   },
 };
 
-export const FARM_CROPS: Record<Exclude<BiomeId, 'clearing'>, CropInfo> = {
+export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
   lake: {
     biome: 'lake',
     name: 'Golden Sweet Corn',
@@ -98,24 +107,24 @@ export const FARM_CROPS: Record<Exclude<BiomeId, 'clearing'>, CropInfo> = {
   },
   forest: {
     biome: 'forest',
-    name: 'Canopy Apple & Berry Orchard',
+    name: 'Canopy Shade Coffee Orchard',
     icon: '/assets/crops/crop_flourish.png',
     deadIcon: '/assets/crops/crop_forest_dead.png',
-    crisisDescription: 'Wildfire smoke and toxic ash clouds blanket the orchard, charring the bark and suffocating blossom bees.',
-    flourishDescription: 'Wildfires prevented! Radiant ruby apples and wild berries hang from lush branches buzzing with honeybees!',
+    crisisDescription: 'Wildfire smoke and toxic ash clouds blanket the mountain coffee grove, charring the tender plants and suffocating blossom bees.',
+    flourishDescription: 'Wildfires prevented! Rich crimson coffee cherries and fragrant shade-grown arabica beans hang from lush branches buzzing with honeybees!',
     yieldMultiplier: 1.4,
     crisisHeadline: 'Suffocating Wildfire Smoke & Pollinator Blight',
-    detailedCrisisReason: 'Climate-driven wildfires and agricultural burns in the mountain canopy send heavy plumes of toxic smoke and hot ash drifting down into the farm valley. The dark smog blocks essential sunlight, halting photosynthesis, while the scorching ash burns delicate apple blossoms and suffocates wild honeybees.',
+    detailedCrisisReason: 'Climate-driven wildfires and agricultural burns in the mountain canopy send heavy plumes of toxic smoke and hot ash drifting down into the valley. The dark smog blocks essential sunlight, halting photosynthesis, while the scorching ash burns delicate white coffee blossoms and suffocates wild honeybees.',
     threatFactors: [
       'Active wildfire embers and smoke plumes drifting into the valley',
-      'Dense particulate ash blocking sunlight required for fruit growth',
-      'Suffocation of native bees and destruction of blossom pollination',
+      'Dense particulate ash blocking sunlight required for coffee cherry maturation',
+      'Suffocation of native bees and destruction of coffee blossom pollination',
     ],
     restorationSolution: 'Travel to the Cloud Forest to organize wildfire prevention brigades, petition for canopy corridors, and quench ember flare-ups.',
     guardianAnimalId: 'red_panda',
     biomeDisplayName: 'Old-Growth Canopy Forest',
-    produceIcon: '/assets/crops/produce_apple.png',
-    produceName: 'Canopy Apples',
+    produceIcon: '/assets/crops/produce_coffee.png',
+    produceName: 'Canopy Coffee Beans',
   },
   tundra: {
     biome: 'tundra',

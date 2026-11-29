@@ -1,4 +1,36 @@
-export type BiomeId = 'clearing' | 'forest' | 'lake' | 'tundra' | 'grasslands' | 'desert' | 'reefs';
+export type BiomeId = 'town' | 'clearing' | 'forest' | 'lake' | 'tundra' | 'grasslands' | 'desert' | 'reefs';
+
+export type FarmCropBiome = Exclude<BiomeId, 'clearing' | 'town'>;
+
+export type TownBuildingId = 'bakery' | 'grandma' | 'grocer' | 'diner' | 'coffee_shop' | 'farm_supply';
+
+export type CropInventoryKey = 'wheat' | 'coffee_beans' | 'corn' | 'sunflower' | 'melon' | 'rice';
+
+export type CropInventory = Record<CropInventoryKey, number>;
+
+export interface TownFoodSupply {
+  wheat: number;
+  coffee_beans: number;
+  corn: number;
+  sunflower: number;
+  melon: number;
+  rice: number;
+  breadBaked: number;
+  coffeeBrewed: number;
+  mealsServed: number;
+  groceriesStocked: number;
+  totalSupplied: number;
+}
+
+export interface FarmSupplyItem {
+  id: string;
+  name: string;
+  cost: number;
+  icon: string;
+  description: string;
+  category: 'tool' | 'boost' | 'upgrade';
+  purchased: boolean;
+}
 
 export type AnimalId = 'red_panda' | 'manatee' | 'polar_bear' | 'butterfly' | 'cheetah' | 'sea_turtle';
 

@@ -1,9 +1,81 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
-import { BiomeId, AnimalId, CoinLedger, Quest, Badge, ActionRecord, GameSettings, CropPlotState } from '@/types/game';
+import {
+  BiomeId,
+  AnimalId,
+  CoinLedger,
+  Quest,
+  Badge,
+  ActionRecord,
+  GameSettings,
+  CropPlotState,
+  FarmCropBiome,
+  TownBuildingId,
+  CropInventoryKey,
+  CropInventory,
+  TownFoodSupply,
+  FarmSupplyItem,
+} from '@/types/game';
 import { ANIMALS, INITIAL_BADGES, INITIAL_QUESTS, FARM_CROPS, CHARITIES } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
+
+export const FARM_SUPPLY_CATALOG: FarmSupplyItem[] = [
+  {
+    id: 'fertilizer',
+    name: 'Super Bio-Fertilizer',
+    cost: 40,
+    icon: '🌱',
+    description: 'Special microbial nutrient blend. Instantly matures all growing farm sprouts into harvest-ready crops!',
+    category: 'boost',
+    purchased: false,
+  },
+  {
+    id: 'speed_boots',
+    name: 'Straw Hat & Speed Boots',
+    cost: 35,
+    icon: '👢',
+    description: 'Lightweight enchanted farm boots. Permanently increases your player walking speed by 35% across town and fields!',
+    category: 'upgrade',
+    purchased: false,
+  },
+  {
+    id: 'drip_kit',
+    name: 'Precision Drip Irrigation Kit',
+    cost: 55,
+    icon: '💧',
+    description: 'High-efficiency micro-emitters. Permanently cuts farm crop regrowth time by 40% (matures much faster)!',
+    category: 'upgrade',
+    purchased: false,
+  },
+  {
+    id: 'turbo_windmill',
+    name: 'Turbo Windmill Rotor Gear',
+    cost: 50,
+    icon: '💨',
+    description: 'Precision aerogel turbine gearing. Clicking the farm eco-windmill now boosts crop growth by 30s instead of 10s!',
+    category: 'upgrade',
+    purchased: false,
+  },
+  {
+    id: 'heirloom_seeds',
+    name: 'Heritage Heirloom Seeds',
+    cost: 70,
+    icon: '🌾',
+    description: 'Rare resilient seed varieties. Harvesting crops yields +100% bonus coins and premium quality produce!',
+    category: 'upgrade',
+    purchased: false,
+  },
+  {
+    id: 'town_plaque',
+    name: 'Oakvale Town Hero Plaque',
+    cost: 100,
+    icon: '🏆',
+    description: 'Commemorative bronze town plaque. Honors your farm services to Oakvale and awards +300 Flourish Eco-Coins!',
+    category: 'upgrade',
+    purchased: false,
+  },
+];
 
 interface GameStateContextType {
   currentBiome: BiomeId;
@@ -41,17 +113,17 @@ interface GameStateContextType {
   setIsSettingsOpen: (open: boolean) => void;
   isHelpOpen: boolean;
   setIsHelpOpen: (open: boolean) => void;
-  activeCropModal: Exclude<BiomeId, 'clearing'> | null;
-  openCropModal: (biome: Exclude<BiomeId, 'clearing'>) => void;
+  activeCropModal: FarmCropBiome | null;
+  openCropModal: (biome: FarmCropBiome) => void;
   closeCropModal: () => void;
-  cropPlots: Record<Exclude<BiomeId, 'clearing'>, CropPlotState>;
-  harvestCrop: (biome: Exclude<BiomeId, 'clearing'>) => boolean;
-  fixCrop: (biome: Exclude<BiomeId, 'clearing'>) => void;
-  forceGrowCrop: (biome: Exclude<BiomeId, 'clearing'>) => void;
+  cropPlots: Record<FarmCropBiome, CropPlotState>;
+  harvestCrop: (biome: FarmCropBiome) => boolean;
+  fixCrop: (biome: FarmCropBiome) => void;
+  forceGrowCrop: (biome: FarmCropBiome) => void;
   boostGrowingCrops: (ms: number) => number;
   recentBuyerEvent: {
     id: string;
-    biome: Exclude<BiomeId, 'clearing'>;
+    biome: FarmCropBiome;
     cropName: string;
     produceIcon: string;
     coinsEarned: number;
@@ -74,6 +146,27 @@ interface GameStateContextType {
   notification: string | null;
   setNotification: (msg: string | null) => void;
   resetGame: () => void;
+
+  // Town Economy, Inventory & Shops
+  townMoney: number;
+  addTownMoney: (amount: number) => void;
+  spendTownMoney: (amount: number) => boolean;
+  cropInventory: CropInventory;
+  addCropToInventory: (cropKey: CropInventoryKey, count?: number) => void;
+  removeCropFromInventory: (cropKey: CropInventoryKey, count?: number) => boolean;
+  testHarvestCrop: (cropKey: CropInventoryKey) => void;
+  testHarvestAllCrops: () => void;
+  townFoodSupply: TownFoodSupply;
+  townFoodSupplyPercent: number;
+  sellWheatToBakery: (count?: number) => boolean;
+  sellCoffeeToCafe: (count?: number) => boolean;
+  sellProduceToGrocer: (cropKey: 'corn' | 'sunflower' | 'melon' | 'rice', count?: number) => boolean;
+  sellToDiner: (cropKey: 'corn' | 'sunflower' | 'melon' | 'rice' | 'wheat', count?: number) => boolean;
+  activeTownBuilding: TownBuildingId | null;
+  openTownBuilding: (building: TownBuildingId) => void;
+  closeTownBuilding: () => void;
+  purchasedSupplies: Record<string, boolean>;
+  buyFarmSupply: (itemId: string) => boolean;
 }
 
 const defaultCoins: CoinLedger = {
@@ -86,6 +179,7 @@ const defaultCoins: CoinLedger = {
 };
 
 const defaultRestoration: Record<BiomeId, number> = {
+  town: 100,
   clearing: 0,
   forest: 0,
   lake: 0,
@@ -95,7 +189,7 @@ const defaultRestoration: Record<BiomeId, number> = {
   reefs: 0,
 };
 
-const defaultCropPlots: Record<Exclude<BiomeId, 'clearing'>, CropPlotState> = {
+const defaultCropPlots: Record<FarmCropBiome, CropPlotState> = {
   lake: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
   forest: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
   tundra: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
@@ -105,6 +199,7 @@ const defaultCropPlots: Record<Exclude<BiomeId, 'clearing'>, CropPlotState> = {
 };
 
 const defaultBiomeTimeSpent: Record<BiomeId, number> = {
+  town: 0,
   clearing: 0,
   forest: 0,
   lake: 0,
@@ -112,6 +207,29 @@ const defaultBiomeTimeSpent: Record<BiomeId, number> = {
   grasslands: 0,
   desert: 0,
   reefs: 0,
+};
+
+const defaultInventory: CropInventory = {
+  wheat: 0,
+  coffee_beans: 0,
+  corn: 0,
+  sunflower: 0,
+  melon: 0,
+  rice: 0,
+};
+
+const defaultTownFoodSupply: TownFoodSupply = {
+  wheat: 0,
+  coffee_beans: 0,
+  corn: 0,
+  sunflower: 0,
+  melon: 0,
+  rice: 0,
+  breadBaked: 0,
+  coffeeBrewed: 0,
+  mealsServed: 0,
+  groceriesStocked: 0,
+  totalSupplied: 0,
 };
 
 const GameStateContext = createContext<GameStateContextType | undefined>(undefined);
@@ -124,13 +242,14 @@ const RESTORED_LEVEL = 80;
 const capUntilQuestDone = (restoration: Record<BiomeId, number>, quests: Quest[]) =>
   Object.fromEntries(
     (Object.keys(restoration) as BiomeId[]).map((b) => {
+      if (b === 'town') return [b, 100];
       const questDone = quests.some((q) => q.biome === b && q.completed);
       return [b, questDone ? restoration[b] : Math.min(restoration[b] || 0, RESTORED_LEVEL - 1)];
     })
   ) as Record<BiomeId, number>;
 
 export function GameStateProvider({ children }: { children: ReactNode }) {
-  const [currentBiome, setCurrentBiomeState] = useState<BiomeId>('clearing');
+  const [currentBiome, setCurrentBiomeState] = useState<BiomeId>('town');
   const [restoration, setRestoration] = useState<Record<BiomeId, number>>(defaultRestoration);
   const [coins, setCoins] = useState<CoinLedger>(defaultCoins);
   const [biomeTimeSpent, setBiomeTimeSpent] = useState<Record<BiomeId, number>>(defaultBiomeTimeSpent);
@@ -142,15 +261,22 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [activeDialogueAnimal, setActiveDialogueAnimal] = useState<AnimalId | null>(null);
   const [activeQuestModal, setActiveQuestModal] = useState<Quest['actionType'] | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
-  const [cropPlots, setCropPlots] = useState<Record<Exclude<BiomeId, 'clearing'>, CropPlotState>>(defaultCropPlots);
+  const [cropPlots, setCropPlots] = useState<Record<FarmCropBiome, CropPlotState>>(defaultCropPlots);
   const [recentBuyerEvent, setRecentBuyerEvent] = useState<{
     id: string;
-    biome: Exclude<BiomeId, 'clearing'>;
+    biome: FarmCropBiome;
     cropName: string;
     produceIcon: string;
     coinsEarned: number;
     timestamp: number;
   } | null>(null);
+
+  // Town Economy, Inventory & Food Supply
+  const [townMoney, setTownMoney] = useState<number>(20);
+  const [cropInventory, setCropInventory] = useState<CropInventory>(defaultInventory);
+  const [townFoodSupply, setTownFoodSupply] = useState<TownFoodSupply>(defaultTownFoodSupply);
+  const [purchasedSupplies, setPurchasedSupplies] = useState<Record<string, boolean>>({});
+  const [activeTownBuilding, setActiveTownBuildingState] = useState<TownBuildingId | null>(null);
 
   // Modals
   const [isProfileOpen, setIsProfileOpenState] = useState(false);
@@ -158,7 +284,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [isQuestsOpen, setIsQuestsOpenState] = useState(false);
   const [isSettingsOpen, setIsSettingsOpenState] = useState(false);
   const [isHelpOpen, setIsHelpOpenState] = useState(false);
-  const [activeCropModal, setActiveCropModalState] = useState<Exclude<BiomeId, 'clearing'> | null>(null);
+  const [activeCropModal, setActiveCropModalState] = useState<FarmCropBiome | null>(null);
   const [isPremiseOpen, setIsPremiseOpenState] = useState(false);
   const [isNemoModalOpen, setIsNemoModalOpenState] = useState(false);
   const [isNemoGuidedHome, setIsNemoGuidedHome] = useState(false);
@@ -167,7 +293,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   // Synchronous refs to prevent multiple modals opening simultaneously or on top of each other
   const activeDialogueAnimalRef = useRef<AnimalId | null>(null);
   const activeQuestModalRef = useRef<Quest['actionType'] | null>(null);
-  const activeCropModalRef = useRef<Exclude<BiomeId, 'clearing'> | null>(null);
+  const activeCropModalRef = useRef<FarmCropBiome | null>(null);
+  const activeTownBuildingRef = useRef<TownBuildingId | null>(null);
   const isProfileOpenRef = useRef(false);
   const isQuestsOpenRef = useRef(false);
   const isSettingsOpenRef = useRef(false);
@@ -178,6 +305,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   activeDialogueAnimalRef.current = activeDialogueAnimal;
   activeQuestModalRef.current = activeQuestModal;
   activeCropModalRef.current = activeCropModal;
+  activeTownBuildingRef.current = activeTownBuilding;
   isProfileOpenRef.current = isProfileOpen;
   isQuestsOpenRef.current = isQuestsOpen;
   isSettingsOpenRef.current = isSettingsOpen;
@@ -211,7 +339,25 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     isNemoModalOpen
   );
 
-  const openCropModal = useCallback((biome: Exclude<BiomeId, 'clearing'>) => {
+  const openTownBuilding = useCallback((building: TownBuildingId) => {
+    sounds.playClick();
+    activeTownBuildingRef.current = building;
+    setActiveTownBuildingState(building);
+  }, []);
+
+  const closeTownBuilding = useCallback(() => {
+    activeTownBuildingRef.current = null;
+    setActiveTownBuildingState(null);
+  }, []);
+
+  useEffect(() => {
+    if (currentBiome !== 'town') {
+      activeTownBuildingRef.current = null;
+      setActiveTownBuildingState(null);
+    }
+  }, [currentBiome]);
+
+  const openCropModal = useCallback((biome: FarmCropBiome) => {
     if (checkIsAnyPopupOpen()) return;
     sounds.playClick();
     activeCropModalRef.current = biome;
@@ -358,6 +504,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         if (parsed.cropPlots) setCropPlots(parsed.cropPlots);
         if (parsed.biomeTimeSpent) setBiomeTimeSpent(parsed.biomeTimeSpent);
         if (parsed.isNemoGuidedHome !== undefined) setIsNemoGuidedHome(parsed.isNemoGuidedHome);
+        if (parsed.townMoney !== undefined) setTownMoney(parsed.townMoney);
+        if (parsed.cropInventory) setCropInventory({ ...defaultInventory, ...parsed.cropInventory });
+        if (parsed.townFoodSupply) setTownFoodSupply({ ...defaultTownFoodSupply, ...parsed.townFoodSupply });
+        if (parsed.purchasedSupplies) setPurchasedSupplies(parsed.purchasedSupplies);
         if (parsed.settings) {
           setSettings(parsed.settings);
           sounds.setEnabled(parsed.settings.soundEnabled ?? true);
@@ -382,13 +532,17 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           actions,
           cropPlots,
           isNemoGuidedHome,
+          townMoney,
+          cropInventory,
+          townFoodSupply,
+          purchasedSupplies,
           settings,
         })
       );
     } catch (e) {
       console.warn('Could not persist game state:', e);
     }
-  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, settings]);
+  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, townMoney, cropInventory, townFoodSupply, purchasedSupplies, settings]);
 
   useEffect(() => {
     saveState();
@@ -663,7 +817,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       setCropPlots((prev) => {
         let changed = false;
         const next = { ...prev };
-        (Object.keys(next) as Array<Exclude<BiomeId, 'clearing'>>).forEach((b) => {
+        (Object.keys(next) as Array<FarmCropBiome>).forEach((b) => {
           const plot = next[b];
           const isRestored = (restoration[b] || 0) >= 80;
           if (isRestored) {
@@ -690,7 +844,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, [restoration]);
 
   // Harvest fixed crop: produces grown crop and re-plants baby sprout that takes 20 mins to grow
-  const harvestCrop = useCallback((biome: Exclude<BiomeId, 'clearing'>): boolean => {
+  const harvestCrop = useCallback((biome: FarmCropBiome): boolean => {
     const isRestored = (restoration[biome] || 0) >= 80;
     const currentPlot = cropPlots[biome];
     if (!isRestored || currentPlot.status === 'growing') {
@@ -700,6 +854,23 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     sounds.playBloom();
     const crop = FARM_CROPS[biome];
     const now = Date.now();
+
+    // Map biome to player crop inventory
+    const biomeToCropKey: Record<FarmCropBiome, CropInventoryKey> = {
+      lake: 'corn',
+      forest: 'coffee_beans',
+      tundra: 'wheat',
+      grasslands: 'sunflower',
+      desert: 'melon',
+      reefs: 'rice',
+    };
+    const cKey = biomeToCropKey[biome];
+    if (cKey) {
+      setCropInventory((prev) => ({
+        ...prev,
+        [cKey]: (prev[cKey] || 0) + 1,
+      }));
+    }
 
     setCropPlots((prev) => ({
       ...prev,
@@ -711,7 +882,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       },
     }));
 
-    setNotification(`🌾 Bountiful Harvest: Collected 1x ${crop.name}! Baby sprouts re-planted (takes 20 mins to grow).`);
+    setNotification(`🌾 Bountiful Harvest: Collected 1x ${crop.name}! Added to Inventory for Oakvale town.`);
     setTimeout(() => setNotification(null), 4000);
 
     // Trigger Buyer arrival on the farm!
@@ -727,7 +898,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return true;
   }, [restoration, cropPlots]);
 
-  const fixCrop = useCallback((biome: Exclude<BiomeId, 'clearing'>) => {
+  const fixCrop = useCallback((biome: FarmCropBiome) => {
     sounds.playBloom();
     boostRestoration(biome, 100);
     setCropPlots((prev) => ({
@@ -743,7 +914,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setNotification(null), 4000);
   }, [boostRestoration]);
 
-  const forceGrowCrop = useCallback((biome: Exclude<BiomeId, 'clearing'>) => {
+  const forceGrowCrop = useCallback((biome: FarmCropBiome) => {
     sounds.playBloom();
     setCropPlots((prev) => ({
       ...prev,
@@ -761,16 +932,16 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   // Eco-windmill boost: shaves `ms` off the remaining grow time of every restored, growing crop.
   // Returns how many crops were boosted.
   const boostGrowingCrops = useCallback((ms: number): number => {
-    const isBoostable = (b: Exclude<BiomeId, 'clearing'>, plot: CropPlotState) =>
+    const isBoostable = (b: FarmCropBiome, plot: CropPlotState) =>
       (restoration[b] || 0) >= 80 && plot.status === 'growing' && Boolean(plot.plantedAt);
 
-    const boostedCount = (Object.keys(cropPlots) as Array<Exclude<BiomeId, 'clearing'>>)
+    const boostedCount = (Object.keys(cropPlots) as Array<FarmCropBiome>)
       .filter((b) => isBoostable(b, cropPlots[b])).length;
     if (boostedCount === 0) return 0;
 
     setCropPlots((prev) => {
       const next = { ...prev };
-      (Object.keys(next) as Array<Exclude<BiomeId, 'clearing'>>).forEach((b) => {
+      (Object.keys(next) as Array<FarmCropBiome>).forEach((b) => {
         const plot = next[b];
         if (isBoostable(b, plot)) {
           next[b] = { ...plot, plantedAt: (plot.plantedAt as number) - ms };
@@ -786,6 +957,196 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const clearBuyerEvent = useCallback(() => {
     setRecentBuyerEvent(null);
   }, []);
+
+  // Town Economy Methods
+  const addTownMoney = useCallback((amount: number) => {
+    sounds.playCoin();
+    setTownMoney((prev) => prev + amount);
+  }, []);
+
+  const spendTownMoney = useCallback((amount: number): boolean => {
+    if (townMoney < amount) {
+      sounds.playBuzzer();
+      return false;
+    }
+    sounds.playCoin();
+    setTownMoney((prev) => prev - amount);
+    return true;
+  }, [townMoney]);
+
+  const addCropToInventory = useCallback((cropKey: CropInventoryKey, count: number = 1) => {
+    setCropInventory((prev) => ({
+      ...prev,
+      [cropKey]: (prev[cropKey] || 0) + count,
+    }));
+  }, []);
+
+  const removeCropFromInventory = useCallback((cropKey: CropInventoryKey, count: number = 1): boolean => {
+    if ((cropInventory[cropKey] || 0) < count) return false;
+    setCropInventory((prev) => ({
+      ...prev,
+      [cropKey]: Math.max(0, (prev[cropKey] || 0) - count),
+    }));
+    return true;
+  }, [cropInventory]);
+
+  const testHarvestCrop = useCallback((cropKey: CropInventoryKey) => {
+    sounds.playBloom();
+    setCropInventory((prev) => ({
+      ...prev,
+      [cropKey]: (prev[cropKey] || 0) + 1,
+    }));
+    const cropNames: Record<CropInventoryKey, string> = {
+      wheat: 'Glacial Winter Wheat',
+      coffee_beans: 'Canopy Coffee Beans',
+      corn: 'Golden Sweet Corn',
+      sunflower: 'Giant Sunflowers',
+      melon: 'Arid Sugar Melons',
+      rice: 'Coastal Tidal Rice',
+    };
+    setNotification(`🧪 Harvested 1x ${cropNames[cropKey]}! Added to Inventory.`);
+    setTimeout(() => setNotification(null), 3000);
+  }, []);
+
+  const testHarvestAllCrops = useCallback(() => {
+    sounds.playFanfare();
+    setCropInventory((prev) => ({
+      wheat: prev.wheat + 1,
+      coffee_beans: prev.coffee_beans + 1,
+      corn: prev.corn + 1,
+      sunflower: prev.sunflower + 1,
+      melon: prev.melon + 1,
+      rice: prev.rice + 1,
+    }));
+    setNotification(`🎉 Harvested 1x of ALL 6 crops! Added to Inventory.`);
+    setTimeout(() => setNotification(null), 3500);
+  }, []);
+
+  const townFoodSupplyPercent = Math.min(100, Math.round(townFoodSupply.totalSupplied * 5));
+
+  const sellWheatToBakery = useCallback((count: number = 1): boolean => {
+    if (cropInventory.wheat < count) return false;
+    setCropInventory((prev) => ({ ...prev, wheat: prev.wheat - count }));
+    const earned = count * 15;
+    setTownMoney((prev) => prev + earned);
+    setTownFoodSupply((prev) => ({
+      ...prev,
+      wheat: prev.wheat + count,
+      breadBaked: prev.breadBaked + count,
+      totalSupplied: prev.totalSupplied + count,
+    }));
+    sounds.playCoin();
+    setNotification(`🥖 Bakery: Sold ${count}x Wheat for $${earned}! Baker Pierre baked ${count} warm fresh loaves!`);
+    setTimeout(() => setNotification(null), 4000);
+    return true;
+  }, [cropInventory.wheat]);
+
+  const sellCoffeeToCafe = useCallback((count: number = 1): boolean => {
+    if (cropInventory.coffee_beans < count) return false;
+    setCropInventory((prev) => ({ ...prev, coffee_beans: prev.coffee_beans - count }));
+    const earned = count * 18;
+    setTownMoney((prev) => prev + earned);
+    setTownFoodSupply((prev) => ({
+      ...prev,
+      coffee_beans: prev.coffee_beans + count,
+      coffeeBrewed: prev.coffeeBrewed + count,
+      totalSupplied: prev.totalSupplied + count,
+    }));
+    sounds.playCoin();
+    setNotification(`☕ Coffee Shop: Sold ${count}x Coffee Beans for $${earned}! Barista Maya brewed ${count} fresh cups of espresso!`);
+    setTimeout(() => setNotification(null), 4000);
+    return true;
+  }, [cropInventory.coffee_beans]);
+
+  const sellProduceToGrocer = useCallback((cropKey: 'corn' | 'sunflower' | 'melon' | 'rice', count: number = 1): boolean => {
+    if ((cropInventory[cropKey] || 0) < count) return false;
+    const prices: Record<string, number> = {
+      corn: 12,
+      sunflower: 12,
+      melon: 15,
+      rice: 14,
+    };
+    const earned = count * (prices[cropKey] || 12);
+    setCropInventory((prev) => ({ ...prev, [cropKey]: prev[cropKey] - count }));
+    setTownMoney((prev) => prev + earned);
+    setTownFoodSupply((prev) => ({
+      ...prev,
+      [cropKey]: prev[cropKey] + count,
+      groceriesStocked: prev.groceriesStocked + count,
+      totalSupplied: prev.totalSupplied + count,
+    }));
+    sounds.playCoin();
+    setNotification(`🛒 Grocer: Sold ${count}x ${cropKey} for $${earned}! Arthur restocked the grocery shelves!`);
+    setTimeout(() => setNotification(null), 4000);
+    return true;
+  }, [cropInventory]);
+
+  const sellToDiner = useCallback((cropKey: 'corn' | 'sunflower' | 'melon' | 'rice' | 'wheat', count: number = 1): boolean => {
+    if ((cropInventory[cropKey] || 0) < count) return false;
+    const prices: Record<string, number> = {
+      corn: 14,
+      sunflower: 13,
+      melon: 16,
+      rice: 15,
+      wheat: 15,
+    };
+    const meals: Record<string, string> = {
+      corn: 'Golden Corn Chowder',
+      sunflower: 'Sunflower Crunch Bowl',
+      melon: 'Sweet Melon Parfait',
+      rice: 'Savory Coastal Rice Skillet',
+      wheat: 'Fluffy Country Flapjacks',
+    };
+    const earned = count * (prices[cropKey] || 14);
+    setCropInventory((prev) => ({ ...prev, [cropKey]: prev[cropKey] - count }));
+    setTownMoney((prev) => prev + earned);
+    setTownFoodSupply((prev) => ({
+      ...prev,
+      [cropKey]: prev[cropKey] + count,
+      mealsServed: prev.mealsServed + count,
+      totalSupplied: prev.totalSupplied + count,
+    }));
+    sounds.playCoin();
+    setNotification(`🍳 Diner: Sold ${count}x ${cropKey} for $${earned}! Chef Rosie cooked ${count}x ${meals[cropKey]}!`);
+    setTimeout(() => setNotification(null), 4000);
+    return true;
+  }, [cropInventory]);
+
+  const buyFarmSupply = useCallback((itemId: string): boolean => {
+    const item = FARM_SUPPLY_CATALOG.find((i) => i.id === itemId);
+    if (!item) return false;
+    if (item.category === 'upgrade' && purchasedSupplies[itemId]) {
+      setNotification(`✓ You already own this permanent upgrade!`);
+      setTimeout(() => setNotification(null), 3000);
+      return false;
+    }
+    if (townMoney < item.cost) {
+      sounds.playBuzzer();
+      setNotification(`❌ Insufficient funds! You need $${item.cost} to purchase ${item.name}.`);
+      setTimeout(() => setNotification(null), 3500);
+      return false;
+    }
+
+    sounds.playCoin();
+    sounds.playFanfare();
+    setTownMoney((prev) => prev - item.cost);
+    setPurchasedSupplies((prev) => ({ ...prev, [itemId]: true }));
+
+    // Apply immediate effect
+    if (itemId === 'fertilizer') {
+      (Object.keys(cropPlots) as Array<FarmCropBiome>).forEach((b) => {
+        forceGrowCrop(b);
+      });
+      setNotification(`🌱 Super Bio-Fertilizer applied! All growing farm sprouts instantly matured!`);
+    } else if (itemId === 'town_plaque') {
+      addCoins('grasslands', 300);
+      setNotification(`🏆 Town Hero Plaque received! +300 Flourish Eco-Coins awarded!`);
+    } else {
+      setNotification(`✨ Purchased ${item.name}! Upgrade is now active.`);
+    }
+    setTimeout(() => setNotification(null), 4000);
+    return true;
+  }, [townMoney, purchasedSupplies, cropPlots, forceGrowCrop, addCoins]);
 
   const resetGame = () => {
     try {
@@ -803,9 +1164,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setRecentBuyerEvent(null);
     setIsNemoGuidedHome(false);
     setHasInteractedWithMarlin(false);
-    setCurrentBiomeState('clearing');
+    setTownMoney(20);
+    setCropInventory(defaultInventory);
+    setTownFoodSupply(defaultTownFoodSupply);
+    setPurchasedSupplies({});
+    setCurrentBiomeState('town');
     sounds.playBloom();
-    setNotification('Game progress successfully reset to beginning! Welcome back to the Farm.');
+    setNotification('Game progress successfully reset to beginning! Welcome to Oakvale Town.');
     setTimeout(() => setNotification(null), 4000);
   };
 
@@ -873,6 +1238,27 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         notification,
         setNotification,
         resetGame,
+
+        // Town economy & shops
+        townMoney,
+        addTownMoney,
+        spendTownMoney,
+        cropInventory,
+        addCropToInventory,
+        removeCropFromInventory,
+        testHarvestCrop,
+        testHarvestAllCrops,
+        townFoodSupply,
+        townFoodSupplyPercent,
+        sellWheatToBakery,
+        sellCoffeeToCafe,
+        sellProduceToGrocer,
+        sellToDiner,
+        activeTownBuilding,
+        openTownBuilding,
+        closeTownBuilding,
+        purchasedSupplies,
+        buyFarmSupply,
       }}
     >
       {children}

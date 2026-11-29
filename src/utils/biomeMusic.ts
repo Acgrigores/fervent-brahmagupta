@@ -20,6 +20,34 @@ interface BiomeTrackConfig {
 }
 
 const BIOME_CONFIGS: Record<BiomeId, BiomeTrackConfig> = {
+  // 0. Oakvale Town: Cheerful urban cafe, acoustic guitar, bustling cozy town square
+  town: {
+    bpm: 82,
+    timbre: 'folk_piano',
+    droneFreq: 146.83, // D3
+    droneType: 'sine',
+    droneFilterFreq: 580,
+    foleyType: 'farm_morning',
+    percussionStyle: 'folk_brush',
+    chords: [
+      [55, 59, 62, 67], // Gmaj: G3, B3, D4, G4
+      [52, 55, 59, 64], // Em7:  E3, G3, B3, E4
+      [48, 55, 60, 64], // Cmaj: C3, G3, C4, E4
+      [50, 57, 62, 66], // Dmaj: D3, A3, D4, F#4
+    ],
+    bassNotes: [43, 40, 36, 38], // G2, E2, C2, D2
+    melodyEvents: [
+      [0, 67, 1.5], // G4
+      [2, 71, 1.5], // B4
+      [4, 74, 1.5], // D5
+      [6, 71, 1.0], // B4
+      [8, 69, 1.5], // A4
+      [10, 72, 1.5], // C5
+      [12, 71, 1.5], // B4
+      [14, 67, 2.0], // G4
+    ],
+  },
+
   // 1. Central Farm (Bayer Eco-Farm): Cozy pastoral folk, morning wind chimes, acoustic brush
   clearing: {
     bpm: 74,
