@@ -214,7 +214,7 @@ const BIOME_BTN_STYLES: Record<FarmCropBiome, {
 };
 
 export default function FarmStatusWidget() {
-  const { currentBiome, restoration, setCurrentBiome, openCropModal } = useGameState();
+  const { currentBiome, restoration, setCurrentBiome, openCropModal, cropPlots } = useGameState();
   // Default to collapsed when entering any biome
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -313,7 +313,8 @@ export default function FarmStatusWidget() {
           <div className="p-2 space-y-1.5 max-h-[50vh] sm:max-h-[60vh] overflow-y-auto bg-[#fcf6e8]">
             {cropKeys.map((biomeKey) => {
               const crop = FARM_CROPS[biomeKey];
-              const isFlourished = (restoration[biomeKey] || 0) >= 80;
+              const isPlanted = Boolean(cropPlots[biomeKey]?.planted);
+              const isFlourished = isPlanted && (restoration[biomeKey] || 0) >= 80;
               const isCurrentBiome = currentBiome === biomeKey;
               const btnStyle = BIOME_BTN_STYLES[biomeKey];
 
@@ -378,13 +379,21 @@ export default function FarmStatusWidget() {
                     </div>
 
                     <p className="text-[8.5px] sm:text-[9.5px] text-[#78350f] leading-relaxed break-words whitespace-normal mt-1">
-                      {isFlourished ? '✓ Thriving harvest!' : crop.crisisDescription}
+                      {!isPlanted
+                        ? 'Empty plot — buy & plant seeds to unlock this biome path.'
+                        : isFlourished
+                        ? '✓ Thriving harvest!'
+                        : crop.crisisDescription}
                     </p>
                   </div>
 
                   {/* Right: Action Button or Saved Status */}
                   <div className="flex-shrink-0 self-start mt-0.5 ml-1">
-                    {isFlourished ? (
+                    {!isPlanted ? (
+                      <span className="flex items-center gap-0.5 text-[8.5px] font-bold text-[#57534e] px-1.5 py-0.5 bg-[#e7e5e4] border border-[#a8a29e] whitespace-nowrap">
+                        <span>EMPTY</span>
+                      </span>
+                    ) : isFlourished ? (
                       <span className="flex items-center gap-0.5 text-[9px] font-bold text-[#15803d] px-1.5 py-0.5 bg-[#dcfce7] border border-[#16a34a] whitespace-nowrap">
                         <CheckCircle2 className="w-2.5 h-2.5" />
                         <span>SAVED</span>

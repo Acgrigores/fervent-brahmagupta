@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useGameState } from '@/context/GameStateContext';
+import { useGameState, CROP_SEED_CATALOG } from '@/context/GameStateContext';
 import { FARM_CROPS, ANIMALS, BIOMES_INFO } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
 import {
@@ -21,6 +21,9 @@ export default function CropCrisisModal() {
     restoration,
     setCurrentBiome,
     cropPlots,
+    ownedSeeds,
+    canCropGrow,
+    plantCropSeed,
     harvestCrop,
     forceGrowCrop,
   } = useGameState();
@@ -38,8 +41,12 @@ export default function CropCrisisModal() {
 
   const currentRestoration = restoration[activeCropModal] || 0;
   const isFlourished = currentRestoration >= 80;
-  const currentPlot = cropPlots[activeCropModal] || { status: isFlourished ? 'grown' : 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 };
-  const isGrowing = currentPlot.status === 'growing';
+  const currentPlot = cropPlots[activeCropModal] || { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 };
+  const isPlanted = Boolean(currentPlot.planted);
+  const hasSeedsInBag = Boolean(ownedSeeds[activeCropModal]);
+  const seedInfo = CROP_SEED_CATALOG.find((s) => s.biome === activeCropModal);
+  const isPrecedingGrown = seedInfo ? canCropGrow(seedInfo.precedingBiome) : true;
+  const isGrowing = isPlanted && currentPlot.status === 'growing';
   const guardianAnimal = crop.guardianAnimalId ? ANIMALS[crop.guardianAnimalId] : null;
   const biomeInfo = BIOMES_INFO[activeCropModal];
 
@@ -104,7 +111,46 @@ export default function CropCrisisModal() {
 
         {/* Scrollable Modal Body */}
         <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto text-[11.5px] leading-relaxed text-[#451a03] bg-[#fcf6e8]">
-          {/* Status Alert Banner */}
+          {!isPlanted ? (
+            <>
+              <div className="p-3 pixel-card bg-[#f5f5f4] border-[#78716c] flex items-center gap-3 text-[#292524]">
+                <div className="w-8 h-8 bg-[#e7e5e4] border border-[#a8a29e] flex items-center justify-center flex-shrink-0">
+                  <Sprout className="w-5 h-5 text-[#78716c]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-[14px] text-[#44403c] uppercase flex items-center gap-1.5">
+                    <span>🕳️ STATUS: EMPTY FARM PLOT</span>
+                  </div>
+                  <p className="text-[10.5px] text-[#57534e] mt-0.5">
+                    {hasSeedsInBag
+                      ? `You have ${seedInfo?.name || 'seeds'} in your bag! Plant them here to open the path to ${biomeInfo.name}.`
+                      : `No seeds are planted here yet. The path to ${biomeInfo.name} will open once these seeds are planted.`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 pixel-card bg-[#fef3c7] border-2 border-[#b45309] space-y-2">
+                <div className="font-bold text-[#78350f] uppercase text-[13px]">
+                  🌱 HOW TO PLANT {crop.name.toUpperCase()}:
+                </div>
+                {hasSeedsInBag ? (
+                  <p className="text-[#451a03] text-[11px] leading-relaxed">
+                    You already bought <strong>{seedInfo?.name}</strong> from Oakvale Farm Supply! Click <strong>Plant Seeds Now</strong> below to plant this plot and open the path to {biomeInfo.name}.
+                  </p>
+                ) : isPrecedingGrown ? (
+                  <p className="text-[#451a03] text-[11px] leading-relaxed">
+                    <strong>{seedInfo?.precedingCropName}</strong> can now grow! Visit <strong>Oakvale Farm Supply</strong> in town to buy <strong>{seedInfo?.name}</strong> for <strong>${seedInfo?.cost}</strong>, then return here to plant them.
+                  </p>
+                ) : (
+                  <p className="text-[#451a03] text-[11px] leading-relaxed">
+                    Seeds for <strong>{crop.name}</strong> are locked in Oakvale Farm Supply until <strong>{seedInfo?.precedingCropName}</strong> can grow on your farm!
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Status Alert Banner */}
           {isGrowing ? (
             <div className="p-3 pixel-card bg-[#fefce8] border-[#ca8a04] flex flex-col gap-2 text-[#713f12]">
               <div className="flex items-center gap-3">
@@ -213,6 +259,8 @@ export default function CropCrisisModal() {
               )}
             </p>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer Actions */}
@@ -228,7 +276,31 @@ export default function CropCrisisModal() {
           </button>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {!isFlourished ? (
+            {!isPlanted ? (
+              hasSeedsInBag ? (
+                <button
+                  onClick={() => {
+                    plantCropSeed(activeCropModal);
+                  }}
+                  className="pixel-btn-green px-5 py-2 text-[12px] font-bold flex items-center gap-1.5"
+                >
+                  <span>🌱 PLANT SEEDS NOW</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    closeCropModal();
+                    setCurrentBiome('town');
+                  }}
+                  className="pixel-btn px-4 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1.5"
+                >
+                  <span>VISIT OAKVALE FARM STORE</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )
+            ) : !isFlourished ? (
               <button
                 onClick={handleTravelToBiome}
                 className="pixel-btn px-4 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1.5"

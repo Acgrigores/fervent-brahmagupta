@@ -484,7 +484,7 @@ export default function TopNavHUD() {
                 <h4 className="font-bold text-[#78350f] uppercase">6 BIOMES & CROP CRISES:</h4>
                 <div className="space-y-1 text-[#5c2c16] text-[8.5px]">
                   <div>• <strong>Lake (West)</strong>: Mo the Manatee $\rightarrow$ Golden Corn</div>
-                  <div>• <strong>Forest (NW)</strong>: Paku the Red Panda $\rightarrow$ Canopy Apples</div>
+                  <div>• <strong>Forest (NW)</strong>: Paku the Red Panda $\rightarrow$ Canopy Coffee Beans</div>
                   <div>• <strong>Tundra (North)</strong>: Nanuk the Polar Bear $\rightarrow$ Winter Wheat</div>
                   <div>• <strong>Prairie (East)</strong>: Aura the Monarch $\rightarrow$ Sunflowers</div>
                   <div>• <strong>Desert (SE)</strong>: Zuri the Cheetah $\rightarrow$ Sugar Melons</div>

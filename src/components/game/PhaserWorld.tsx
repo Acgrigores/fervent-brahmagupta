@@ -54,7 +54,9 @@ export default function PhaserWorld() {
     setNotification,
     openProfileOnDonations,
     openTownBuilding,
-    purchasedSupplies,
+    ownedSeeds,
+    plantCropSeed,
+    isBiomePathUnlocked,
   } = useGameState();
 
   const [zoomLevel, setZoomLevel] = useState(1.38);
@@ -124,7 +126,9 @@ export default function PhaserWorld() {
     setNotification,
     openProfileOnDonations,
     openTownBuilding,
-    purchasedSupplies,
+    ownedSeeds,
+    plantCropSeed,
+    isBiomePathUnlocked,
     activeHotspotId: null as string | null,
     nearbyHotspot: null as Hotspot | null,
   });
@@ -154,7 +158,9 @@ export default function PhaserWorld() {
   stateRef.current.isHelpOpen = isHelpOpen;
   stateRef.current.isAnyPopupOpen = isAnyPopupOpen;
   stateRef.current.openTownBuilding = openTownBuilding;
-  stateRef.current.purchasedSupplies = purchasedSupplies;
+  stateRef.current.ownedSeeds = ownedSeeds;
+  stateRef.current.plantCropSeed = plantCropSeed;
+  stateRef.current.isBiomePathUnlocked = isBiomePathUnlocked;
 
   // Handle Enter key for interacting with nearby world objects; revert to normal for mini-games/modals
   useEffect(() => {
@@ -197,9 +203,17 @@ export default function PhaserWorld() {
           s.setCurrentBiome(targetHotspot.targetBiome);
         } else if (targetHotspot.type === 'crop' && targetHotspot.targetBiome && targetHotspot.targetBiome !== 'clearing' && targetHotspot.targetBiome !== 'town') {
           const b = targetHotspot.targetBiome as FarmCropBiome;
+          const plot = s.cropPlots?.[b];
+          const isPlanted = Boolean(plot?.planted);
           const isRestored = (s.restoration[b] || 0) >= 80;
-          const isBaby = s.cropPlots?.[b]?.status === 'growing';
-          if (isRestored && !isBaby) {
+          const isBaby = plot?.status === 'growing';
+          if (!isPlanted) {
+            if (s.ownedSeeds?.[b]) {
+              s.plantCropSeed(b);
+            } else {
+              s.openCropModal(b);
+            }
+          } else if (isRestored && !isBaby) {
             s.harvestCrop(b);
           } else {
             s.openCropModal(b);
@@ -238,7 +252,7 @@ export default function PhaserWorld() {
         scene.rebuildCurrentRoom(restoration);
       }
     }
-  }, [restoration, quests, globalFlourish, cropPlots, isNemoGuidedHome, hasInteractedWithMarlin]);
+  }, [restoration, quests, globalFlourish, cropPlots, ownedSeeds, isNemoGuidedHome, hasInteractedWithMarlin]);
 
   // Trigger visiting buyer walking up the path when a crop is purchased
   useEffect(() => {
@@ -373,6 +387,7 @@ export default function PhaserWorld() {
             this.load.image('crop_desert_dead', '/assets/crops/crop_desert_dead.png');
             this.load.image('crop_flourish', '/assets/crops/crop_flourish.png');
             this.load.image('crop_baby', '/assets/crops/crop_baby.png');
+            this.load.image('crop_empty_plot', '/assets/crops/crop_empty_plot.png');
             this.load.image('windmill_tower', '/assets/sprites/windmill_tower.png');
             this.load.image('windmill_blades', '/assets/sprites/windmill_blades.png');
             this.load.image('buyer', '/assets/sprites/buyer.png');
@@ -393,6 +408,7 @@ export default function PhaserWorld() {
             this.load.image('grocer', '/assets/sprites/grocer.png');
             this.load.image('diner', '/assets/sprites/diner.png');
             this.load.image('coffee_shop', '/assets/sprites/coffee_shop.png');
+            this.load.image('florist', '/assets/sprites/florist.png');
             this.load.image('farm_supply', '/assets/sprites/farm_supply.png');
             this.load.image('npc_bldg_1', '/assets/sprites/npc_bldg_1.png');
             this.load.image('npc_bldg_2', '/assets/sprites/npc_bldg_2.png');
@@ -404,10 +420,13 @@ export default function PhaserWorld() {
             this.load.image('person_barista', '/assets/sprites/person_barista.png');
             this.load.image('person_grocer', '/assets/sprites/person_grocer.png');
             this.load.image('person_diner', '/assets/sprites/person_diner.png');
+            this.load.image('person_florist', '/assets/sprites/person_florist.png');
             this.load.image('person_supply', '/assets/sprites/person_supply.png');
             this.load.image('person_customer', '/assets/sprites/person_customer.png');
             this.load.image('town_fountain', '/assets/sprites/town_fountain.png');
             this.load.image('street_lamp', '/assets/sprites/street_lamp.png');
+            this.load.image('town_bush', '/assets/sprites/town_bush.png');
+            this.load.image('farm_arrow_sign', '/assets/sprites/farm_arrow_sign.png');
             this.load.image('path_town', '/assets/paths/path_town.png');
             this.load.image('town_ground', '/assets/town_ground.png');
 
@@ -1290,77 +1309,100 @@ export default function PhaserWorld() {
             const ground = this.add.tileSprite(w / 2, h / 2, w, h, 'town_ground');
             this.worldContainer.add(ground);
 
-            // Soft darker green park lawn zones & hedge borders
-            const westParkLawn = this.add.ellipse(85, 425, 175, 450, 0x4d9b36, 0.35);
-            const southEastParkLawn = this.add.rectangle(1165, 585, 290, 170, 0x4d9b36, 0.3);
-            this.worldContainer.add([westParkLawn, southEastParkLawn]);
-
-            // 2. Single Main Cobblestone Street + Dead-End Fountain Cul-de-Sac (NO path going off left side!)
+            // 2. Clean, Even Single Main Street + Dead-End Fountain Cul-de-Sac (NO path going off left side!)
             this.pathPolygons = [
-              // Dead-End Fountain Cul-de-Sac on the West end of the road (stops at x = 140, NO left path!)
-              new Phaser.Geom.Rectangle(140, 366, 128, 128),
-              // Single Main Horizontal Cobblestone Street running East to the Farm
-              new Phaser.Geom.Rectangle(262, 396, w - 202, 68),
-              // North Storefront Sidewalk Apron connecting the contiguous shops & Grandma's yard gate
-              new Phaser.Geom.Rectangle(268, 344, 960, 54),
+              // Dead-End Fountain Cul-de-Sac on the West end of the road (stops at x = 136, NO left path!)
+              new Phaser.Geom.Rectangle(136, 368, 132, 128),
+              // Single Smooth Horizontal Main Street running East to the Farm
+              new Phaser.Geom.Rectangle(268, 396, w - 208, 72),
             ];
 
-            // Render Cobblestone Texture ONLY on the single street & fountain square
+            // Render Seamless Pebble Texture on the Road & Cul-de-Sac
             this.renderBiomePaths('path_town');
 
-            // Decorative South Sidewalk Strip for the symmetrical NPC buildings across the street
-            const southSidewalk = this.add.tileSprite(268, 464, 735, 26, 'path_town').setOrigin(0, 0).setAlpha(0.92);
-            // Subtle stone curb lines along the road
-            const northCurb = this.add.rectangle(745, 395, 965, 3, 0x57534e, 0.8);
-            const southCurb = this.add.rectangle(635, 465, 735, 3, 0x57534e, 0.8);
-            this.worldContainer.add([southSidewalk, northCurb, southCurb]);
-
-            // 3. Dead-End Fountain at the West Terminus of the Road
+            // 3. Dead-End Fountain at the West Terminus of the Road (Generated sprite + Animated Flowing Water!)
             const fountainX = 198;
             const fountainY = 426;
-            // Decorative circular stone rim around fountain dead-end
-            const fountainPlazaRim = this.add.ellipse(fountainX, fountainY + 8, 128, 92, 0x78716c, 0.35);
-            const fountainRipple = this.add.ellipse(fountainX, fountainY + 20, 125, 42, 0x67e8f9, 0.42);
-            this.tweens.add({
-              targets: fountainRipple,
-              scaleX: 1.14,
-              scaleY: 1.14,
-              alpha: { from: 0.42, to: 0.12 },
-              duration: 2000,
-              yoyo: true,
-              repeat: -1,
-            });
             const fountain = this.add.image(fountainX, fountainY, 'town_fountain');
-            fountain.setDisplaySize(124, 124);
+            fountain.setDisplaySize(130, 136);
             this.makeClickableAndGlow(fountain, () => {
               sounds.playBubble();
-              this.spawnFloatingBubble(fountainX, fountainY - 70, '⛲ Oakvale Fountain: The peaceful dead-end square at the west end of Main Street.');
-            }, { glowRadius: 135 });
-            this.worldContainer.add([fountainPlazaRim, fountainRipple, fountain]);
+              this.spawnFloatingBubble(fountainX, fountainY - 72, '⛲ Oakvale Town Fountain');
+            }, { glowRadius: 140 });
+            this.worldContainer.add(fountain);
 
-            // 4. Extra Greenery: Lush Trees, Flowering Bushes & Hedges
-            const drawFlowerBush = (bx: number, by: number, flowerCol: number) => {
-              const shadow = this.add.ellipse(bx, by + 10, 38, 14, 0x000000, 0.25);
-              const foliage1 = this.add.ellipse(bx, by, 34, 24, 0x15803d);
-              const foliage2 = this.add.ellipse(bx - 8, by + 3, 22, 18, 0x16a34a);
-              const foliage3 = this.add.ellipse(bx + 8, by + 3, 22, 18, 0x22c55e);
-              const f1 = this.add.circle(bx - 7, by - 3, 3.2, flowerCol);
-              const f2 = this.add.circle(bx + 6, by - 4, 3.2, flowerCol);
-              const f3 = this.add.circle(bx + 1, by + 4, 3.2, 0xfef08a);
-              this.worldContainer.add([shadow, foliage1, foliage2, foliage3, f1, f2, f3]);
-            };
+            // Animated Flowing Water Jets & Sparkling Basin Ripples
+            const fountainFlowTimer = this.time.addEvent({
+              delay: 140,
+              loop: true,
+              callback: () => {
+                // Spawn two water droplets arcing left & right from the top spout into the basin
+                [-1, 1].forEach((dir) => {
+                  const drop = this.add.circle(
+                    fountainX + dir * 4,
+                    fountainY - 38,
+                    Phaser.Math.FloatBetween(1.8, 2.8),
+                    Phaser.Math.RND.pick([0xe0f2fe, 0x7dd3fc, 0x38bdf8]),
+                    0.9
+                  );
+                  this.worldContainer.add(drop);
+                  const targetX = fountainX + dir * Phaser.Math.Between(22, 34);
+                  const targetY = fountainY + Phaser.Math.Between(6, 14);
+                  this.tweens.add({
+                    targets: drop,
+                    x: targetX,
+                    y: { value: targetY, ease: 'Quad.easeIn' },
+                    alpha: { from: 0.95, to: 0.1 },
+                    duration: 520,
+                    onComplete: () => {
+                      drop.destroy();
+                    },
+                  });
+                });
+              },
+            });
+            this.roomTimers.push(fountainFlowTimer);
 
-            // Lush flower bushes framing the dead-end fountain & park lawns
-            [
-              { x: 112, y: 365, c: 0xf43f5e },
-              { x: 105, y: 425, c: 0xec4899 },
-              { x: 112, y: 485, c: 0xa855f7 },
-              { x: 175, y: 342, c: 0xf43f5e },
-              { x: 175, y: 515, c: 0x38bdf8 },
-              { x: 1055, y: 520, c: 0xf43f5e },
-              { x: 1140, y: 535, c: 0xfbbf24 },
-              { x: 1235, y: 525, c: 0xec4899 },
-            ].forEach((b) => drawFlowerBush(b.x, b.y, b.c));
+            const fountainShimmerTimer = this.time.addEvent({
+              delay: 650,
+              loop: true,
+              callback: () => {
+                const rx = fountainX + Phaser.Math.Between(-30, 30);
+                const ry = fountainY + Phaser.Math.Between(4, 16);
+                const ring = this.add.ellipse(rx, ry, 8, 4, 0xffffff, 0);
+                ring.setStrokeStyle(1.2, 0xe0f2fe, 0.75);
+                this.worldContainer.add(ring);
+                this.tweens.add({
+                  targets: ring,
+                  scaleX: 2.2,
+                  scaleY: 1.8,
+                  alpha: 0,
+                  duration: 700,
+                  ease: 'Sine.easeOut',
+                  onComplete: () => ring.destroy(),
+                });
+              },
+            });
+            this.roomTimers.push(fountainShimmerTimer);
+
+            // 4. Extra Greenery: Generated Flowering Bushes & Trees (No polygon bushes!)
+            const bushPositions = [
+              { x: 112, y: 365 },
+              { x: 105, y: 428 },
+              { x: 112, y: 492 },
+              { x: 175, y: 338 },
+              { x: 175, y: 520 },
+              { x: 1015, y: 342 },
+              { x: 1128, y: 342 },
+              { x: 1055, y: 520 },
+              { x: 1140, y: 535 },
+              { x: 1235, y: 525 },
+            ];
+            bushPositions.forEach((bp) => {
+              const bush = this.add.image(bp.x, bp.y, 'town_bush');
+              bush.setDisplaySize(54, 46);
+              this.worldContainer.add(bush);
+            });
 
             const treePositions = [
               // West Green Park (Blocking off left side behind fountain with lush nature)
@@ -1373,7 +1415,7 @@ export default function PhaserWorld() {
               { x: 195, y: 615 },
               // North Canopy Behind Shops
               { x: 255, y: 135 },
-              { x: 1020, y: 125 },
+              { x: 1185, y: 225 },
               { x: 1315, y: 145 },
               // South-East Park Grove
               { x: 1085, y: 605 },
@@ -1395,9 +1437,8 @@ export default function PhaserWorld() {
             });
 
             // 5. COMMERCIAL SHOPS — Closer Together, Along One Road & On the SAME Side (North Side)!
-            // Positioned shoulder-to-shoulder from x = 340 to x = 924 at y = 262
             const shopRow: {
-              id: 'bakery' | 'coffee_shop' | 'grocer' | 'diner' | 'farm_supply';
+              id: 'bakery' | 'coffee_shop' | 'grocer' | 'diner' | 'florist' | 'farm_supply';
               sprite: string;
               x: number;
               y: number;
@@ -1409,7 +1450,7 @@ export default function PhaserWorld() {
               {
                 id: 'bakery',
                 sprite: 'bakery',
-                x: 340,
+                x: 322,
                 y: 262,
                 signLabel: 'BAKERY',
                 signBg: 0x9a3412,
@@ -1419,7 +1460,7 @@ export default function PhaserWorld() {
               {
                 id: 'coffee_shop',
                 sprite: 'coffee_shop',
-                x: 486,
+                x: 456,
                 y: 262,
                 signLabel: 'COFFEE',
                 signBg: 0x451a03,
@@ -1429,7 +1470,7 @@ export default function PhaserWorld() {
               {
                 id: 'grocer',
                 sprite: 'grocer',
-                x: 632,
+                x: 590,
                 y: 262,
                 signLabel: 'GROCER',
                 signBg: 0x14532d,
@@ -1439,7 +1480,7 @@ export default function PhaserWorld() {
               {
                 id: 'diner',
                 sprite: 'diner',
-                x: 778,
+                x: 724,
                 y: 262,
                 signLabel: 'DINER',
                 signBg: 0x991b1b,
@@ -1447,9 +1488,19 @@ export default function PhaserWorld() {
                 hotspotName: 'Enter Diner',
               },
               {
+                id: 'florist',
+                sprite: 'florist',
+                x: 858,
+                y: 262,
+                signLabel: 'FLORIST',
+                signBg: 0x0f766e,
+                signBorder: 0x99f6e4,
+                hotspotName: 'Enter Florist Shop',
+              },
+              {
                 id: 'farm_supply',
                 sprite: 'farm_supply',
-                x: 924,
+                x: 992,
                 y: 262,
                 signLabel: 'FARM SUPPLY',
                 signBg: 0x78350f,
@@ -1460,7 +1511,7 @@ export default function PhaserWorld() {
 
             shopRow.forEach((shop) => {
               const bldg = this.add.image(shop.x, shop.y, shop.sprite);
-              bldg.setDisplaySize(148, 148);
+              bldg.setDisplaySize(136, 136);
               const enterShop = () => {
                 sounds.playClick();
                 stateRef.current.openTownBuilding(shop.id);
@@ -1468,10 +1519,10 @@ export default function PhaserWorld() {
               this.makeClickableAndGlow(bldg, enterShop);
               this.worldContainer.add(bldg);
 
-              // Small sign mounted directly on the commercial building facade (no ground signposts!)
+              // Small sign mounted directly on the commercial building facade
               this.createSmallBuildingFacadeSign(
                 shop.x,
-                shop.y - 38,
+                shop.y - 36,
                 shop.signLabel,
                 shop.signBg,
                 shop.signBorder,
@@ -1490,68 +1541,21 @@ export default function PhaserWorld() {
               });
             });
 
-            // 6. GRANDMA'S COTTAGE & FENCED GREEN YARD (North Side at x = 1155, right next to the shops)
-            const yardLeft = 1028;
-            const yardRight = 1286;
-            const yardTop = 148;
-            const yardBottom = 372;
-            const yardCenterX = (yardLeft + yardRight) / 2;
-            const yardCenterY = (yardTop + yardBottom) / 2;
-
-            // Rich manicured green yard grass & garden soil border
-            const yardBorder = this.add.rectangle(yardCenterX, yardCenterY, yardRight - yardLeft + 6, yardBottom - yardTop + 6, 0x3f6212, 0.7);
-            const yardLawn = this.add.rectangle(yardCenterX, yardCenterY, yardRight - yardLeft, yardBottom - yardTop, 0x4ade80, 0.42);
-            this.worldContainer.add([yardBorder, yardLawn]);
-
-            // Garden stepping stones from sidewalk gate up to Grandma's porch
-            [362, 344, 326, 308, 290].forEach((sy, i) => {
-              const stone = this.add.ellipse(1156 + (i % 2 === 0 ? -3 : 3), sy, 22, 11, 0xd6d3d1).setStrokeStyle(1.5, 0x78716c);
-              this.worldContainer.add(stone);
-            });
-
-            // Grandma's Yard Flower Patches & Veggie Garden Bed
-            drawFlowerBush(1062, 295, 0xf43f5e);
-            drawFlowerBush(1068, 342, 0xfbbf24);
-            drawFlowerBush(1248, 300, 0xa855f7);
-            drawFlowerBush(1242, 344, 0xec4899);
-
-            // Shade tree inside Grandma's Yard
-            const grandmaTree = this.add.image(1252, 215, 'trees').setDisplaySize(78, 78).setOrigin(0.5, 0.85);
-            this.worldContainer.add(grandmaTree);
-
-            // Grandma's Cottage at the back of her yard
-            const grandmaHouse = this.add.image(1158, 215, 'grandma_porch');
-            grandmaHouse.setDisplaySize(142, 142);
+            // 6. GRANDMA'S HOUSE (Consistent with the other houses)
+            const grandmaHouse = this.add.image(1126, 262, 'grandma_porch');
+            grandmaHouse.setDisplaySize(136, 136);
             this.makeClickableAndGlow(grandmaHouse, () => {
               sounds.playClick();
               stateRef.current.openTownBuilding('grandma');
             });
             this.worldContainer.add(grandmaHouse);
 
-            // White Picket Fence enclosing Grandma's Yard (with open front gate at x = 1134..1178)
-            const fenceColor = 0xffffff;
-            const fenceOutline = 0x78350f;
-            // Side fence rails
-            this.worldContainer.add([
-              this.add.rectangle(yardLeft, yardCenterY, 5, yardBottom - yardTop, fenceColor).setStrokeStyle(1, fenceOutline),
-              this.add.rectangle(yardRight, yardCenterY, 5, yardBottom - yardTop, fenceColor).setStrokeStyle(1, fenceOutline),
-              // Front fence rails (Left of gate & Right of gate)
-              this.add.rectangle((yardLeft + 1134) / 2, yardBottom - 6, 1134 - yardLeft, 4, fenceColor).setStrokeStyle(1, fenceOutline),
-              this.add.rectangle((1178 + yardRight) / 2, yardBottom - 6, yardRight - 1178, 4, fenceColor).setStrokeStyle(1, fenceOutline),
-            ]);
-            // Individual white pickets along the front of Grandma's yard
-            for (let px = yardLeft; px <= yardRight; px += 14) {
-              if (px > 1132 && px < 1180) continue; // Open garden gate
-              const picket = this.add.rectangle(px, yardBottom - 8, 6, 22, fenceColor).setStrokeStyle(1, fenceOutline);
-              this.worldContainer.add(picket);
-            }
-
-            // FULL PERSON: Grandma Evelyn standing in her front yard!
-            const grandmaPerson = this.add.image(1112, 326, 'person_grandma');
-            grandmaPerson.setDisplaySize(46, 68);
+            // FULL PERSON: Grandma Evelyn standing right in front of her porch (stays right here when talking!)
+            const grandmaPerson = this.add.image(1126, 355, 'person_grandma');
+            grandmaPerson.setDisplaySize(38, 76).setOrigin(0.5, 1.0);
             this.tweens.add({
               targets: grandmaPerson,
-              y: { from: 326, to: 322 },
+              y: { from: 355, to: 352 },
               duration: 1300,
               yoyo: true,
               repeat: -1,
@@ -1560,56 +1564,39 @@ export default function PhaserWorld() {
             this.makeClickableAndGlow(grandmaPerson, () => {
               sounds.playClick();
               stateRef.current.openTownBuilding('grandma');
-            }, { glowRadius: 78 });
+            }, { glowRadius: 72 });
             this.worldContainer.add(grandmaPerson);
-
-            // Subtle floating speech indicator bubble above Grandma's head
-            const grandmaSpeechHint = this.add.text(1112, 282, '💬', {
-              fontSize: '13px',
-              resolution: 2,
-            }).setOrigin(0.5);
-            this.tweens.add({
-              targets: grandmaSpeechHint,
-              y: { from: 282, to: 276 },
-              duration: 950,
-              yoyo: true,
-              repeat: -1,
-            });
-            this.worldContainer.add(grandmaSpeechHint);
 
             this.registerHotspot({
               id: 'town_bldg_grandma',
               name: 'Talk to Grandma Evelyn',
-              x: 1112,
-              y: 348,
+              x: 1126,
+              y: 355,
               iconSprite: 'person_grandma',
               type: 'town_building',
               buildingId: 'grandma',
             });
 
             // 7. OTHER SIDE OF THE ROAD (South Side): Decorative NPC Buildings for Street Symmetry
-            // Placed directly opposite the 5 commercial buildings at y = 558 (non-interactive!)
             const npcBuildingKeys = ['npc_bldg_1', 'npc_bldg_2', 'npc_bldg_3', 'npc_bldg_4', 'npc_bldg_5'];
-            const npcXs = [340, 486, 632, 778, 924];
+            const npcXs = [322, 488, 654, 820, 986];
             npcXs.forEach((nx, idx) => {
-              const npcBldg = this.add.image(nx, 558, npcBuildingKeys[idx]);
-              npcBldg.setDisplaySize(148, 148);
+              const npcBldg = this.add.image(nx, 560, npcBuildingKeys[idx]);
+              npcBldg.setDisplaySize(140, 140);
               this.worldContainer.add(npcBldg);
             });
 
-            // 8. Beloved Street Lampposts Symmetrically Lining Both Sides of the Road
-            const lampXs = [266, 413, 559, 705, 851, 997, 1140, 1278];
+            // 8. Unlit Street Lampposts Spaced Further Apart & OFF the Road!
+            const lampXs = [278, 542, 806, 1070];
             lampXs.forEach((lx) => {
-              // North sidewalk lamppost
-              const nGlow = this.add.ellipse(lx, 336, 64, 64, 0xfde68a, 0.2);
-              const nLamp = this.add.image(lx, 364, 'street_lamp').setDisplaySize(44, 88);
-              // South sidewalk lamppost
-              const sGlow = this.add.ellipse(lx, 444, 64, 64, 0xfde68a, 0.2);
-              const sLamp = this.add.image(lx, 472, 'street_lamp').setDisplaySize(44, 88);
-              this.worldContainer.add([nGlow, nLamp, sGlow, sLamp]);
+              // North sidewalk lamppost (off the road, base at y = 382)
+              const nLamp = this.add.image(lx, 382, 'street_lamp').setDisplaySize(34, 86).setOrigin(0.5, 1.0);
+              // South grass/sidewalk lamppost (off the road, base at y = 496)
+              const sLamp = this.add.image(lx, 496, 'street_lamp').setDisplaySize(34, 86).setOrigin(0.5, 1.0);
+              this.worldContainer.add([nLamp, sLamp]);
             });
 
-            // 9. Eastern Road Connection to the Central Farm (No bulky wooden ground sign!)
+            // 9. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to the Central Farm
             const triggerFarm = () => {
               sounds.playClick();
               stateRef.current.setCurrentBiome('clearing');
@@ -1618,20 +1605,16 @@ export default function PhaserWorld() {
             const farmRoadContainer = this.add.container(w - 65, 430);
             const roadTile = this.add.tileSprite(15, 0, 130, 68, 'path_farm');
             roadTile.setAlpha(0.0, 1.0, 0.0, 1.0);
-            const roadArrow = this.add.text(0, 0, 'FARM →', {
-              fontSize: '10px',
-              fontStyle: 'bold',
-              fontFamily: "'Silkscreen', monospace",
-              color: '#fde68a',
-              stroke: '#2e1005',
-              strokeThickness: 2,
-              resolution: 3,
-            }).setOrigin(0.5);
-            farmRoadContainer.add([roadTile, roadArrow]);
+            farmRoadContainer.add(roadTile);
             farmRoadContainer.setSize(115, 68);
             farmRoadContainer.setInteractive({ useHandCursor: true });
             farmRoadContainer.on('pointerdown', triggerFarm);
             this.worldContainer.add(farmRoadContainer);
+
+            const farmArrowSign = this.add.image(w - 78, 395, 'farm_arrow_sign');
+            farmArrowSign.setDisplaySize(76, 88).setOrigin(0.5, 1.0);
+            this.makeClickableAndGlow(farmArrowSign, triggerFarm, { glowRadius: 96 });
+            this.worldContainer.add(farmArrowSign);
 
             this.registerHotspot({
               id: 'town_gate_farm',
@@ -1659,23 +1642,43 @@ export default function PhaserWorld() {
             lawn.setDisplaySize(w, h);
             this.worldContainer.add(lawn);
 
-            // 2. Walkable Dirt Path Network (Leading Completely OFFSCREEN)
+            // 2. Walkable Dirt Path Network (Connected core farm loop + biome exits unlocked as seeds are planted)
+            const isPlanted = (b: FarmCropBiome) => stateRef.current.isBiomePathUnlocked(b);
             this.pathPolygons = [
               // Central Main Plaza
               new Phaser.Geom.Rectangle(w / 2 - 70, 350, 140, 140),
-              // Main Horizontal Dirt Highway leading completely offscreen West & East
-              new Phaser.Geom.Rectangle(-60, 390, w + 120, 60),
-              // Main Vertical Dirt Avenue leading completely offscreen North & South
-              new Phaser.Geom.Rectangle(w / 2 - 30, -60, 60, 870),
-              // West Access Lane leading up to Forest exit
-              new Phaser.Geom.Rectangle(160, -60, 60, 500),
-              // East Access Lane leading down to Desert exit
-              new Phaser.Geom.Rectangle(w - 200, 390, 60, 420),
-              // Path leading down to Water Conservation Pledge sign where the pool was
-              new Phaser.Geom.Rectangle(w / 2 - 390, 450, 60, 160),
-              // West Town Road leading offscreen West to Oakvale Town
-              new Phaser.Geom.Rectangle(-60, 180, 240, 60),
+              // Core Horizontal Farm Avenue (connects West Town Connector to Central Plaza & East Desert/Grasslands junction)
+              new Phaser.Geom.Rectangle(160, 390, w - 300, 60),
+              // West Town Road leading offscreen West to Oakvale Town + Connector down to Main Farm Avenue
+              new Phaser.Geom.Rectangle(-60, 180, 280, 60),
+              new Phaser.Geom.Rectangle(160, 180, 60, 270),
+              // Path leading down from Main Farm Avenue to Water Conservation Pledge station
+              new Phaser.Geom.Rectangle(w / 2 - 390, 450, 60, 140),
             ];
+            if (isPlanted('lake')) {
+              // West Highway extending offscreen West to Crystal Lake
+              this.pathPolygons.push(new Phaser.Geom.Rectangle(-60, 390, 220, 60));
+            }
+            if (isPlanted('grasslands')) {
+              // East Highway extending offscreen East to Prairie Grasslands
+              this.pathPolygons.push(new Phaser.Geom.Rectangle(w - 200, 390, 260, 60));
+            }
+            if (isPlanted('tundra')) {
+              // North Avenue extending offscreen North to Glacial Tundra
+              this.pathPolygons.push(new Phaser.Geom.Rectangle(w / 2 - 30, -60, 60, 410));
+            }
+            if (isPlanted('reefs')) {
+              // South Avenue extending offscreen South to Coral Reefs
+              this.pathPolygons.push(new Phaser.Geom.Rectangle(w / 2 - 30, 490, 60, 320));
+            }
+            if (isPlanted('forest')) {
+              // North-West Lane extending offscreen North to Forest
+              this.pathPolygons.push(new Phaser.Geom.Rectangle(160, -60, 60, 240));
+            }
+            if (isPlanted('desert')) {
+              // South-East Lane extending offscreen South to Desert
+              this.pathPolygons.push(new Phaser.Geom.Rectangle(w - 200, 450, 60, 360));
+            }
 
             // Render Packed Dirt Paths
             this.renderBiomePaths('path_farm');
@@ -1934,7 +1937,7 @@ export default function PhaserWorld() {
                 sounds.playCoin();
 
                 // Produce icon flying from farm to buyer (smaller 22x22, clean generated image, no circle around it)
-                const defaultKey = `produce_${biome === 'lake' ? 'corn' : biome === 'forest' ? 'apple' : biome === 'tundra' ? 'wheat' : biome === 'grasslands' ? 'sunflower' : biome === 'desert' ? 'melon' : 'rice'}`;
+                const defaultKey = `produce_${biome === 'lake' ? 'corn' : biome === 'forest' ? 'coffee' : biome === 'tundra' ? 'wheat' : biome === 'grasslands' ? 'sunflower' : biome === 'desert' ? 'melon' : 'rice'}`;
                 const pKey = produceIconKey && this.textures.exists(produceIconKey) ? produceIconKey : defaultKey;
                 const textureToUse = this.textures.exists(pKey) ? pKey : 'crop_flourish';
                 const produceToken = this.add.image(startX, targetY - 35, textureToUse);
@@ -1984,7 +1987,7 @@ export default function PhaserWorld() {
             });
           }
 
-          // CROP FIELD: Displays Dead Picture, Baby Sprouts, or Flourishing Picture with Vintage Wooden Sign
+          // CROP FIELD: Displays Empty Plot, Dead Picture, Baby Sprouts, or Flourishing Picture with Vintage Wooden Sign
           private renderFarmCropField(
             x: number,
             y: number,
@@ -1994,13 +1997,75 @@ export default function PhaserWorld() {
           ) {
             const isRestored = (this.restorationData?.[biome] ?? stateRef.current.restoration?.[biome] ?? 0) >= 80;
             const currentPlot = stateRef.current.cropPlots?.[biome];
-            const isBaby = currentPlot?.status === 'growing';
-            const isReadyToHarvest = isRestored && !isBaby;
+            const isPlanted = Boolean(currentPlot?.planted);
+            const hasSeedsInBag = Boolean(stateRef.current.ownedSeeds?.[biome]);
+            const isBaby = isPlanted && currentPlot?.status === 'growing';
+            const isReadyToHarvest = isPlanted && isRestored && !isBaby;
 
             const container = this.add.container(x, y);
 
             // Raise crop position vertically away from the sign so they never overlap
             const cropOffsetY = -26;
+
+            if (!isPlanted) {
+              // Generated isometric empty tilled soil plot sprite
+              const emptyPlotImg = this.add.image(0, cropOffsetY + 4, 'crop_empty_plot');
+              emptyPlotImg.setDisplaySize(98, 66);
+              container.add(emptyPlotImg);
+
+              if (hasSeedsInBag) {
+                const seedBadge = this.add.text(0, cropOffsetY - 30, '🌱 PLANT SEEDS', {
+                  fontFamily: '"Press Start 2P", monospace',
+                  fontSize: '7.5px',
+                  color: '#86efac',
+                  backgroundColor: '#14532d',
+                  padding: { x: 5, y: 3 },
+                }).setOrigin(0.5);
+                container.add(seedBadge);
+              }
+
+              this.makeClickableAndGlow(emptyPlotImg, () => {
+                if (stateRef.current.ownedSeeds?.[biome]) {
+                  stateRef.current.plantCropSeed(biome);
+                } else {
+                  sounds.playClick();
+                  stateRef.current.openCropModal(biome);
+                }
+              }, { parentContainer: container, glowRadius: 110 });
+
+              this.worldContainer.add(container);
+
+              const subLabel = hasSeedsInBag ? '🌱 Click to Plant!' : '🕳️ Empty Plot';
+              const subColor = hasSeedsInBag ? '#86efac' : '#cbd5e1';
+              this.createVintageWoodenSign(
+                x,
+                y + 46,
+                cropName,
+                subLabel,
+                145,
+                28,
+                subColor,
+                () => {
+                  if (stateRef.current.ownedSeeds?.[biome]) {
+                    stateRef.current.plantCropSeed(biome);
+                  } else {
+                    sounds.playClick();
+                    stateRef.current.openCropModal(biome);
+                  }
+                },
+                'bottom'
+              );
+
+              this.currentHotspots.push({
+                id: `crop_${biome}`,
+                name: `${cropName} (${hasSeedsInBag ? 'Ready to Plant' : 'Empty Plot'})`,
+                x,
+                y: y + cropOffsetY,
+                type: 'crop',
+                targetBiome: biome,
+              });
+              return;
+            }
 
             // Real Image Sprite (Biome-specific Dead vs Baby Sprout vs Flourishing image) raised cleanly away from sign
             const deadTextureKey = this.textures.exists(`crop_${biome}_dead`) ? `crop_${biome}_dead` : 'crop_dead';
@@ -2024,7 +2089,7 @@ export default function PhaserWorld() {
                 const success = stateRef.current.harvestCrop(biome);
                 if (success) {
                   // Floating produce animation (smaller 22x22, clean generated image, no circle around it)
-                  const produceKey = `produce_${biome === 'lake' ? 'corn' : biome === 'forest' ? 'apple' : biome === 'tundra' ? 'wheat' : biome === 'grasslands' ? 'sunflower' : biome === 'desert' ? 'melon' : 'rice'}`;
+                  const produceKey = `produce_${biome === 'lake' ? 'corn' : biome === 'forest' ? 'coffee' : biome === 'tundra' ? 'wheat' : biome === 'grasslands' ? 'sunflower' : biome === 'desert' ? 'melon' : 'rice'}`;
                   if (this.textures.exists(produceKey)) {
                     const token = this.add.image(x, y - 20, produceKey).setDisplaySize(22, 22).setDepth(45);
                     this.tweens.add({
@@ -2116,13 +2181,14 @@ export default function PhaserWorld() {
           // ===============================================================
           private renderElementalBiomePortals() {
             const w = this.canvasW;
+            const isUnlocked = (b: FarmCropBiome) => stateRef.current.isBiomePathUnlocked(b);
             this.createTownRoadPortal(60, 210);
-            this.createLakeDockPortal(60, 420);
-            this.createForestGrovePortal(190, 40);
-            this.createTundraIcePortal(w / 2, 38);
-            this.createGrasslandsPrairiePortal(w - 65, 420);
-            this.createDesertOasisPortal(w - 170, 705);
-            this.createReefsAnemonePortal(w / 2, 705);
+            if (isUnlocked('lake')) this.createLakeDockPortal(60, 420);
+            if (isUnlocked('forest')) this.createForestGrovePortal(190, 40);
+            if (isUnlocked('tundra')) this.createTundraIcePortal(w / 2, 38);
+            if (isUnlocked('grasslands')) this.createGrasslandsPrairiePortal(w - 65, 420);
+            if (isUnlocked('desert')) this.createDesertOasisPortal(w - 170, 705);
+            if (isUnlocked('reefs')) this.createReefsAnemonePortal(w / 2, 705);
           }
 
           // 0. 🏘️ TOWN ROAD PORTAL (Paved cobblestone street path + wooden arch leading to Oakvale)
@@ -4310,7 +4376,7 @@ export default function PhaserWorld() {
               this.tundraIcePatch.contains(this.player.x, this.player.y);
 
             this.isSlidingOnIce = !!isOnIce;
-            const baseSpeed = stateRef.current.purchasedSupplies?.speed_boots ? 390 : this.speed;
+            const baseSpeed = this.speed;
             const currentSpeed = isOnIce ? 480 : baseSpeed;
 
             // Path constraint check & Anti-stuck recovery
@@ -4533,31 +4599,32 @@ export default function PhaserWorld() {
                   return;
                 }
               } else if (this.currentRoomId === 'clearing') {
+                const isUnlocked = (b: FarmCropBiome) => stateRef.current.isBiomePathUnlocked(b);
                 if (this.player.x <= 28 && this.player.y >= 150 && this.player.y <= 270) {
                   stateRef.current.setCurrentBiome('town');
                   return;
                 }
-                if (this.player.x <= 28) {
+                if (this.player.x <= 28 && isUnlocked('lake')) {
                   stateRef.current.setCurrentBiome('lake');
                   return;
                 }
-                if (this.player.x >= w - 28) {
+                if (this.player.x >= w - 28 && isUnlocked('grasslands')) {
                   stateRef.current.setCurrentBiome('grasslands');
                   return;
                 }
-                if (this.player.y <= 28 && this.player.x < 450) {
+                if (this.player.y <= 28 && this.player.x < 450 && isUnlocked('forest')) {
                   stateRef.current.setCurrentBiome('forest');
                   return;
                 }
-                if (this.player.y <= 28 && this.player.x >= 450) {
+                if (this.player.y <= 28 && this.player.x >= 450 && isUnlocked('tundra')) {
                   stateRef.current.setCurrentBiome('tundra');
                   return;
                 }
-                if (this.player.y >= h - 28 && this.player.x < w - 450) {
+                if (this.player.y >= h - 28 && this.player.x < w - 450 && isUnlocked('reefs')) {
                   stateRef.current.setCurrentBiome('reefs');
                   return;
                 }
-                if (this.player.y >= h - 28 && this.player.x >= w - 450) {
+                if (this.player.y >= h - 28 && this.player.x >= w - 450 && isUnlocked('desert')) {
                   stateRef.current.setCurrentBiome('desert');
                   return;
                 }
@@ -4621,6 +4688,19 @@ export default function PhaserWorld() {
               if ((this as any)._lastHotspotScreenPos !== null) {
                 (this as any)._lastHotspotScreenPos = null;
                 setHotspotScreenPosRef.current(null);
+              }
+            }
+
+            // Broadcast Grandma Evelyn's viewport coordinates so her speech bubble anchors to her in-world position
+            if (this.currentRoomId === 'town' && this.game?.canvas && typeof window !== 'undefined') {
+              const cam = this.cameras.main;
+              const rect = this.game.canvas.getBoundingClientRect();
+              const vx = Math.round(rect.left + ((1126 - cam.worldView.x) * cam.zoom) * (rect.width / this.canvasW));
+              const vy = Math.round(rect.top + ((278 - cam.worldView.y) * cam.zoom) * (rect.height / this.canvasH));
+              const prevG = (this as any)._lastGrandmaViewPos as { x: number; y: number } | null;
+              if (!prevG || prevG.x !== vx || prevG.y !== vy) {
+                (this as any)._lastGrandmaViewPos = { x: vx, y: vy };
+                window.dispatchEvent(new CustomEvent('grandma-screen-pos', { detail: { x: vx, y: vy } }));
               }
             }
           }
@@ -4881,8 +4961,8 @@ export default function PhaserWorld() {
         </button>
       </div>
 
-      {/* Proximity Interaction Prompt (Retro Pixel Art Dialog Plaque) */}
-      {activeNearbyHotspot && activeNearbyHotspot.id !== 'marlin_reef' && activeNearbyHotspot.id !== 'nemo_lost_lake' && (
+      {/* Proximity Interaction Prompt (Retro Pixel Art Dialog Plaque — excluded for town buildings) */}
+      {activeNearbyHotspot && activeNearbyHotspot.type !== 'town_building' && activeNearbyHotspot.id !== 'town_gate_farm' && activeNearbyHotspot.id !== 'marlin_reef' && activeNearbyHotspot.id !== 'nemo_lost_lake' && (
         <div
           className="absolute z-30 animate-bounce"
           style={hotspotScreenPos ? {
@@ -4907,7 +4987,12 @@ export default function PhaserWorld() {
               } else if (activeNearbyHotspot.type === 'gate' && activeNearbyHotspot.targetBiome) {
                 setCurrentBiome(activeNearbyHotspot.targetBiome);
               } else if (activeNearbyHotspot.type === 'crop' && activeNearbyHotspot.targetBiome && activeNearbyHotspot.targetBiome !== 'clearing' && activeNearbyHotspot.targetBiome !== 'town') {
-                openCropModal(activeNearbyHotspot.targetBiome as FarmCropBiome);
+                const b = activeNearbyHotspot.targetBiome as FarmCropBiome;
+                if (!cropPlots[b]?.planted && ownedSeeds[b]) {
+                  plantCropSeed(b);
+                } else {
+                  openCropModal(b);
+                }
               } else if (activeNearbyHotspot.type === 'quest' && activeNearbyHotspot.questAction) {
                 openQuestModal(activeNearbyHotspot.questAction);
               }
@@ -4932,7 +5017,6 @@ export default function PhaserWorld() {
                 {activeNearbyHotspot.name}
               </div>
               <div className="text-[9.5px] sm:text-[11px] text-[#5c2c16] font-medium">
-                {activeNearbyHotspot.type === 'town_building' && 'TAP OR ENTER TO VISIT BUILDING'}
                 {activeNearbyHotspot.type === 'animal' && 'TAP TO CHAT WITH ANIMAL'}
                 {activeNearbyHotspot.type === 'crop' && 'TAP TO INSPECT CROP HARVEST'}
                 {activeNearbyHotspot.type === 'gate' && 'TAP TO TRAVEL'}

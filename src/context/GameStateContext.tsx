@@ -15,65 +15,80 @@ import {
   CropInventoryKey,
   CropInventory,
   TownFoodSupply,
-  FarmSupplyItem,
+  CropSeedItem,
 } from '@/types/game';
 import { ANIMALS, INITIAL_BADGES, INITIAL_QUESTS, FARM_CROPS, CHARITIES } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
 
-export const FARM_SUPPLY_CATALOG: FarmSupplyItem[] = [
+export const CROP_PROGRESSION_ORDER: FarmCropBiome[] = [
+  'tundra',
+  'lake',
+  'forest',
+  'grasslands',
+  'desert',
+  'reefs',
+];
+
+export const CROP_SEED_CATALOG: CropSeedItem[] = [
   {
-    id: 'fertilizer',
-    name: 'Super Bio-Fertilizer',
+    id: 'seed_lake',
+    biome: 'lake',
+    cropKey: 'corn',
+    name: 'Golden Sweet Corn Seeds',
+    cost: 20,
+    icon: '🌽',
+    produceIcon: '/assets/crops/produce_corn.png',
+    description: 'Plant on the Lake plot to open the path to Crystal Lake.',
+    precedingBiome: 'tundra',
+    precedingCropName: 'Glacial Winter Wheat',
+  },
+  {
+    id: 'seed_forest',
+    biome: 'forest',
+    cropKey: 'coffee_beans',
+    name: 'Canopy Coffee Bean Seeds',
+    cost: 30,
+    icon: '☕',
+    produceIcon: '/assets/crops/produce_coffee.png',
+    description: 'Plant on the Forest plot to open the path to the Cloud Forest.',
+    precedingBiome: 'lake',
+    precedingCropName: 'Golden Sweet Corn',
+  },
+  {
+    id: 'seed_grasslands',
+    biome: 'grasslands',
+    cropKey: 'sunflower',
+    name: 'Giant Sunflower Seeds',
     cost: 40,
-    icon: '🌱',
-    description: 'Special microbial nutrient blend. Instantly matures all growing farm sprouts into harvest-ready crops!',
-    category: 'boost',
-    purchased: false,
+    icon: '🌻',
+    produceIcon: '/assets/crops/produce_sunflower.png',
+    description: 'Plant on the Prairie plot to open the path to the Prairie Grasslands.',
+    precedingBiome: 'forest',
+    precedingCropName: 'Canopy Coffee Beans',
   },
   {
-    id: 'speed_boots',
-    name: 'Straw Hat & Speed Boots',
-    cost: 35,
-    icon: '👢',
-    description: 'Lightweight enchanted farm boots. Permanently increases your player walking speed by 35% across town and fields!',
-    category: 'upgrade',
-    purchased: false,
-  },
-  {
-    id: 'drip_kit',
-    name: 'Precision Drip Irrigation Kit',
+    id: 'seed_desert',
+    biome: 'desert',
+    cropKey: 'melon',
+    name: 'Arid Sugar Melon Seeds',
     cost: 55,
-    icon: '💧',
-    description: 'High-efficiency micro-emitters. Permanently cuts farm crop regrowth time by 40% (matures much faster)!',
-    category: 'upgrade',
-    purchased: false,
+    icon: '🍉',
+    produceIcon: '/assets/crops/produce_melon.png',
+    description: 'Plant on the Desert plot to open the path to the Sunfire Savanna.',
+    precedingBiome: 'grasslands',
+    precedingCropName: 'Giant Sunflowers',
   },
   {
-    id: 'turbo_windmill',
-    name: 'Turbo Windmill Rotor Gear',
-    cost: 50,
-    icon: '💨',
-    description: 'Precision aerogel turbine gearing. Clicking the farm eco-windmill now boosts crop growth by 30s instead of 10s!',
-    category: 'upgrade',
-    purchased: false,
-  },
-  {
-    id: 'heirloom_seeds',
-    name: 'Heritage Heirloom Seeds',
+    id: 'seed_reefs',
+    biome: 'reefs',
+    cropKey: 'rice',
+    name: 'Coastal Tidal Rice Seeds',
     cost: 70,
     icon: '🌾',
-    description: 'Rare resilient seed varieties. Harvesting crops yields +100% bonus coins and premium quality produce!',
-    category: 'upgrade',
-    purchased: false,
-  },
-  {
-    id: 'town_plaque',
-    name: 'Oakvale Town Hero Plaque',
-    cost: 100,
-    icon: '🏆',
-    description: 'Commemorative bronze town plaque. Honors your farm services to Oakvale and awards +300 Flourish Eco-Coins!',
-    category: 'upgrade',
-    purchased: false,
+    produceIcon: '/assets/crops/produce_rice.png',
+    description: 'Plant on the Reefs plot to open the path to the Coral Barrier.',
+    precedingBiome: 'desert',
+    precedingCropName: 'Arid Sugar Melons',
   },
 ];
 
@@ -162,11 +177,15 @@ interface GameStateContextType {
   sellCoffeeToCafe: (count?: number) => boolean;
   sellProduceToGrocer: (cropKey: 'corn' | 'sunflower' | 'melon' | 'rice', count?: number) => boolean;
   sellToDiner: (cropKey: 'corn' | 'sunflower' | 'melon' | 'rice' | 'wheat', count?: number) => boolean;
+  sellSunflowersToFlorist: (count?: number) => boolean;
   activeTownBuilding: TownBuildingId | null;
   openTownBuilding: (building: TownBuildingId) => void;
   closeTownBuilding: () => void;
-  purchasedSupplies: Record<string, boolean>;
-  buyFarmSupply: (itemId: string) => boolean;
+  ownedSeeds: Partial<Record<FarmCropBiome, boolean>>;
+  canCropGrow: (biome: FarmCropBiome) => boolean;
+  isBiomePathUnlocked: (biome: BiomeId) => boolean;
+  buyCropSeed: (biome: FarmCropBiome) => boolean;
+  plantCropSeed: (biome: FarmCropBiome) => boolean;
 }
 
 const defaultCoins: CoinLedger = {
@@ -190,12 +209,12 @@ const defaultRestoration: Record<BiomeId, number> = {
 };
 
 const defaultCropPlots: Record<FarmCropBiome, CropPlotState> = {
-  lake: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  forest: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  tundra: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  grasslands: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  desert: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  reefs: { status: 'crisis', growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  tundra: { status: 'crisis', planted: true, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  lake: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  forest: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  grasslands: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  desert: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  reefs: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
 };
 
 const defaultBiomeTimeSpent: Record<BiomeId, number> = {
@@ -229,6 +248,7 @@ const defaultTownFoodSupply: TownFoodSupply = {
   coffeeBrewed: 0,
   mealsServed: 0,
   groceriesStocked: 0,
+  flowersSold: 0,
   totalSupplied: 0,
 };
 
@@ -275,7 +295,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [townMoney, setTownMoney] = useState<number>(20);
   const [cropInventory, setCropInventory] = useState<CropInventory>(defaultInventory);
   const [townFoodSupply, setTownFoodSupply] = useState<TownFoodSupply>(defaultTownFoodSupply);
-  const [purchasedSupplies, setPurchasedSupplies] = useState<Record<string, boolean>>({});
+  const [ownedSeeds, setOwnedSeeds] = useState<Partial<Record<FarmCropBiome, boolean>>>({});
   const [activeTownBuilding, setActiveTownBuildingState] = useState<TownBuildingId | null>(null);
 
   // Modals
@@ -501,13 +521,31 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         if (parsed.quests) setQuests(parsed.quests);
         if (parsed.badges) setBadges(parsed.badges);
         if (parsed.actions) setActions(parsed.actions);
-        if (parsed.cropPlots) setCropPlots(parsed.cropPlots);
+        if (parsed.cropPlots) {
+          const normalizedPlots: Record<FarmCropBiome, CropPlotState> = { ...defaultCropPlots };
+          (Object.keys(defaultCropPlots) as Array<FarmCropBiome>).forEach((b) => {
+            const savedPlot = parsed.cropPlots[b];
+            if (savedPlot) {
+              const isPlanted =
+                savedPlot.planted !== undefined
+                  ? Boolean(savedPlot.planted)
+                  : b === 'tundra' || (parsed.restoration?.[b] || 0) >= 80 || (savedPlot.harvestCount || 0) > 0;
+              normalizedPlots[b] = {
+                ...defaultCropPlots[b],
+                ...savedPlot,
+                planted: isPlanted,
+                status: isPlanted ? (savedPlot.status === 'empty' ? 'crisis' : savedPlot.status) : 'empty',
+              };
+            }
+          });
+          setCropPlots(normalizedPlots);
+        }
         if (parsed.biomeTimeSpent) setBiomeTimeSpent(parsed.biomeTimeSpent);
         if (parsed.isNemoGuidedHome !== undefined) setIsNemoGuidedHome(parsed.isNemoGuidedHome);
         if (parsed.townMoney !== undefined) setTownMoney(parsed.townMoney);
         if (parsed.cropInventory) setCropInventory({ ...defaultInventory, ...parsed.cropInventory });
         if (parsed.townFoodSupply) setTownFoodSupply({ ...defaultTownFoodSupply, ...parsed.townFoodSupply });
-        if (parsed.purchasedSupplies) setPurchasedSupplies(parsed.purchasedSupplies);
+        if (parsed.ownedSeeds) setOwnedSeeds(parsed.ownedSeeds);
         if (parsed.settings) {
           setSettings(parsed.settings);
           sounds.setEnabled(parsed.settings.soundEnabled ?? true);
@@ -535,14 +573,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           townMoney,
           cropInventory,
           townFoodSupply,
-          purchasedSupplies,
+          ownedSeeds,
           settings,
         })
       );
     } catch (e) {
       console.warn('Could not persist game state:', e);
     }
-  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, townMoney, cropInventory, townFoodSupply, purchasedSupplies, settings]);
+  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, townMoney, cropInventory, townFoodSupply, ownedSeeds, settings]);
 
   useEffect(() => {
     saveState();
@@ -819,6 +857,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         const next = { ...prev };
         (Object.keys(next) as Array<FarmCropBiome>).forEach((b) => {
           const plot = next[b];
+          if (!plot.planted) {
+            if (plot.status !== 'empty') {
+              next[b] = { ...plot, status: 'empty', plantedAt: undefined };
+              changed = true;
+            }
+            return;
+          }
           const isRestored = (restoration[b] || 0) >= 80;
           if (isRestored) {
             if (plot.status === 'growing' && plot.plantedAt) {
@@ -826,7 +871,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
                 next[b] = { ...plot, status: 'grown', plantedAt: undefined };
                 changed = true;
               }
-            } else if (plot.status === 'crisis') {
+            } else if (plot.status === 'crisis' || plot.status === 'empty') {
               next[b] = { ...plot, status: 'grown' };
               changed = true;
             }
@@ -847,7 +892,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const harvestCrop = useCallback((biome: FarmCropBiome): boolean => {
     const isRestored = (restoration[biome] || 0) >= 80;
     const currentPlot = cropPlots[biome];
-    if (!isRestored || currentPlot.status === 'growing') {
+    if (!currentPlot?.planted || !isRestored || currentPlot.status === 'growing' || currentPlot.status === 'empty') {
       return false;
     }
 
@@ -905,6 +950,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       ...prev,
       [biome]: {
         ...prev[biome],
+        planted: true,
         status: 'grown',
         plantedAt: undefined,
       },
@@ -915,6 +961,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, [boostRestoration]);
 
   const forceGrowCrop = useCallback((biome: FarmCropBiome) => {
+    if (!cropPlots[biome]?.planted) return;
     sounds.playBloom();
     setCropPlots((prev) => ({
       ...prev,
@@ -927,13 +974,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     const crop = FARM_CROPS[biome];
     setNotification(`🌱 Baby sprouts for ${crop.name} have matured into full harvest!`);
     setTimeout(() => setNotification(null), 4000);
-  }, []);
+  }, [cropPlots]);
 
   // Eco-windmill boost: shaves `ms` off the remaining grow time of every restored, growing crop.
   // Returns how many crops were boosted.
   const boostGrowingCrops = useCallback((ms: number): number => {
     const isBoostable = (b: FarmCropBiome, plot: CropPlotState) =>
-      (restoration[b] || 0) >= 80 && plot.status === 'growing' && Boolean(plot.plantedAt);
+      Boolean(plot.planted) && (restoration[b] || 0) >= 80 && plot.status === 'growing' && Boolean(plot.plantedAt);
 
     const boostedCount = (Object.keys(cropPlots) as Array<FarmCropBiome>)
       .filter((b) => isBoostable(b, cropPlots[b])).length;
@@ -1112,41 +1159,89 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return true;
   }, [cropInventory]);
 
-  const buyFarmSupply = useCallback((itemId: string): boolean => {
-    const item = FARM_SUPPLY_CATALOG.find((i) => i.id === itemId);
-    if (!item) return false;
-    if (item.category === 'upgrade' && purchasedSupplies[itemId]) {
-      setNotification(`✓ You already own this permanent upgrade!`);
+  const sellSunflowersToFlorist = useCallback((count: number = 1): boolean => {
+    if ((cropInventory.sunflower || 0) < count) return false;
+    const earned = count * 16;
+    setCropInventory((prev) => ({ ...prev, sunflower: prev.sunflower - count }));
+    setTownMoney((prev) => prev + earned);
+    setTownFoodSupply((prev) => ({
+      ...prev,
+      sunflower: prev.sunflower + count,
+      flowersSold: (prev.flowersSold || 0) + count,
+      totalSupplied: prev.totalSupplied + count,
+    }));
+    sounds.playCoin();
+    setNotification(`🌻 Florist: Sold ${count}x Sunflowers for $${earned}! Flora arranged fresh bouquets!`);
+    setTimeout(() => setNotification(null), 4000);
+    return true;
+  }, [cropInventory]);
+
+  // A crop can grow once it is planted and its biome has been restored (>= 80)
+  const canCropGrow = useCallback((biome: FarmCropBiome): boolean => {
+    return Boolean(cropPlots[biome]?.planted) && (restoration[biome] || 0) >= RESTORED_LEVEL;
+  }, [cropPlots, restoration]);
+
+  // The path to a biome exists only if that biome's seed is planted on the farm
+  const isBiomePathUnlocked = useCallback((biome: BiomeId): boolean => {
+    if (biome === 'town' || biome === 'clearing') return true;
+    return Boolean(cropPlots[biome as FarmCropBiome]?.planted);
+  }, [cropPlots]);
+
+  const buyCropSeed = useCallback((biome: FarmCropBiome): boolean => {
+    const seed = CROP_SEED_CATALOG.find((s) => s.biome === biome);
+    if (!seed) return false;
+    if (cropPlots[biome]?.planted || ownedSeeds[biome]) {
+      setNotification(`✓ You already have ${seed.name}!`);
       setTimeout(() => setNotification(null), 3000);
       return false;
     }
-    if (townMoney < item.cost) {
+    if (!canCropGrow(seed.precedingBiome)) {
       sounds.playBuzzer();
-      setNotification(`❌ Insufficient funds! You need $${item.cost} to purchase ${item.name}.`);
+      setNotification(`🔒 Restore ${seed.precedingCropName} first so it can grow before buying ${seed.name}!`);
+      setTimeout(() => setNotification(null), 4000);
+      return false;
+    }
+    if (townMoney < seed.cost) {
+      sounds.playBuzzer();
+      setNotification(`❌ Insufficient funds! You need $${seed.cost} to buy ${seed.name}.`);
       setTimeout(() => setNotification(null), 3500);
       return false;
     }
 
     sounds.playCoin();
     sounds.playFanfare();
-    setTownMoney((prev) => prev - item.cost);
-    setPurchasedSupplies((prev) => ({ ...prev, [itemId]: true }));
-
-    // Apply immediate effect
-    if (itemId === 'fertilizer') {
-      (Object.keys(cropPlots) as Array<FarmCropBiome>).forEach((b) => {
-        forceGrowCrop(b);
-      });
-      setNotification(`🌱 Super Bio-Fertilizer applied! All growing farm sprouts instantly matured!`);
-    } else if (itemId === 'town_plaque') {
-      addCoins('grasslands', 300);
-      setNotification(`🏆 Town Hero Plaque received! +300 Flourish Eco-Coins awarded!`);
-    } else {
-      setNotification(`✨ Purchased ${item.name}! Upgrade is now active.`);
-    }
-    setTimeout(() => setNotification(null), 4000);
+    setTownMoney((prev) => prev - seed.cost);
+    setOwnedSeeds((prev) => ({ ...prev, [biome]: true }));
+    setNotification(`🌱 Bought ${seed.name}! Visit the Central Farm and click the empty plot to plant it.`);
+    setTimeout(() => setNotification(null), 4500);
     return true;
-  }, [townMoney, purchasedSupplies, cropPlots, forceGrowCrop, addCoins]);
+  }, [cropPlots, ownedSeeds, canCropGrow, townMoney]);
+
+  const plantCropSeed = useCallback((biome: FarmCropBiome): boolean => {
+    if (cropPlots[biome]?.planted) return false;
+    if (!ownedSeeds[biome]) {
+      sounds.playBuzzer();
+      setNotification(`🛒 Buy seeds for ${FARM_CROPS[biome].name} at Oakvale Farm Supply first!`);
+      setTimeout(() => setNotification(null), 3500);
+      return false;
+    }
+
+    sounds.playBloom();
+    const isRestored = (restoration[biome] || 0) >= RESTORED_LEVEL;
+    setCropPlots((prev) => ({
+      ...prev,
+      [biome]: {
+        ...prev[biome],
+        planted: true,
+        status: isRestored ? 'grown' : 'crisis',
+        plantedAt: undefined,
+      },
+    }));
+    const crop = FARM_CROPS[biome];
+    setNotification(`🌱 Planted ${crop.name}! The path to ${crop.biomeDisplayName || biome} is now open!`);
+    setTimeout(() => setNotification(null), 4500);
+    return true;
+  }, [cropPlots, ownedSeeds, restoration]);
 
   const resetGame = () => {
     try {
@@ -1167,7 +1262,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTownMoney(20);
     setCropInventory(defaultInventory);
     setTownFoodSupply(defaultTownFoodSupply);
-    setPurchasedSupplies({});
+    setOwnedSeeds({});
     setCurrentBiomeState('town');
     sounds.playBloom();
     setNotification('Game progress successfully reset to beginning! Welcome to Oakvale Town.');
@@ -1254,11 +1349,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         sellCoffeeToCafe,
         sellProduceToGrocer,
         sellToDiner,
+        sellSunflowersToFlorist,
         activeTownBuilding,
         openTownBuilding,
         closeTownBuilding,
-        purchasedSupplies,
-        buyFarmSupply,
+        ownedSeeds,
+        canCropGrow,
+        isBiomePathUnlocked,
+        buyCropSeed,
+        plantCropSeed,
       }}
     >
       {children}

@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useGameState, FARM_SUPPLY_CATALOG } from '@/context/GameStateContext';
+import { useGameState, CROP_SEED_CATALOG } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
 import {
   ArrowLeft,
   X,
-  CheckCircle2,
   MessageCircle,
   DoorOpen,
 } from 'lucide-react';
@@ -23,25 +22,41 @@ export default function TownBuildingModal() {
     sellCoffeeToCafe,
     sellProduceToGrocer,
     sellToDiner,
-    purchasedSupplies,
-    buyFarmSupply,
-    setCurrentBiome,
+    sellSunflowersToFlorist,
+    cropPlots,
+    ownedSeeds,
+    canCropGrow,
+    buyCropSeed,
     testHarvestCrop,
     addTownMoney,
   } = useGameState();
 
-  // Which person inside the current shop (or Grandma on the street) has their speech bubble open
   const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | 'customer' | null>(null);
   const [grandmaDialogStep, setGrandmaDialogStep] = useState<number>(0);
   const [cookieGiven, setCookieGiven] = useState(false);
-  // Player avatar walking position inside the shop floor (percentage x, y)
+  const [grandmaScreenPos, setGrandmaScreenPos] = useState<{ x: number; y: number }>({
+    x: 980,
+    y: 250,
+  });
+
   const [farmerPos, setFarmerPos] = useState<{ x: number; y: number; flip: boolean }>({
     x: 42,
     y: 78,
     flip: false,
   });
 
-  // Reset farmer position when entering a new building; for Grandma on street, open her bubble immediately
+  // Listen to Grandma's in-world viewport coordinates so she stays where she is
+  useEffect(() => {
+    const onGrandmaPos = (e: Event) => {
+      const detail = (e as CustomEvent<{ x: number; y: number }>).detail;
+      if (detail) {
+        setGrandmaScreenPos(detail);
+      }
+    };
+    window.addEventListener('grandma-screen-pos', onGrandmaPos);
+    return () => window.removeEventListener('grandma-screen-pos', onGrandmaPos);
+  }, []);
+
   useEffect(() => {
     if (activeTownBuilding === 'grandma') {
       setActiveSpeaker('shopkeeper');
@@ -53,117 +68,99 @@ export default function TownBuildingModal() {
 
   if (!activeTownBuilding) return null;
 
+  // Grandma dialogue focused purely on Oakvale Town & her stories (no instructions telling the user where to go!)
   const grandmaDialogues = [
-    "Oh, hello sweetheart! Welcome to my front yard. Our poor little Oakvale Town has empty shelves in every shop—not a single loaf of bread at Pierre's Bakery or a cup of coffee at Maya's Café!",
-    "Long ago, the Central Farm just east down Main Street fed everybody in town. Then pollution and ecological crises hit the 6 surrounding biomes, and the farm's crops withered away...",
-    "Pierre needs Glacial Winter Wheat for his bread oven, Maya needs Canopy Coffee Beans, and Arthur & Rosie at the Grocer and Diner need Corn, Melons, Rice, and Sunflowers!",
-    "When you supply crops to the town shops, they'll pay you Town Cash ($). Take that cash to Hank at the Farm Supply Store for Speed Boots and Super Bio-Fertilizer!",
+    "Oh, hello dearie! It's so lovely to see a friendly face in Oakvale. Look how quiet our little street has been—not a single warm loaf in Pierre's bakery window yet.",
+    "I still remember when the aroma of fresh winter-wheat bread and roasted Canopy coffee drifted down Main Street every morning. Everyone used to gather by the fountain!",
+    "Oh! I almost forgot—I baked one last batch of oatmeal cookies with the very last bit of flour in my pantry. Would you like one, sweetheart?",
+    "Whenever the shops have fresh wheat, coffee beans, corn, melons, rice, and sunflowers again, Oakvale will be bustling like old times!",
   ];
 
   // ============================================================================
-  // 1. GRANDMA EVELYN ON THE STREET (IN-WORLD SPEECH BUBBLE COMING OUT OF HER!)
+  // 1. GRANDMA EVELYN: STAYS RIGHT WHERE SHE IS IN OAKVALE TOWN
+  // Classic rounded game speech bubble anchored directly above her, with
+  // external action popups (like "Take Cookie") that vanish once completed!
   // ============================================================================
   if (activeTownBuilding === 'grandma') {
+    const clampedLeft = `clamp(16px, calc(${grandmaScreenPos.x}px - 175px), calc(100vw - 366px))`;
+    const clampedTop = `clamp(64px, calc(${grandmaScreenPos.y}px - 185px), calc(100vh - 230px))`;
+
     return (
-      <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-end pr-6 sm:pr-16 pb-16 font-pixel">
-        {/* Speech Bubble Anchored Directly to Full-Body Grandma Evelyn */}
-        <div className="pointer-events-auto relative flex flex-col items-center max-w-md animate-in fade-in zoom-in-95 duration-150">
-          {/* Speech Bubble Box */}
-          <div className="relative bg-[#fffbeb] text-[#2e1005] border-4 border-[#2e1005] p-4 shadow-[6px_6px_0px_#2e1005] w-[340px] sm:w-[390px]">
-            {/* Close X */}
+      <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
+        <div
+          style={{ left: clampedLeft, top: clampedTop }}
+          className="pointer-events-auto fixed w-[340px] sm:w-[355px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+        >
+          {/* Classic Rounded Game Speech Bubble */}
+          <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
+            {/* Rounded Name Pill tucked on top-left edge (classic cozy RPG style) */}
+            <div className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full bg-[#7e22ce] text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm">
+              Grandma Evelyn
+            </div>
+
+            {/* Subtle Close Button */}
             <button
               onClick={() => {
                 sounds.playClick();
                 closeTownBuilding();
               }}
-              className="absolute top-2 right-2 w-6 h-6 bg-[#ef4444] text-white border-2 border-[#2e1005] flex items-center justify-center hover:bg-[#dc2626] active:translate-y-0.5"
-              title="Close Speech Bubble"
+              className="absolute top-2.5 right-3 w-5 h-5 rounded-full bg-[#f5e6c8] hover:bg-[#fca5a5] text-[#5c2c16] flex items-center justify-center transition-colors"
+              title="Close"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
 
-            <div className="flex items-center gap-2 mb-2 pr-6">
-              <span className="px-2 py-0.5 bg-[#7e22ce] text-[#fffbeb] text-[9px] font-bold border border-[#2e1005]">
-                GRANDMA EVELYN
-              </span>
-              <span className="text-[9px] font-bold text-[#78350f]">
-                • Town Food: {townFoodSupplyPercent}%
-              </span>
-            </div>
-
-            <p className="text-[11px] leading-relaxed text-[#2e1005] bg-[#fef3c7] p-2.5 border-2 border-[#d97706] mb-3">
+            <p className="text-[11px] leading-relaxed text-[#3b200d] pr-3">
               &ldquo;{grandmaDialogues[grandmaDialogStep]}&rdquo;
             </p>
 
-            {/* Speech Bubble Action Buttons */}
-            <div className="flex flex-wrap gap-1.5">
+            {/* Minimal Next Indicator inside the bubble */}
+            <div className="mt-2 flex justify-end">
               <button
                 onClick={() => {
                   sounds.playClick();
                   setGrandmaDialogStep((prev) => (prev + 1) % grandmaDialogues.length);
                 }}
-                className="pixel-btn flex-1 py-1.5 px-2.5 bg-[#7e22ce] text-[#fffbeb] border-2 border-[#2e1005] text-[9.5px] font-bold hover:bg-[#6b21a8]"
+                className="text-[9.5px] font-bold text-[#7e22ce] hover:text-[#581c87] flex items-center gap-1 cursor-pointer animate-pulse"
               >
-                💬 NEXT STORY ({grandmaDialogStep + 1}/{grandmaDialogues.length})
-              </button>
-
-              {!cookieGiven ? (
-                <button
-                  onClick={() => {
-                    sounds.playCoin();
-                    setCookieGiven(true);
-                    addTownMoney(15);
-                  }}
-                  className="pixel-btn py-1.5 px-2.5 bg-[#15803d] text-[#fffbeb] border-2 border-[#2e1005] text-[9.5px] font-bold hover:bg-[#166534]"
-                >
-                  🍪 TAKE COOKIE (+$15)
-                </button>
-              ) : (
-                <span className="py-1.5 px-2 bg-[#dcfce7] text-[#15803d] border-2 border-[#15803d] text-[9px] font-bold flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> +$15 Gifted
-                </span>
-              )}
-
-              <button
-                onClick={() => {
-                  sounds.playClick();
-                  closeTownBuilding();
-                  setCurrentBiome('clearing');
-                }}
-                className="pixel-btn w-full py-1.5 px-2.5 bg-[#b45309] text-[#fffbeb] border-2 border-[#2e1005] text-[9.5px] font-bold hover:bg-[#92400e] mt-0.5"
-              >
-                🚜 HEAD TO CENTRAL FARM →
+                <span>Next</span>
+                <span>▸</span>
               </button>
             </div>
 
-            {/* Speech Bubble Tail Pointing Down to Grandma Evelyn */}
+            {/* Classic Speech Bubble Pointer Tail */}
             <div
-              className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-0 h-0"
+              className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-0 h-0"
               style={{
-                borderLeft: '14px solid transparent',
-                borderRight: '14px solid transparent',
-                borderTop: '16px solid #2e1005',
+                borderLeft: '11px solid transparent',
+                borderRight: '11px solid transparent',
+                borderTop: '14px solid #5c2c16',
               }}
             />
             <div
-              className="absolute -bottom-[11px] left-1/2 -translate-x-1/2 w-0 h-0"
+              className="absolute -bottom-[10px] left-1/2 -translate-x-1/2 w-0 h-0"
               style={{
-                borderLeft: '10px solid transparent',
-                borderRight: '10px solid transparent',
-                borderTop: '12px solid #fffbeb',
+                borderLeft: '8px solid transparent',
+                borderRight: '8px solid transparent',
+                borderTop: '11px solid #fffdf4',
               }}
             />
           </div>
 
-          {/* Full-Body Grandma Evelyn Person Sprite Standing in Her Yard */}
-          <div className="mt-4 flex flex-col items-center">
-            <img
-              src="/assets/sprites/person_grandma.png"
-              alt="Grandma Evelyn"
-              className="w-24 h-36 object-contain drop-shadow-[0_6px_6px_rgba(0,0,0,0.45)] animate-bounce"
-              style={{ animationDuration: '2.4s' }}
-            />
-          </div>
+          {/* External Action Popup OUTSIDE the bubble (appears when talking, goes away once completed!) */}
+          {!cookieGiven && grandmaDialogStep >= 1 && (
+            <button
+              onClick={() => {
+                sounds.playCoin();
+                setCookieGiven(true);
+                addTownMoney(15);
+              }}
+              className="mt-5 px-4 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 animate-bounce cursor-pointer"
+            >
+              <span>🍪</span>
+              <span>Take Cookie (+$15)</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -174,7 +171,6 @@ export default function TownBuildingModal() {
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = ((e.clientX - rect.left) / rect.width) * 100;
     const clickY = ((e.clientY - rect.top) / rect.height) * 100;
-    // Clamp to walkable floor zone (y: 58%..88%, x: 12%..88%)
     const clampedX = Math.max(14, Math.min(86, clickX));
     const clampedY = Math.max(60, Math.min(88, clickY));
     sounds.playStep('town');
@@ -187,8 +183,6 @@ export default function TownBuildingModal() {
 
   // ============================================================================
   // 2. ENTERABLE SHOP INTERIORS (BAKERY, COFFEE SHOP, GROCER, DINER, FARM SUPPLY)
-  // See their emptiness, fill them as you harvest crops, and click full people
-  // to open speech bubbles with actions!
   // ============================================================================
   const shopThemes: Record<
     Exclude<typeof activeTownBuilding, 'grandma'>,
@@ -197,13 +191,13 @@ export default function TownBuildingModal() {
       personName: string;
       personRole: string;
       personSprite: string;
+      pillBg: string;
       wallBg: string;
       wallStripe: string;
       floorBg: string;
       counterBg: string;
       counterBorder: string;
       stockCount: number;
-      maxSlots: number;
       unitLabel: string;
       customerQuoteEmpty: string;
       customerQuoteStocked: string;
@@ -214,13 +208,13 @@ export default function TownBuildingModal() {
       personName: 'Baker Pierre',
       personRole: 'Master Boulanger',
       personSprite: '/assets/sprites/person_baker.png',
+      pillBg: '#9a3412',
       wallBg: '#fde68a',
       wallStripe: '#fcd34d',
       floorBg: '#b45309',
       counterBg: '#78350f',
       counterBorder: '#451a03',
       stockCount: townFoodSupply.breadBaked,
-      maxSlots: 8,
       unitLabel: 'Loaves Baked',
       customerQuoteEmpty: "I came in hoping for a warm baguette, but every single shelf is empty!",
       customerQuoteStocked: "Mmm! The smell of Pierre's fresh golden winter-wheat bread fills the whole street!",
@@ -228,15 +222,15 @@ export default function TownBuildingModal() {
     coffee_shop: {
       name: 'CANOPY ROASTERS COFFEE SHOP',
       personName: 'Barista Maya',
-      personRole: 'Head Roaster & Barista',
+      personRole: 'Head Roaster',
       personSprite: '/assets/sprites/person_barista.png',
+      pillBg: '#451a03',
       wallBg: '#9a3412',
       wallStripe: '#7c2d12',
       floorBg: '#451a03',
       counterBg: '#292524',
       counterBorder: '#1c1917',
       stockCount: townFoodSupply.coffeeBrewed,
-      maxSlots: 8,
       unitLabel: 'Cups Brewed',
       customerQuoteEmpty: "No coffee beans in the hopper... Oakvale mornings are tough without espresso!",
       customerQuoteStocked: "This shade-grown Canopy Coffee is the smoothest roast I've ever tasted!",
@@ -244,15 +238,15 @@ export default function TownBuildingModal() {
     grocer: {
       name: 'OAKVALE GREEN GROCER',
       personName: 'Grocer Arthur',
-      personRole: 'Produce Market Keeper',
+      personRole: 'Market Keeper',
       personSprite: '/assets/sprites/person_grocer.png',
+      pillBg: '#15803d',
       wallBg: '#dcfce7',
       wallStripe: '#bbf7d0',
       floorBg: '#166534',
       counterBg: '#14532d',
       counterBorder: '#052e16',
       stockCount: townFoodSupply.groceriesStocked,
-      maxSlots: 9,
       unitLabel: 'Crates Stocked',
       customerQuoteEmpty: "Look at these wooden crates—not an ear of corn or melon in sight!",
       customerQuoteStocked: "Fresh sweet corn, crisp melons, and tidal rice! My market basket is full again!",
@@ -260,34 +254,50 @@ export default function TownBuildingModal() {
     diner: {
       name: "ROSIE'S SUNSHINE DINER",
       personName: 'Chef Rosie',
-      personRole: 'Diner Head Cook',
+      personRole: 'Diner Cook',
       personSprite: '/assets/sprites/person_diner.png',
+      pillBg: '#dc2626',
       wallBg: '#67e8f9',
       wallStripe: '#22d3ee',
       floorBg: '#1e293b',
       counterBg: '#dc2626',
       counterBorder: '#7f1d1d',
       stockCount: townFoodSupply.mealsServed,
-      maxSlots: 8,
-      unitLabel: 'Hot Meals Served',
+      unitLabel: 'Meals Served',
       customerQuoteEmpty: "The booths are clean, but the kitchen grill has zero ingredients to cook!",
       customerQuoteStocked: "Hot corn chowder, steamed rice bowls, and sunflower specials—Rosie's Diner is back!",
     },
+    florist: {
+      name: "FLORA'S SUNNY CONSERVATORY & FLORIST",
+      personName: 'Florist Flora',
+      personRole: 'Master Florist',
+      personSprite: '/assets/sprites/person_florist.png',
+      pillBg: '#0f766e',
+      wallBg: '#ccfbf1',
+      wallStripe: '#99f6e4',
+      floorBg: '#115e59',
+      counterBg: '#0f766e',
+      counterBorder: '#134e4a',
+      stockCount: townFoodSupply.flowersSold || 0,
+      unitLabel: 'Bouquets Arranged',
+      customerQuoteEmpty: "Every ceramic flower vase in Flora's shop is completely empty!",
+      customerQuoteStocked: "Bright golden Giant Sunflowers everywhere! This conservatory smells like sunshine!",
+    },
     farm_supply: {
-      name: 'OAKVALE FARM SUPPLY & TOOLS',
+      name: 'OAKVALE FARM SUPPLY & SEEDS',
       personName: 'Shopkeeper Hank',
-      personRole: 'Hardware & Seed Outfitter',
+      personRole: 'Seed Merchant',
       personSprite: '/assets/sprites/person_supply.png',
+      pillBg: '#b45309',
       wallBg: '#fed7aa',
       wallStripe: '#fdba74',
       floorBg: '#5c2c16',
       counterBg: '#78350f',
       counterBorder: '#2e1005',
-      stockCount: Object.values(purchasedSupplies).filter(Boolean).length,
-      maxSlots: 4,
-      unitLabel: 'Upgrades Equipped',
-      customerQuoteEmpty: "Hank has the best farm boots and bio-fertilizer in the county!",
-      customerQuoteStocked: "With those farm upgrades, your crops will flourish in record time!",
+      stockCount: CROP_SEED_CATALOG.filter((s) => ownedSeeds[s.biome] || cropPlots[s.biome]?.planted).length,
+      unitLabel: 'Seeds Unlocked',
+      customerQuoteEmpty: "Hank sells seeds for each new crop as your farm grows!",
+      customerQuoteStocked: "With new seeds planted on the farm, new biome paths will open up!",
     },
   };
 
@@ -307,7 +317,7 @@ export default function TownBuildingModal() {
             className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 bg-[#b45309] hover:bg-[#92400e] text-[#fffbeb] border-2 border-[#fde68a] text-[10px] font-bold shadow-md"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-[#fde68a]" />
-            <span>EXIT TO TOWN STREET</span>
+            <span>EXIT TO TOWN</span>
           </button>
 
           <div>
@@ -315,7 +325,7 @@ export default function TownBuildingModal() {
               {theme.name}
             </h2>
             <p className="text-[9px] text-[#fed7aa]">
-              Click on <strong className="text-[#86efac]">{theme.personName}</strong> for their speech bubble &amp; actions • Click floor to walk
+              Click <strong className="text-[#86efac]">{theme.personName}</strong> to talk • Click floor to walk
             </p>
           </div>
         </div>
@@ -332,7 +342,7 @@ export default function TownBuildingModal() {
             >
               <span>
                 {isEmpty
-                  ? `⚠️ SHOP EMPTY (0 ${theme.unitLabel})`
+                  ? `⚠️ EMPTY (0 ${theme.unitLabel})`
                   : `✓ STOCKED: ${theme.stockCount} ${theme.unitLabel}`}
               </span>
             </div>
@@ -350,7 +360,7 @@ export default function TownBuildingModal() {
         onClick={handleFloorClick}
         className="relative flex-1 w-full h-full overflow-hidden flex flex-col cursor-pointer"
       >
-        {/* 1. BACK WALL OF THE SHOP (Top 55% of room) */}
+        {/* 1. BACK WALL OF THE SHOP */}
         <div
           className="relative w-full h-[56%] border-b-8 border-[#2e1005] flex flex-col justify-between p-4 sm:px-10"
           style={{
@@ -358,16 +368,14 @@ export default function TownBuildingModal() {
             backgroundImage: `repeating-linear-gradient(90deg, ${theme.wallBg} 0px, ${theme.wallBg} 36px, ${theme.wallStripe} 36px, ${theme.wallStripe} 72px)`,
           }}
         >
-          {/* Street-Facing Windows & Hanging Pendant Lights */}
+          {/* Windows & Hanging Pendant Lights */}
           <div className="flex items-start justify-between w-full pointer-events-none">
-            {/* Left Window looking out to Oakvale greenery */}
             <div className="w-28 sm:w-36 h-20 bg-[#bae6fd] border-4 border-[#451a03] shadow-inner relative overflow-hidden hidden sm:block">
               <div className="absolute bottom-0 inset-x-0 h-7 bg-[#4ade80]" />
               <div className="absolute inset-y-0 left-1/2 w-1 bg-[#451a03]" />
               <div className="absolute inset-x-0 top-1/2 h-1 bg-[#451a03]" />
             </div>
 
-            {/* Hanging Warm Lamps */}
             <div className="flex items-center justify-around flex-1 max-w-lg mx-auto">
               {[1, 2, 3].map((lamp) => (
                 <div key={lamp} className="flex flex-col items-center">
@@ -378,7 +386,6 @@ export default function TownBuildingModal() {
               ))}
             </div>
 
-            {/* Right Window */}
             <div className="w-28 sm:w-36 h-20 bg-[#bae6fd] border-4 border-[#451a03] shadow-inner relative overflow-hidden hidden sm:block">
               <div className="absolute bottom-0 inset-x-0 h-7 bg-[#4ade80]" />
               <div className="absolute inset-y-0 left-1/2 w-1 bg-[#451a03]" />
@@ -386,9 +393,7 @@ export default function TownBuildingModal() {
             </div>
           </div>
 
-          {/* ================================================================ */}
           {/* SHOP-SPECIFIC SHELVES, OVENS, CRATES & DISPLAYS (EMPTY -> FULL!) */}
-          {/* ================================================================ */}
           <div
             onClick={(e) => {
               e.stopPropagation();
@@ -396,12 +401,10 @@ export default function TownBuildingModal() {
               setActiveSpeaker('shopkeeper');
             }}
             className="w-full max-w-5xl mx-auto mb-1"
-            title={`Click shelves or ${theme.personName} to supply crops`}
+            title={`Click shelves or ${theme.personName}`}
           >
-            {/* ---------------- A. BAKERY SHELVES & BRICK OVEN ---------------- */}
             {activeTownBuilding === 'bakery' && (
               <div className="grid grid-cols-12 gap-4 items-end">
-                {/* Brick Bread Oven (Left) */}
                 <div className="col-span-4 bg-[#7c2d12] border-4 border-[#2e1005] p-3 shadow-lg flex flex-col items-center">
                   <div className="text-[9px] font-bold text-[#fed7aa] mb-1 uppercase">
                     Wood-Fired Brick Oven
@@ -427,18 +430,15 @@ export default function TownBuildingModal() {
                     ) : (
                       <span className="text-[8.5px] text-[#a8a29e] font-bold text-center px-2">
                         OVEN COLD &amp; EMPTY
-                        <br />
-                        (Needs Winter Wheat)
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* 8-Slot Wooden Bread Racks (Right) */}
                 <div className="col-span-8 bg-[#78350f] border-4 border-[#2e1005] p-3 shadow-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[9.5px] font-bold text-[#fde68a]">
-                      🥖 BAKERY DISPLAY SHELVES ({townFoodSupply.breadBaked} Loaves Baked)
+                      🥖 BAKERY DISPLAY SHELVES ({townFoodSupply.breadBaked} Loaves)
                     </span>
                     <span className="text-[8.5px] text-[#fed7aa]">
                       {townFoodSupply.breadBaked === 0 ? 'All racks bare!' : 'Filling with fresh bread!'}
@@ -464,7 +464,7 @@ export default function TownBuildingModal() {
                             />
                           ) : (
                             <span className="text-[7.5px] text-[#a8a29e] uppercase">
-                              Empty Shelf
+                              Empty
                             </span>
                           )}
                         </div>
@@ -475,19 +475,15 @@ export default function TownBuildingModal() {
               </div>
             )}
 
-            {/* ---------------- B. COFFEE SHOP ESPRESSO BAR & BEAN RACKS ---------------- */}
             {activeTownBuilding === 'coffee_shop' && (
               <div className="grid grid-cols-12 gap-4 items-end">
-                {/* Espresso Machine & Roaster (Left) */}
                 <div className="col-span-4 bg-[#292524] border-4 border-[#1c1917] p-3 shadow-lg flex flex-col items-center">
                   <div className="text-[9px] font-bold text-[#fde68a] mb-1 uppercase">
                     Artisan Espresso Roaster
                   </div>
                   <div
                     className={`w-full h-20 border-4 border-[#1c1917] flex flex-col items-center justify-center ${
-                      townFoodSupply.coffeeBrewed > 0
-                        ? 'bg-[#7c2d12]'
-                        : 'bg-[#1c1917]'
+                      townFoodSupply.coffeeBrewed > 0 ? 'bg-[#7c2d12]' : 'bg-[#1c1917]'
                     }`}
                   >
                     {townFoodSupply.coffeeBrewed > 0 ? (
@@ -504,14 +500,11 @@ export default function TownBuildingModal() {
                     ) : (
                       <span className="text-[8.5px] text-[#a8a29e] font-bold text-center px-2">
                         HOPPER EMPTY
-                        <br />
-                        (0 Coffee Beans)
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* 8-Slot Coffee Bean & Steaming Cup Shelves (Right) */}
                 <div className="col-span-8 bg-[#451a03] border-4 border-[#1c1917] p-3 shadow-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[9.5px] font-bold text-[#fde68a]">
@@ -545,7 +538,7 @@ export default function TownBuildingModal() {
                             />
                           ) : (
                             <span className="text-[7.5px] text-[#a8a29e] uppercase">
-                              Empty Rack
+                              Empty
                             </span>
                           )}
                         </div>
@@ -556,22 +549,20 @@ export default function TownBuildingModal() {
               </div>
             )}
 
-            {/* ---------------- C. GROCERY STORE WOODEN PRODUCE CRATES ---------------- */}
             {activeTownBuilding === 'grocer' && (
               <div className="bg-[#78350f] border-4 border-[#2e1005] p-3 shadow-lg">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[9.5px] font-bold text-[#fde68a]">
-                    🥬 MARKET PRODUCE CRATES &amp; BINS ({townFoodSupply.groceriesStocked} Produce Stocked)
+                    🥬 MARKET PRODUCE CRATES ({townFoodSupply.groceriesStocked} Stocked)
                   </span>
                   <span className="text-[8.5px] text-[#bbf7d0]">
-                    Corn: {townFoodSupply.corn} • Melons: {townFoodSupply.melon} • Tidal Rice: {townFoodSupply.rice}
+                    Corn: {townFoodSupply.corn} • Melons: {townFoodSupply.melon} • Rice: {townFoodSupply.rice}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
-                  {/* Corn Crate Section */}
                   <div className="bg-[#451a03] border-2 border-[#d97706] p-2">
                     <div className="text-[8.5px] font-bold text-[#fde047] mb-1">
-                      🌽 SWEET CORN CRATES ({townFoodSupply.corn})
+                      🌽 SWEET CORN ({townFoodSupply.corn})
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       {[0, 1, 2].map((slot) => {
@@ -586,11 +577,7 @@ export default function TownBuildingModal() {
                             }`}
                           >
                             {filled ? (
-                              <img
-                                src="/assets/crops/produce_corn.png"
-                                alt="Sweet Corn"
-                                className="w-10 h-10 object-contain animate-in zoom-in"
-                              />
+                              <img src="/assets/crops/produce_corn.png" alt="Sweet Corn" className="w-10 h-10 object-contain animate-in zoom-in" />
                             ) : (
                               <span className="text-[7px] text-[#a8a29e]">EMPTY</span>
                             )}
@@ -600,10 +587,9 @@ export default function TownBuildingModal() {
                     </div>
                   </div>
 
-                  {/* Melon Crate Section */}
                   <div className="bg-[#451a03] border-2 border-[#ea580c] p-2">
                     <div className="text-[8.5px] font-bold text-[#fdba74] mb-1">
-                      🍈 SUGAR MELON CRATES ({townFoodSupply.melon})
+                      🍈 SUGAR MELON ({townFoodSupply.melon})
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       {[0, 1, 2].map((slot) => {
@@ -618,11 +604,7 @@ export default function TownBuildingModal() {
                             }`}
                           >
                             {filled ? (
-                              <img
-                                src="/assets/crops/produce_melon.png"
-                                alt="Sugar Melon"
-                                className="w-10 h-10 object-contain animate-in zoom-in"
-                              />
+                              <img src="/assets/crops/produce_melon.png" alt="Sugar Melon" className="w-10 h-10 object-contain animate-in zoom-in" />
                             ) : (
                               <span className="text-[7px] text-[#a8a29e]">EMPTY</span>
                             )}
@@ -632,10 +614,9 @@ export default function TownBuildingModal() {
                     </div>
                   </div>
 
-                  {/* Tidal Rice Section */}
                   <div className="bg-[#451a03] border-2 border-[#0284c7] p-2">
                     <div className="text-[8.5px] font-bold text-[#7dd3fc] mb-1">
-                      🌾 TIDAL RICE BINS ({townFoodSupply.rice})
+                      🌾 TIDAL RICE ({townFoodSupply.rice})
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       {[0, 1, 2].map((slot) => {
@@ -650,11 +631,7 @@ export default function TownBuildingModal() {
                             }`}
                           >
                             {filled ? (
-                              <img
-                                src="/assets/crops/produce_rice.png"
-                                alt="Tidal Rice"
-                                className="w-10 h-10 object-contain animate-in zoom-in"
-                              />
+                              <img src="/assets/crops/produce_rice.png" alt="Tidal Rice" className="w-10 h-10 object-contain animate-in zoom-in" />
                             ) : (
                               <span className="text-[7px] text-[#a8a29e]">EMPTY</span>
                             )}
@@ -667,12 +644,11 @@ export default function TownBuildingModal() {
               </div>
             )}
 
-            {/* ---------------- D. DINER PASS-THROUGH COUNTER & BOOTHS ---------------- */}
             {activeTownBuilding === 'diner' && (
               <div className="bg-[#991b1b] border-4 border-[#2e1005] p-3 shadow-lg">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[9.5px] font-bold text-[#fef08a]">
-                    🍳 DINER KITCHEN PASS-THROUGH &amp; HOT MEAL COUNTER ({townFoodSupply.mealsServed} Meals Cooked)
+                    🍳 DINER KITCHEN PASS-THROUGH ({townFoodSupply.mealsServed} Meals)
                   </span>
                   <span className="text-[8.5px] text-[#fecaca]">
                     {townFoodSupply.mealsServed === 0 ? 'Grill cold & plates empty!' : 'Sizzling hot meals served!'}
@@ -698,19 +674,11 @@ export default function TownBuildingModal() {
                       >
                         {isFilled ? (
                           <>
-                            <img
-                              src={mealSprites[idx % mealSprites.length]}
-                              alt="Hot Diner Platter"
-                              className="w-9 h-9 object-contain animate-in zoom-in"
-                            />
-                            <span className="text-[6.5px] font-bold text-[#991b1b]">
-                              HOT MEAL
-                            </span>
+                            <img src={mealSprites[idx % mealSprites.length]} alt="Hot Diner Platter" className="w-9 h-9 object-contain animate-in zoom-in" />
+                            <span className="text-[6.5px] font-bold text-[#991b1b]">HOT MEAL</span>
                           </>
                         ) : (
-                          <span className="text-[7px] text-[#94a3b8] text-center">
-                            Empty Plate
-                          </span>
+                          <span className="text-[7px] text-[#94a3b8] text-center">Empty</span>
                         )}
                       </div>
                     );
@@ -719,41 +687,93 @@ export default function TownBuildingModal() {
               </div>
             )}
 
-            {/* ---------------- E. FARM SUPPLY STORE TOOL RACKS ---------------- */}
+            {activeTownBuilding === 'florist' && (
+              <div className="bg-[#0f766e] border-4 border-[#134e4a] p-3 shadow-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[9.5px] font-bold text-[#fef08a]">
+                    🌻 SUNNY FLOWER VASES &amp; BOUQUET DISPLAY ({townFoodSupply.flowersSold || 0} Arranged)
+                  </span>
+                  <span className="text-[8.5px] text-[#ccfbf1]">
+                    {(townFoodSupply.flowersSold || 0) === 0 ? 'All flower vases empty!' : 'Blooming with Giant Sunflowers!'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 bg-[#134e4a] p-2.5 border-2 border-[#5eead4]">
+                  {Array.from({ length: 8 }).map((_, idx) => {
+                    const isFilled = idx < (townFoodSupply.flowersSold || 0);
+                    return (
+                      <div
+                        key={idx}
+                        className={`h-14 rounded-sm border-2 flex flex-col items-center justify-center transition-all ${
+                          isFilled
+                            ? 'bg-[#fef3c7] border-[#facc15]'
+                            : 'bg-[#1e293b]/60 border-[#5eead4]/50 border-dashed'
+                        }`}
+                      >
+                        {isFilled ? (
+                          <img
+                            src="/assets/crops/produce_sunflower.png"
+                            alt="Sunflower Bouquet"
+                            className="w-10 h-10 object-contain animate-in zoom-in"
+                          />
+                        ) : (
+                          <span className="text-[7px] text-[#99f6e4] text-center">Empty Vase</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {activeTownBuilding === 'farm_supply' && (
               <div className="bg-[#78350f] border-4 border-[#2e1005] p-3 shadow-lg">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[9.5px] font-bold text-[#fde68a]">
-                    🚜 HANK&apos;S HARDWARE &amp; BIO-UPGRADE SHELVES
-                  </span>
-                  <span className="text-[8.5px] text-[#fed7aa]">
-                    Click Hank below to redeem Town Cash ($) for upgrades!
+                    🌱 HANK&apos;S CROP SEED SHELVES (PROGRESSION)
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-3 bg-[#451a03] p-2.5 border-2 border-[#2e1005]">
-                  {FARM_SUPPLY_CATALOG.map((item) => {
-                    const isOwned = Boolean(purchasedSupplies[item.id]);
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 bg-[#451a03] p-2.5 border-2 border-[#2e1005]">
+                  {CROP_SEED_CATALOG.map((seed) => {
+                    const isPlanted = Boolean(cropPlots[seed.biome]?.planted);
+                    const isOwned = Boolean(ownedSeeds[seed.biome]);
+                    const isUnlocked = canCropGrow(seed.precedingBiome);
                     return (
                       <div
-                        key={item.id}
+                        key={seed.id}
                         className={`p-2 border-2 flex flex-col items-center text-center ${
-                          isOwned
+                          isPlanted
                             ? 'bg-[#14532d] border-[#86efac]'
-                            : 'bg-[#78350f] border-[#fde68a]'
+                            : isOwned
+                            ? 'bg-[#065f46] border-[#6ee7b7]'
+                            : isUnlocked
+                            ? 'bg-[#78350f] border-[#fde68a]'
+                            : 'bg-[#292524] border-[#57534e] opacity-75'
                         }`}
                       >
-                        <span className="text-xl mb-0.5">{item.icon}</span>
-                        <span className="text-[8.5px] font-bold text-[#fffbeb] leading-tight">
-                          {item.name}
-                        </span>
+                        <img
+                          src={seed.produceIcon}
+                          alt={seed.name}
+                          className={`w-7 h-7 object-contain mb-1 ${!isUnlocked && !isOwned && !isPlanted ? 'grayscale opacity-60' : ''}`}
+                        />
+                        <span className="text-[8.5px] font-bold text-[#fffbeb] leading-tight">{seed.name}</span>
                         <span
-                          className={`mt-1 px-1.5 py-0.5 text-[8px] font-bold ${
-                            isOwned
+                          className={`mt-1 px-1.5 py-0.5 text-[7.5px] font-bold ${
+                            isPlanted
                               ? 'bg-[#22c55e] text-[#052e16]'
-                              : 'bg-[#2e1005] text-[#fde68a]'
+                              : isOwned
+                              ? 'bg-[#6ee7b7] text-[#064e3b]'
+                              : isUnlocked
+                              ? 'bg-[#2e1005] text-[#fde68a]'
+                              : 'bg-[#1c1917] text-[#a8a29e]'
                           }`}
                         >
-                          {isOwned ? '✓ EQUIPPED' : `$${item.cost}`}
+                          {isPlanted
+                            ? '✓ PLANTED'
+                            : isOwned
+                            ? '✓ IN BAG'
+                            : isUnlocked
+                            ? `$${seed.cost}`
+                            : `🔒 ${seed.precedingCropName}`}
                         </span>
                       </div>
                     );
@@ -764,9 +784,7 @@ export default function TownBuildingModal() {
           </div>
         </div>
 
-        {/* ================================================================== */}
-        {/* 2. SHOP FLOOR, SERVICE COUNTER, FULL PEOPLE & SPEECH BUBBLES       */}
-        {/* ================================================================== */}
+        {/* 2. SHOP FLOOR, SERVICE COUNTER, FULL PEOPLE & CLASSIC GAME SPEECH BUBBLES */}
         <div
           className="relative flex-1 w-full"
           style={{
@@ -778,7 +796,7 @@ export default function TownBuildingModal() {
             backgroundSize: activeTownBuilding === 'diner' ? '48px 48px' : '100% 28px',
           }}
         >
-          {/* Wooden / Diner Service Counter across middle-back of floor */}
+          {/* Service Counter */}
           <div
             className="w-full max-w-4xl mx-auto h-10 border-b-4 border-x-4 shadow-xl flex items-center justify-around px-6"
             style={{
@@ -786,7 +804,6 @@ export default function TownBuildingModal() {
               borderColor: theme.counterBorder,
             }}
           >
-            {/* Countertop items that appear as you fill the shop */}
             {Array.from({ length: 5 }).map((_, idx) => {
               const hasItem = idx < theme.stockCount;
               const counterIcon =
@@ -796,6 +813,8 @@ export default function TownBuildingModal() {
                   ? '/assets/crops/produce_coffee_cup.png'
                   : activeTownBuilding === 'grocer'
                   ? '/assets/crops/produce_corn.png'
+                  : activeTownBuilding === 'florist'
+                  ? '/assets/crops/produce_sunflower.png'
                   : '/assets/crops/produce_rice.png';
               return (
                 <div
@@ -810,335 +829,319 @@ export default function TownBuildingModal() {
             })}
           </div>
 
-          {/* ================================================================ */}
-          {/* FULL PERSON #1: SHOPKEEPER (Click to pop out Speech Bubble!)     */}
-          {/* ================================================================ */}
+          {/* FULL PERSON #1: SHOPKEEPER */}
           <div
             onClick={(e) => {
               e.stopPropagation();
               sounds.playClick();
               setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
             }}
-            className="absolute left-[58%] sm:left-[62%] top-[14%] -translate-x-1/2 flex flex-col items-center cursor-pointer group z-20"
+            className="absolute left-[62%] top-[14%] -translate-x-1/2 flex flex-col items-center cursor-pointer group z-20"
           >
-            {/* Bouncing Prompt when speech bubble is closed */}
             {activeSpeaker !== 'shopkeeper' && (
-              <div className="mb-1 px-2.5 py-1 bg-[#fde047] text-[#2e1005] border-2 border-[#2e1005] shadow-[2px_2px_0px_#2e1005] text-[9px] font-bold flex items-center gap-1 animate-bounce whitespace-nowrap">
-                <MessageCircle className="w-3 h-3 fill-[#2e1005]" />
-                <span>CLICK {theme.personName.toUpperCase()}</span>
+              <div className="mb-1 px-2.5 py-0.5 rounded-full bg-[#fffdf4] text-[#3b200d] border-2 border-[#5c2c16] shadow-md text-[8.5px] font-bold flex items-center gap-1 animate-bounce whitespace-nowrap">
+                <MessageCircle className="w-3 h-3" />
+                <span>Talk to {theme.personName}</span>
               </div>
             )}
 
-            {/* Full-Body Shopkeeper Person Image */}
             <img
               src={theme.personSprite}
               alt={theme.personName}
               className="w-24 h-36 sm:w-28 sm:h-40 object-contain drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)] group-hover:scale-105 transition-transform"
             />
-            <span className="px-2 py-0.5 bg-[#2e1005] text-[#fde68a] border border-[#fde68a] text-[8.5px] font-bold -mt-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#2e1005] text-[#fde68a] border border-[#fde68a] text-[8.5px] font-bold -mt-2">
               {theme.personName}
             </span>
           </div>
 
           {/* ================================================================ */}
-          {/* SPEECH BUBBLE COMING DIRECTLY OUT OF SHOPKEEPER (WITH ACTIONS!)  */}
+          {/* CLASSIC ROUNDED GAME SPEECH BUBBLE + EXTERNAL ACTION POPUPS      */}
           {/* ================================================================ */}
           {activeSpeaker === 'shopkeeper' && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="absolute left-[18%] sm:left-[26%] top-[4%] z-30 w-[320px] sm:w-[395px] bg-[#fffbeb] text-[#2e1005] border-4 border-[#2e1005] p-3.5 shadow-[6px_6px_0px_#2e1005] animate-in zoom-in-95 duration-150"
+              className="absolute left-[14%] sm:left-[24%] top-[4%] z-30 w-[315px] sm:w-[370px] flex flex-col items-start animate-in zoom-in-95 duration-150"
             >
-              {/* Close Speech Bubble */}
-              <button
-                onClick={() => {
-                  sounds.playClick();
-                  setActiveSpeaker(null);
-                }}
-                className="absolute top-2 right-2 w-6 h-6 bg-[#ef4444] text-white border-2 border-[#2e1005] flex items-center justify-center hover:bg-[#dc2626]"
-                title="Close Speech Bubble"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              {/* Classic Rounded Speech Bubble (Minimal text + close only!) */}
+              <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
+                <div
+                  style={{ backgroundColor: theme.pillBg }}
+                  className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm"
+                >
+                  {theme.personName}
+                </div>
 
-              <div className="flex items-center gap-2 mb-1.5 pr-7">
-                <span className="px-2 py-0.5 bg-[#2e1005] text-[#fde68a] text-[9px] font-bold">
-                  {theme.personName.toUpperCase()}
-                </span>
-                <span className="text-[8.5px] text-[#78350f] font-bold">
-                  {theme.personRole}
-                </span>
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    setActiveSpeaker(null);
+                  }}
+                  className="absolute top-2.5 right-3 w-5 h-5 rounded-full bg-[#f5e6c8] hover:bg-[#fca5a5] text-[#5c2c16] flex items-center justify-center"
+                  title="Close"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+
+                <p className="text-[10.5px] leading-relaxed pr-2">
+                  {activeTownBuilding === 'bakery' &&
+                    (townFoodSupply.breadBaked === 0
+                      ? '“Bonjour! Look at my poor bakery—every shelf is empty and the oven is cold. Bring me Winter Wheat and I’ll bake fresh bread for $15 a sheaf!”'
+                      : `“Magnifique! We have ${townFoodSupply.breadBaked} golden loaves on the shelves! Care to bake more Winter Wheat?”`)}
+                  {activeTownBuilding === 'coffee_shop' &&
+                    (townFoodSupply.coffeeBrewed === 0
+                      ? '“My espresso hopper is completely empty! Supply Canopy Coffee Beans and I’ll pay $18 a bag!”'
+                      : `“Look at those full bean racks—we’ve brewed ${townFoodSupply.coffeeBrewed} cups for Oakvale!”`)}
+                  {activeTownBuilding === 'grocer' &&
+                    (townFoodSupply.groceriesStocked === 0
+                      ? '“Every produce crate in my store is bare! Bring Sweet Corn, Sugar Melons, or Tidal Rice to fill the bins!”'
+                      : `“We’ve stocked ${townFoodSupply.groceriesStocked} fresh produce crates! Have more harvest to share?”`)}
+                  {activeTownBuilding === 'diner' &&
+                    (townFoodSupply.mealsServed === 0
+                      ? '“My counter has zero plates of food! Sell me Corn, Sunflowers, Melons, or Rice so I can fire up the grill!”'
+                      : `“Order up! We’ve served ${townFoodSupply.mealsServed} hot diner meals today!”`)}
+                  {activeTownBuilding === 'florist' &&
+                    ((townFoodSupply.flowersSold || 0) === 0
+                      ? '“Every vase in my conservatory is empty! Bring me Giant Sunflowers and I’ll pay $16 per bouquet!”'
+                      : `“Look how bright the shop is with ${townFoodSupply.flowersSold || 0} sunflower bouquets arranged!”`)}
+                  {activeTownBuilding === 'farm_supply' &&
+                    `“Howdy! You have $${townMoney} in Town Cash. I sell seeds for new farm crops—each seed unlocks once the preceding crop can grow on your farm!”`}
+                </p>
+
+                {/* Tail pointing right at Shopkeeper */}
+                <div
+                  className="hidden sm:block absolute top-12 -right-3.5 w-0 h-0"
+                  style={{
+                    borderTop: '10px solid transparent',
+                    borderBottom: '10px solid transparent',
+                    borderLeft: '14px solid #5c2c16',
+                  }}
+                />
+                <div
+                  className="hidden sm:block absolute top-[50px] -right-[10px] w-0 h-0"
+                  style={{
+                    borderTop: '8px solid transparent',
+                    borderBottom: '8px solid transparent',
+                    borderLeft: '11px solid #fffdf4',
+                  }}
+                />
               </div>
 
-              {/* ---------------- BAKERY SPEECH BUBBLE & ACTIONS ---------------- */}
-              {activeTownBuilding === 'bakery' && (
-                <>
-                  <p className="text-[10px] leading-relaxed bg-[#fef3c7] p-2 border-2 border-[#d97706] mb-2.5">
-                    {townFoodSupply.breadBaked === 0
-                      ? '“Bonjour! Look at my poor bakery—every shelf is empty and the oven is cold. Bring me Glacial Winter Wheat and I will pay you $15 per sheaf to bake fresh bread!”'
-                      : `“Magnifique! We have baked ${townFoodSupply.breadBaked} golden loaves on the shelves! Do you have more Winter Wheat for the oven?”`}
-                  </p>
-                  <div className="text-[9px] font-bold text-[#78350f] mb-2 flex items-center justify-between">
-                    <span>Your Wheat Inventory: {cropInventory.wheat}</span>
-                    <span>Pays: $15 / Wheat</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      onClick={() => sellWheatToBakery(1)}
-                      disabled={cropInventory.wheat < 1}
-                      className={`pixel-btn flex-1 py-1.5 px-2 text-[9px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.wheat >= 1
-                          ? 'bg-[#15803d] text-[#fffbeb] hover:bg-[#166534]'
-                          : 'bg-[#d6d3d1] text-[#78716c] cursor-not-allowed'
-                      }`}
-                    >
-                      🥖 BAKE 1 WHEAT (+$15)
-                    </button>
+              {/* EXTERNAL ACTION POPUPS OUTSIDE THE BUBBLE */}
+              <div className="mt-2.5 flex flex-wrap gap-1.5 pl-2">
+                {activeTownBuilding === 'bakery' && (
+                  <>
+                    {cropInventory.wheat >= 1 && (
+                      <button
+                        onClick={() => sellWheatToBakery(1)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
+                      >
+                        🥖 Bake 1 Wheat (+$15) [{cropInventory.wheat} left]
+                      </button>
+                    )}
                     {cropInventory.wheat > 1 && (
                       <button
                         onClick={() => sellWheatToBakery(cropInventory.wheat)}
-                        className="pixel-btn py-1.5 px-2 bg-[#b45309] text-[#fffbeb] border-2 border-[#2e1005] text-[9px] font-bold hover:bg-[#92400e]"
+                        className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#78350f] shadow-[0_3px_0_#78350f] text-[9.5px] font-bold cursor-pointer"
                       >
-                        BAKE ALL ({cropInventory.wheat})
+                        Bake All ({cropInventory.wheat})
                       </button>
                     )}
-                    <button
-                      onClick={() => testHarvestCrop('wheat')}
-                      className="pixel-btn py-1.5 px-2 bg-[#fde68a] text-[#2e1005] border-2 border-[#2e1005] text-[8.5px] font-bold hover:bg-[#fcd34d]"
-                    >
-                      +1 Test Wheat
-                    </button>
-                  </div>
-                </>
-              )}
+                    {cropInventory.wheat === 0 && (
+                      <button
+                        onClick={() => testHarvestCrop('wheat')}
+                        className="px-3 py-1 rounded-full bg-[#fef3c7] hover:bg-[#fde68a] text-[#78350f] border-2 border-[#92400e] shadow-[0_2px_0_#92400e] text-[8.5px] font-bold cursor-pointer"
+                      >
+                        +1 Test Wheat
+                      </button>
+                    )}
+                  </>
+                )}
 
-              {/* ---------------- COFFEE SHOP SPEECH BUBBLE & ACTIONS ---------------- */}
-              {activeTownBuilding === 'coffee_shop' && (
-                <>
-                  <p className="text-[10px] leading-relaxed bg-[#fef3c7] p-2 border-2 border-[#d97706] mb-2.5">
-                    {townFoodSupply.coffeeBrewed === 0
-                      ? '“Hey! My espresso hopper is completely empty. Supply shade-grown Canopy Coffee Beans from the forest plot and I’ll pay $18 a bag!”'
-                      : `“Awesome! Look at those full bean racks—we’ve brewed ${townFoodSupply.coffeeBrewed} cups for Oakvale! Got more Coffee Beans?”`}
-                  </p>
-                  <div className="text-[9px] font-bold text-[#78350f] mb-2 flex items-center justify-between">
-                    <span>Your Coffee Beans: {cropInventory.coffee_beans}</span>
-                    <span>Pays: $18 / Bag</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      onClick={() => sellCoffeeToCafe(1)}
-                      disabled={cropInventory.coffee_beans < 1}
-                      className={`pixel-btn flex-1 py-1.5 px-2 text-[9px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.coffee_beans >= 1
-                          ? 'bg-[#15803d] text-[#fffbeb] hover:bg-[#166534]'
-                          : 'bg-[#d6d3d1] text-[#78716c] cursor-not-allowed'
-                      }`}
-                    >
-                      ☕ BREW 1 COFFEE (+$18)
-                    </button>
+                {activeTownBuilding === 'coffee_shop' && (
+                  <>
+                    {cropInventory.coffee_beans >= 1 && (
+                      <button
+                        onClick={() => sellCoffeeToCafe(1)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
+                      >
+                        ☕ Brew 1 Coffee (+$18) [{cropInventory.coffee_beans} left]
+                      </button>
+                    )}
                     {cropInventory.coffee_beans > 1 && (
                       <button
                         onClick={() => sellCoffeeToCafe(cropInventory.coffee_beans)}
-                        className="pixel-btn py-1.5 px-2 bg-[#b45309] text-[#fffbeb] border-2 border-[#2e1005] text-[9px] font-bold hover:bg-[#92400e]"
+                        className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#78350f] shadow-[0_3px_0_#78350f] text-[9.5px] font-bold cursor-pointer"
                       >
-                        BREW ALL ({cropInventory.coffee_beans})
+                        Brew All ({cropInventory.coffee_beans})
                       </button>
                     )}
-                    <button
-                      onClick={() => testHarvestCrop('coffee_beans')}
-                      className="pixel-btn py-1.5 px-2 bg-[#fde68a] text-[#2e1005] border-2 border-[#2e1005] text-[8.5px] font-bold hover:bg-[#fcd34d]"
-                    >
-                      +1 Test Coffee
-                    </button>
-                  </div>
-                </>
-              )}
+                    {cropInventory.coffee_beans === 0 && (
+                      <button
+                        onClick={() => testHarvestCrop('coffee_beans')}
+                        className="px-3 py-1 rounded-full bg-[#fef3c7] hover:bg-[#fde68a] text-[#78350f] border-2 border-[#92400e] shadow-[0_2px_0_#92400e] text-[8.5px] font-bold cursor-pointer"
+                      >
+                        +1 Test Coffee
+                      </button>
+                    )}
+                  </>
+                )}
 
-              {/* ---------------- GROCER SPEECH BUBBLE & ACTIONS ---------------- */}
-              {activeTownBuilding === 'grocer' && (
-                <>
-                  <p className="text-[10px] leading-relaxed bg-[#fef3c7] p-2 border-2 border-[#d97706] mb-2.5">
-                    {townFoodSupply.groceriesStocked === 0
-                      ? '“Every produce crate in my store is bare! Bring me Sweet Corn, Sugar Melons, or Tidal Rice and watch these crates fill up!”'
-                      : `“We’ve stocked ${townFoodSupply.groceriesStocked} fresh produce crates! Which crop are you bringing in next?”`}
-                  </p>
-                  <div className="grid grid-cols-3 gap-1.5 mb-1.5">
-                    <button
-                      onClick={() => sellProduceToGrocer('corn', 1)}
-                      disabled={cropInventory.corn < 1}
-                      className={`pixel-btn py-1.5 px-1.5 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.corn >= 1
-                          ? 'bg-[#15803d] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🌽 Corn ({cropInventory.corn}) +$12
-                    </button>
-                    <button
-                      onClick={() => sellProduceToGrocer('melon', 1)}
-                      disabled={cropInventory.melon < 1}
-                      className={`pixel-btn py-1.5 px-1.5 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.melon >= 1
-                          ? 'bg-[#15803d] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🍈 Melon ({cropInventory.melon}) +$14
-                    </button>
-                    <button
-                      onClick={() => sellProduceToGrocer('rice', 1)}
-                      disabled={cropInventory.rice < 1}
-                      className={`pixel-btn py-1.5 px-1.5 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.rice >= 1
-                          ? 'bg-[#15803d] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🌾 Rice ({cropInventory.rice}) +$14
-                    </button>
-                  </div>
-                  <div className="flex gap-1.5">
-                    <button
-                      onClick={() => {
-                        testHarvestCrop('corn');
-                        testHarvestCrop('melon');
-                        testHarvestCrop('rice');
-                      }}
-                      className="pixel-btn w-full py-1 px-2 bg-[#fde68a] text-[#2e1005] border-2 border-[#2e1005] text-[8.5px] font-bold"
-                    >
-                      +1 Test Produce Set (Corn, Melon, Rice)
-                    </button>
-                  </div>
-                </>
-              )}
+                {activeTownBuilding === 'grocer' && (
+                  <>
+                    {cropInventory.corn >= 1 && (
+                      <button
+                        onClick={() => sellProduceToGrocer('corn', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🌽 Stock Corn (+$12)
+                      </button>
+                    )}
+                    {cropInventory.melon >= 1 && (
+                      <button
+                        onClick={() => sellProduceToGrocer('melon', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🍈 Stock Melon (+$14)
+                      </button>
+                    )}
+                    {cropInventory.rice >= 1 && (
+                      <button
+                        onClick={() => sellProduceToGrocer('rice', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🌾 Stock Rice (+$14)
+                      </button>
+                    )}
+                    {cropInventory.corn === 0 && cropInventory.melon === 0 && cropInventory.rice === 0 && (
+                      <button
+                        onClick={() => {
+                          testHarvestCrop('corn');
+                          testHarvestCrop('melon');
+                          testHarvestCrop('rice');
+                        }}
+                        className="px-3 py-1 rounded-full bg-[#fef3c7] hover:bg-[#fde68a] text-[#78350f] border-2 border-[#92400e] shadow-[0_2px_0_#92400e] text-[8.5px] font-bold cursor-pointer"
+                      >
+                        +1 Test Produce Set
+                      </button>
+                    )}
+                  </>
+                )}
 
-              {/* ---------------- DINER SPEECH BUBBLE & ACTIONS ---------------- */}
-              {activeTownBuilding === 'diner' && (
-                <>
-                  <p className="text-[10px] leading-relaxed bg-[#fef3c7] p-2 border-2 border-[#d97706] mb-2.5">
-                    {townFoodSupply.mealsServed === 0
-                      ? '“Welcome to the Diner, hon! My counter has zero plates of food. Sell me Corn, Sunflowers, Melons, or Rice so I can fire up the grill!”'
-                      : `“Order up! We’ve served ${townFoodSupply.mealsServed} hot diner meals! What ingredients did you bring me?”`}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5 mb-1.5">
-                    <button
-                      onClick={() => sellToDiner('corn', 1)}
-                      disabled={cropInventory.corn < 1}
-                      className={`pixel-btn py-1.5 px-2 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.corn >= 1
-                          ? 'bg-[#dc2626] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🌽 Cook Corn ({cropInventory.corn}) +$15
-                    </button>
-                    <button
-                      onClick={() => sellToDiner('sunflower', 1)}
-                      disabled={cropInventory.sunflower < 1}
-                      className={`pixel-btn py-1.5 px-2 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.sunflower >= 1
-                          ? 'bg-[#dc2626] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🌻 Sunflower ({cropInventory.sunflower}) +$15
-                    </button>
-                    <button
-                      onClick={() => sellToDiner('melon', 1)}
-                      disabled={cropInventory.melon < 1}
-                      className={`pixel-btn py-1.5 px-2 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.melon >= 1
-                          ? 'bg-[#dc2626] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🍈 Cook Melon ({cropInventory.melon}) +$16
-                    </button>
-                    <button
-                      onClick={() => sellToDiner('rice', 1)}
-                      disabled={cropInventory.rice < 1}
-                      className={`pixel-btn py-1.5 px-2 text-[8.5px] font-bold border-2 border-[#2e1005] ${
-                        cropInventory.rice >= 1
-                          ? 'bg-[#dc2626] text-[#fffbeb]'
-                          : 'bg-[#d6d3d1] text-[#78716c]'
-                      }`}
-                    >
-                      🌾 Cook Rice ({cropInventory.rice}) +$16
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => {
-                      testHarvestCrop('corn');
-                      testHarvestCrop('sunflower');
-                    }}
-                    className="pixel-btn w-full py-1 px-2 bg-[#fde68a] text-[#2e1005] border-2 border-[#2e1005] text-[8.5px] font-bold"
-                  >
-                    +1 Test Corn &amp; Sunflower
-                  </button>
-                </>
-              )}
-
-              {/* ---------------- FARM SUPPLY SPEECH BUBBLE & ACTIONS ---------------- */}
-              {activeTownBuilding === 'farm_supply' && (
-                <>
-                  <p className="text-[10px] leading-relaxed bg-[#fef3c7] p-2 border-2 border-[#d97706] mb-2">
-                    &ldquo;Howdy partner! Redeem the Town Cash (${townMoney}) you earned from feeding Oakvale for farm tools and speed boots!&rdquo;
-                  </p>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                    {FARM_SUPPLY_CATALOG.map((item) => {
-                      const isOwned = Boolean(purchasedSupplies[item.id]);
-                      const canAfford = townMoney >= item.cost;
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between bg-[#fef3c7] border-2 border-[#78350f] px-2 py-1"
+                {activeTownBuilding === 'diner' && (
+                  <>
+                    {cropInventory.corn >= 1 && (
+                      <button
+                        onClick={() => sellToDiner('corn', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🌽 Cook Corn (+$15)
+                      </button>
+                    )}
+                    {cropInventory.sunflower >= 1 && (
+                      <button
+                        onClick={() => sellToDiner('sunflower', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🌻 Sunflower (+$15)
+                      </button>
+                    )}
+                    {cropInventory.melon >= 1 && (
+                      <button
+                        onClick={() => sellToDiner('melon', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🍈 Cook Melon (+$16)
+                      </button>
+                    )}
+                    {cropInventory.rice >= 1 && (
+                      <button
+                        onClick={() => sellToDiner('rice', 1)}
+                        className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
+                      >
+                        🌾 Cook Rice (+$16)
+                      </button>
+                    )}
+                    {cropInventory.corn === 0 &&
+                      cropInventory.sunflower === 0 &&
+                      cropInventory.melon === 0 &&
+                      cropInventory.rice === 0 && (
+                        <button
+                          onClick={() => {
+                            testHarvestCrop('corn');
+                            testHarvestCrop('sunflower');
+                          }}
+                          className="px-3 py-1 rounded-full bg-[#fef3c7] hover:bg-[#fde68a] text-[#78350f] border-2 border-[#92400e] shadow-[0_2px_0_#92400e] text-[8.5px] font-bold cursor-pointer"
                         >
-                          <div className="text-[8.5px]">
-                            <div className="font-bold text-[#2e1005]">
-                              {item.icon} {item.name}
-                            </div>
-                            <div className="text-[7.5px] text-[#78350f]">
-                              {item.description.slice(0, 52)}...
-                            </div>
-                          </div>
-                          {isOwned ? (
-                            <span className="px-2 py-0.5 bg-[#dcfce7] text-[#15803d] border border-[#15803d] text-[8px] font-bold">
-                              OWNED
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => buyFarmSupply(item.id)}
-                              disabled={!canAfford}
-                              className={`pixel-btn px-2 py-1 text-[8.5px] font-bold border border-[#2e1005] ${
-                                canAfford
-                                  ? 'bg-[#15803d] text-[#fffbeb]'
-                                  : 'bg-[#d6d3d1] text-[#78716c]'
-                              }`}
-                            >
-                              BUY ${item.cost}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
+                          +1 Test Diner Ingredients
+                        </button>
+                      )}
+                  </>
+                )}
 
-              {/* Speech Bubble Pointer Tail Pointing Right at Shopkeeper */}
-              <div
-                className="hidden sm:block absolute top-14 -right-4 w-0 h-0"
-                style={{
-                  borderTop: '12px solid transparent',
-                  borderBottom: '12px solid transparent',
-                  borderLeft: '16px solid #2e1005',
-                }}
-              />
+                {activeTownBuilding === 'florist' && (
+                  <>
+                    {cropInventory.sunflower >= 1 && (
+                      <button
+                        onClick={() => sellSunflowersToFlorist(1)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#99f6e4] hover:bg-[#5eead4] text-[#134e4a] border-2 border-[#0f766e] shadow-[0_3px_0_#0f766e] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
+                      >
+                        🌻 Arrange 1 Sunflower (+$16) [{cropInventory.sunflower} left]
+                      </button>
+                    )}
+                    {cropInventory.sunflower > 1 && (
+                      <button
+                        onClick={() => sellSunflowersToFlorist(cropInventory.sunflower)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#78350f] shadow-[0_3px_0_#78350f] text-[9.5px] font-bold cursor-pointer"
+                      >
+                        Arrange All ({cropInventory.sunflower})
+                      </button>
+                    )}
+                    {cropInventory.sunflower === 0 && (
+                      <button
+                        onClick={() => testHarvestCrop('sunflower')}
+                        className="px-3 py-1 rounded-full bg-[#fef3c7] hover:bg-[#fde68a] text-[#78350f] border-2 border-[#92400e] shadow-[0_2px_0_#92400e] text-[8.5px] font-bold cursor-pointer"
+                      >
+                        +1 Test Sunflower
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {activeTownBuilding === 'farm_supply' &&
+                  CROP_SEED_CATALOG.filter((seed) => !ownedSeeds[seed.biome] && !cropPlots[seed.biome]?.planted).map((seed) => {
+                    const isUnlocked = canCropGrow(seed.precedingBiome);
+                    const canAfford = townMoney >= seed.cost;
+                    const isBuyable = isUnlocked && canAfford;
+                    return (
+                      <button
+                        key={seed.id}
+                        onClick={() => buyCropSeed(seed.biome)}
+                        disabled={!isBuyable}
+                        className={`px-3 py-1.5 rounded-full border-2 text-[9px] font-bold ${
+                          isBuyable
+                            ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_3px_0_#14532d] cursor-pointer'
+                            : 'bg-[#e7e5e4] text-[#78716c] border-[#a8a29e] cursor-not-allowed'
+                        }`}
+                        title={
+                          !isUnlocked
+                            ? `Restore ${seed.precedingCropName} first so it can grow`
+                            : !canAfford
+                            ? `Need $${seed.cost}`
+                            : `Buy ${seed.name}`
+                        }
+                      >
+                        {isUnlocked
+                          ? `${seed.icon} Buy ${seed.name} ($${seed.cost})`
+                          : `🔒 ${seed.name} (Grow ${seed.precedingCropName} first)`}
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
           )}
 
-          {/* ================================================================ */}
-          {/* FULL PERSON #2: TOWN CUSTOMER (Clicks for speech bubble too!)    */}
-          {/* ================================================================ */}
+          {/* FULL PERSON #2: TOWN CUSTOMER */}
           <div
             onClick={(e) => {
               e.stopPropagation();
@@ -1150,26 +1153,34 @@ export default function TownBuildingModal() {
             {activeSpeaker === 'customer' && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="mb-2 w-60 bg-[#fffbeb] text-[#2e1005] border-4 border-[#2e1005] p-2.5 shadow-[4px_4px_0px_#2e1005] text-[9.5px] leading-snug relative animate-in zoom-in-95"
+                className="mb-3 w-64 bg-[#fffdf4] text-[#3b200d] rounded-[22px] border-[3px] border-[#5c2c16] px-4 pt-4 pb-3 shadow-[0_5px_0_rgba(62,26,6,0.32)] text-[10px] leading-snug relative animate-in zoom-in-95"
               >
-                <div className="font-bold text-[#0284c7] text-[8.5px] mb-1 flex items-center justify-between">
-                  <span>TOWN RESIDENT LEO</span>
-                  <button
-                    onClick={() => setActiveSpeaker(null)}
-                    className="text-[#ef4444] font-bold"
-                  >
-                    ✕
-                  </button>
+                <div className="absolute -top-3 left-4 px-2.5 py-0.5 rounded-full bg-[#0284c7] text-white border-2 border-[#3b200d] text-[8.5px] font-bold">
+                  Leo
                 </div>
+                <button
+                  onClick={() => setActiveSpeaker(null)}
+                  className="absolute top-2 right-2.5 w-4 h-4 rounded-full bg-[#f5e6c8] hover:bg-[#fca5a5] text-[#5c2c16] flex items-center justify-center"
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
                 &ldquo;{isEmpty ? theme.customerQuoteEmpty : theme.customerQuoteStocked}&rdquo;
-                <div className="mt-2">
-                  <button
-                    onClick={() => setActiveSpeaker('shopkeeper')}
-                    className="pixel-btn w-full py-1 bg-[#0284c7] text-white border border-[#2e1005] text-[8px] font-bold"
-                  >
-                    💬 Talk to {theme.personName}
-                  </button>
-                </div>
+                <div
+                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-0 h-0"
+                  style={{
+                    borderLeft: '9px solid transparent',
+                    borderRight: '9px solid transparent',
+                    borderTop: '12px solid #5c2c16',
+                  }}
+                />
+                <div
+                  className="absolute -bottom-[9px] left-1/2 -translate-x-1/2 w-0 h-0"
+                  style={{
+                    borderLeft: '7px solid transparent',
+                    borderRight: '7px solid transparent',
+                    borderTop: '9px solid #fffdf4',
+                  }}
+                />
               </div>
             )}
 
@@ -1178,14 +1189,12 @@ export default function TownBuildingModal() {
               alt="Town Customer"
               className="w-20 h-32 object-contain drop-shadow-[0_6px_6px_rgba(0,0,0,0.45)] group-hover:scale-105 transition-transform"
             />
-            <span className="px-2 py-0.5 bg-[#1e293b] text-[#bae6fd] border border-[#7dd3fc] text-[8px] font-bold -mt-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#1e293b] text-[#bae6fd] border border-[#7dd3fc] text-[8px] font-bold -mt-2">
               {isEmpty ? 'Hungry Villager' : 'Happy Customer'}
             </span>
           </div>
 
-          {/* ================================================================ */}
-          {/* PLAYER FARMER AVATAR INSIDE THE SHOP (Walks where you click!)    */}
-          {/* ================================================================ */}
+          {/* PLAYER FARMER AVATAR INSIDE THE SHOP */}
           <div
             style={{
               left: `${farmerPos.x}%`,
@@ -1200,22 +1209,22 @@ export default function TownBuildingModal() {
                 farmerPos.flip ? '-scale-x-100' : ''
               }`}
             />
-            <span className="px-1.5 py-0.5 bg-[#15803d] text-[#fffbeb] border border-[#86efac] text-[7.5px] font-bold -mt-1">
+            <span className="px-1.5 py-0.5 rounded-full bg-[#15803d] text-[#fffbeb] border border-[#86efac] text-[7.5px] font-bold -mt-1">
               YOU
             </span>
           </div>
 
-          {/* Bottom Front Door Exit Welcome Mat */}
+          {/* Bottom Front Door Exit Mat */}
           <button
             onClick={(e) => {
               e.stopPropagation();
               sounds.playClick();
               closeTownBuilding();
             }}
-            className="absolute bottom-2 left-1/2 -translate-x-1/2 px-5 py-1.5 bg-[#78350f] hover:bg-[#92400e] text-[#fde68a] border-2 border-[#fde68a] shadow-lg text-[9.5px] font-bold flex items-center gap-2 z-20"
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full bg-[#78350f] hover:bg-[#92400e] text-[#fde68a] border-2 border-[#fde68a] shadow-lg text-[9.5px] font-bold flex items-center gap-2 z-20"
           >
             <DoorOpen className="w-3.5 h-3.5" />
-            <span>STEP OUTSIDE TO MAIN STREET</span>
+            <span>STEP OUTSIDE</span>
           </button>
         </div>
       </div>

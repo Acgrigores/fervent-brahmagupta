@@ -2,7 +2,7 @@ export type BiomeId = 'town' | 'clearing' | 'forest' | 'lake' | 'tundra' | 'gras
 
 export type FarmCropBiome = Exclude<BiomeId, 'clearing' | 'town'>;
 
-export type TownBuildingId = 'bakery' | 'grandma' | 'grocer' | 'diner' | 'coffee_shop' | 'farm_supply';
+export type TownBuildingId = 'bakery' | 'grandma' | 'grocer' | 'diner' | 'coffee_shop' | 'florist' | 'farm_supply';
 
 export type CropInventoryKey = 'wheat' | 'coffee_beans' | 'corn' | 'sunflower' | 'melon' | 'rice';
 
@@ -19,17 +19,21 @@ export interface TownFoodSupply {
   coffeeBrewed: number;
   mealsServed: number;
   groceriesStocked: number;
+  flowersSold: number;
   totalSupplied: number;
 }
 
-export interface FarmSupplyItem {
+export interface CropSeedItem {
   id: string;
+  biome: FarmCropBiome;
+  cropKey: CropInventoryKey;
   name: string;
   cost: number;
   icon: string;
+  produceIcon: string;
   description: string;
-  category: 'tool' | 'boost' | 'upgrade';
-  purchased: boolean;
+  precedingBiome: FarmCropBiome;
+  precedingCropName: string;
 }
 
 export type AnimalId = 'red_panda' | 'manatee' | 'polar_bear' | 'butterfly' | 'cheetah' | 'sea_turtle';
@@ -70,10 +74,11 @@ export interface CropInfo {
   biomeDisplayName?: string;
 }
 
-export type CropHarvestStatus = 'crisis' | 'grown' | 'growing';
+export type CropHarvestStatus = 'empty' | 'crisis' | 'grown' | 'growing';
 
 export interface CropPlotState {
   status: CropHarvestStatus;
+  planted: boolean;
   plantedAt?: number;
   growDurationMs: number;
   harvestCount: number;

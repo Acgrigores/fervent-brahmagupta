@@ -122,7 +122,7 @@ export default function GamePremiseModal() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-[#15803d] text-[9px] truncate">
-                    Apple Orchard ↔ Canopy Forest
+                    Coffee Orchard ↔ Canopy Forest
                   </div>
                   <p className="text-[8px] text-[#14532d] truncate">
                     Suffocated by wildfire smoke & charred blossoms

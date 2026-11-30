@@ -4,7 +4,7 @@ import React from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { BiomeId } from '@/types/game';
 import { sounds } from '@/utils/soundEffects';
-import { Compass, Home, Droplets, Trees, Snowflake, Sun, Flame, Waves, Store } from 'lucide-react';
+import { Compass, Home, Droplets, Trees, Snowflake, Sun, Flame, Waves, Store, Lock } from 'lucide-react';
 
 interface BiomeDockEntry {
   id: BiomeId;
@@ -24,9 +24,13 @@ const DOCK_ENTRIES: BiomeDockEntry[] = [
 ];
 
 export default function FastTravelDock() {
-  const { currentBiome, setCurrentBiome, restoration } = useGameState();
+  const { currentBiome, setCurrentBiome, restoration, isBiomePathUnlocked } = useGameState();
 
   const handleWarp = (entry: BiomeDockEntry) => {
+    if (!isBiomePathUnlocked(entry.id)) {
+      sounds.playBuzzer();
+      return;
+    }
     sounds.playClick();
     setCurrentBiome(entry.id);
   };
@@ -40,21 +44,26 @@ export default function FastTravelDock() {
 
       {DOCK_ENTRIES.map((entry) => {
         const isCurrent = currentBiome === entry.id;
+        const isUnlocked = isBiomePathUnlocked(entry.id);
         const isFlourished = (restoration[entry.id] || 0) >= 80;
 
         return (
           <button
             key={entry.id}
             onClick={() => handleWarp(entry)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all active:scale-95 ${
-              isCurrent
-                ? 'bg-amber-900 text-amber-50 shadow-md border-2 border-amber-950 font-serif'
-                : 'bg-white hover:bg-amber-100/70 text-stone-700 hover:text-stone-900 border border-amber-200'
+            disabled={!isUnlocked}
+            title={!isUnlocked ? `Plant ${entry.label} seeds on the farm to unlock this path` : entry.label}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+              !isUnlocked
+                ? 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed opacity-70'
+                : isCurrent
+                ? 'bg-amber-900 text-amber-50 shadow-md border-2 border-amber-950 font-serif active:scale-95'
+                : 'bg-white hover:bg-amber-100/70 text-stone-700 hover:text-stone-900 border border-amber-200 active:scale-95'
             }`}
           >
-            <span>{entry.icon}</span>
+            <span>{isUnlocked ? entry.icon : <Lock className="w-3.5 h-3.5 text-stone-400" />}</span>
             <span className="hidden lg:inline">{entry.label}</span>
-            {isFlourished && (
+            {isUnlocked && isFlourished && (
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ml-0.5" />
             )}
           </button>

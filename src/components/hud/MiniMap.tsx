@@ -16,7 +16,7 @@ interface BiomeNode {
 }
 
 export default function MiniMap() {
-  const { currentBiome, restoration, quests, setCurrentBiome } = useGameState();
+  const { currentBiome, restoration, quests, setCurrentBiome, isBiomePathUnlocked } = useGameState();
   const [hoveredBiome, setHoveredBiome] = useState<BiomeId | null>(null);
 
   // SVG coordinate geometry centered around Central Farm at (110, 85)
@@ -83,6 +83,10 @@ export default function MiniMap() {
   const isFarmSolved = isBiomeSolved('clearing');
 
   const handleSelectBiome = (id: BiomeId) => {
+    if (!isBiomePathUnlocked(id)) {
+      sounds.playBuzzer();
+      return;
+    }
     sounds.playClick();
     setCurrentBiome(id);
   };
@@ -131,8 +135,8 @@ export default function MiniMap() {
       {/* Interactive Path Map SVG - Retro Pixel Parchment */}
       <div className="relative w-full h-40 bg-[#fde68a]/35 border-2 border-[#5c2c16] overflow-hidden flex items-center justify-center">
         <svg viewBox="0 0 220 170" className="w-full h-full relative z-10">
-          {/* Color-Coded Branching Paths from Central Farm to Each Biome */}
-          {biomeNodes.map((node) => {
+          {/* Color-Coded Branching Paths from Central Farm to Each Biome (only exist when seed is planted) */}
+          {biomeNodes.filter((node) => isBiomePathUnlocked(node.id)).map((node) => {
             const isHovered = hoveredBiome === node.id;
             const isSolved = isBiomeSolved(node.id);
             const pathColor = isSolved ? '#16a34a' : '#ea580c';
@@ -228,15 +232,16 @@ export default function MiniMap() {
           {biomeNodes.map((node) => {
             const isCurrent = currentBiome === node.id;
             const isHovered = hoveredBiome === node.id;
+            const isUnlocked = isBiomePathUnlocked(node.id);
             const isSolved = isBiomeSolved(node.id);
-            const nodeFill = isSolved ? '#dcfce7' : '#ffedd5';
-            const nodeStroke = isSolved ? '#15803d' : '#c2410c';
-            const innerColor = isSolved ? '#16a34a' : '#ea580c';
+            const nodeFill = !isUnlocked ? '#e7e5e4' : isSolved ? '#dcfce7' : '#ffedd5';
+            const nodeStroke = !isUnlocked ? '#78716c' : isSolved ? '#15803d' : '#c2410c';
+            const innerColor = !isUnlocked ? '#a8a29e' : isSolved ? '#16a34a' : '#ea580c';
 
             return (
               <g
                 key={`node-${node.id}`}
-                className="cursor-pointer group"
+                className={isUnlocked ? 'cursor-pointer group' : 'cursor-not-allowed opacity-65'}
                 onClick={() => handleSelectBiome(node.id)}
                 onMouseEnter={() => setHoveredBiome(node.id)}
                 onMouseLeave={() => setHoveredBiome(null)}
@@ -283,7 +288,7 @@ export default function MiniMap() {
                   textAnchor="middle"
                   className="text-[6.5px] font-extrabold fill-white pointer-events-none font-pixel"
                 >
-                  {isSolved ? '✓' : '!'}
+                  {!isUnlocked ? '✕' : isSolved ? '✓' : '!'}
                 </text>
 
                 {/* Biome Name Label (Color coded) */}
