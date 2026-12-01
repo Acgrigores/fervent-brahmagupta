@@ -25,6 +25,8 @@ import GamePremiseModal from '@/components/popups/GamePremiseModal';
 import CropCrisisModal from '@/components/popups/CropCrisisModal';
 import NemoLostModal from '@/components/popups/NemoLostModal';
 import TownBuildingModal from '@/components/town/TownBuildingModal';
+import BarnMarketModal from '@/components/popups/BarnMarketModal';
+import FarmerModal from '@/components/popups/FarmerModal';
 
 export default function Home() {
   return (
@@ -54,6 +56,8 @@ export default function Home() {
           <CropCrisisModal />
           <NemoLostModal />
           <TownBuildingModal />
+          <BarnMarketModal />
+          <FarmerModal />
         </div>
 
         {/* Bottom Dummy Ad Banner for Eco-Sponsorship */}

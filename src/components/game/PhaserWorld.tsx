@@ -13,7 +13,7 @@ interface Hotspot {
   x: number;
   y: number;
   iconSprite?: string;
-  type: 'animal' | 'crop' | 'gate' | 'quest' | 'town_building';
+  type: 'animal' | 'crop' | 'gate' | 'quest' | 'town_building' | 'farmer_intro' | 'farmer_consult';
   animalId?: AnimalId;
   targetBiome?: BiomeId;
   questAction?: any;
@@ -38,8 +38,6 @@ export default function PhaserWorld() {
     cropPlots,
     harvestCrop,
     boostGrowingCrops,
-    recentBuyerEvent,
-    clearBuyerEvent,
     addCoins,
     isPremiseOpen,
     isProfileOpen,
@@ -51,9 +49,15 @@ export default function PhaserWorld() {
     isNemoGuidedHome,
     hasInteractedWithMarlin,
     setHasInteractedWithMarlin,
+    hasFarmerRetired,
+    isFarmerIntroOpen,
+    openFarmerIntroModal,
+    isFarmerConsultOpen,
+    openFarmerConsultModal,
     setNotification,
     openProfileOnDonations,
     openTownBuilding,
+    setIsBarnModalOpen,
     ownedSeeds,
     plantCropSeed,
     isBiomePathUnlocked,
@@ -107,8 +111,6 @@ export default function PhaserWorld() {
     cropPlots,
     harvestCrop,
     boostGrowingCrops,
-    recentBuyerEvent,
-    clearBuyerEvent,
     addCoins,
     activeDialogueAnimal,
     activeQuestModal,
@@ -123,9 +125,15 @@ export default function PhaserWorld() {
     isNemoGuidedHome,
     hasInteractedWithMarlin,
     setHasInteractedWithMarlin,
+    hasFarmerRetired,
+    isFarmerIntroOpen,
+    openFarmerIntroModal,
+    isFarmerConsultOpen,
+    openFarmerConsultModal,
     setNotification,
     openProfileOnDonations,
     openTownBuilding,
+    setIsBarnModalOpen,
     ownedSeeds,
     plantCropSeed,
     isBiomePathUnlocked,
@@ -145,8 +153,6 @@ export default function PhaserWorld() {
   stateRef.current.cropPlots = cropPlots;
   stateRef.current.harvestCrop = harvestCrop;
   stateRef.current.boostGrowingCrops = boostGrowingCrops;
-  stateRef.current.recentBuyerEvent = recentBuyerEvent;
-  stateRef.current.clearBuyerEvent = clearBuyerEvent;
   stateRef.current.addCoins = addCoins;
   stateRef.current.activeDialogueAnimal = activeDialogueAnimal;
   stateRef.current.activeQuestModal = activeQuestModal;
@@ -158,6 +164,7 @@ export default function PhaserWorld() {
   stateRef.current.isHelpOpen = isHelpOpen;
   stateRef.current.isAnyPopupOpen = isAnyPopupOpen;
   stateRef.current.openTownBuilding = openTownBuilding;
+  stateRef.current.setIsBarnModalOpen = setIsBarnModalOpen;
   stateRef.current.ownedSeeds = ownedSeeds;
   stateRef.current.plantCropSeed = plantCropSeed;
   stateRef.current.isBiomePathUnlocked = isBiomePathUnlocked;
@@ -181,7 +188,9 @@ export default function PhaserWorld() {
         s.isProfileOpen ||
         s.isQuestsOpen ||
         s.isSettingsOpen ||
-        s.isHelpOpen
+        s.isHelpOpen ||
+        s.isFarmerIntroOpen ||
+        s.isFarmerConsultOpen
       );
 
       // In mini-games & modals, revert strictly to normal behavior
@@ -197,6 +206,10 @@ export default function PhaserWorld() {
         sounds.playClick();
         if (targetHotspot.type === 'town_building' && targetHotspot.buildingId) {
           s.openTownBuilding(targetHotspot.buildingId);
+        } else if (targetHotspot.type === 'farmer_intro') {
+          s.openFarmerIntroModal();
+        } else if (targetHotspot.type === 'farmer_consult') {
+          s.openFarmerConsultModal();
         } else if (targetHotspot.type === 'animal' && targetHotspot.animalId) {
           s.openDialogue(targetHotspot.animalId);
         } else if (targetHotspot.type === 'gate' && targetHotspot.targetBiome) {
@@ -211,12 +224,17 @@ export default function PhaserWorld() {
             if (s.ownedSeeds?.[b]) {
               s.plantCropSeed(b);
             } else {
-              s.openCropModal(b);
+              s.setNotification('🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.');
+              setTimeout(() => s.setNotification(null), 4000);
             }
           } else if (isRestored && !isBaby) {
             s.harvestCrop(b);
+          } else if (isBaby) {
+            s.setNotification('🌱 Baby sprouts are growing! Tap the Eco-Windmill to speed them up, or ask the Farmer in town.');
+            setTimeout(() => s.setNotification(null), 4000);
           } else {
-            s.openCropModal(b);
+            s.setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about it.');
+            setTimeout(() => s.setNotification(null), 4000);
           }
         } else if (targetHotspot.type === 'quest' && targetHotspot.questAction) {
           s.openQuestModal(targetHotspot.questAction);
@@ -231,6 +249,11 @@ export default function PhaserWorld() {
   stateRef.current.isNemoGuidedHome = isNemoGuidedHome;
   stateRef.current.hasInteractedWithMarlin = hasInteractedWithMarlin;
   stateRef.current.setHasInteractedWithMarlin = setHasInteractedWithMarlin;
+  stateRef.current.hasFarmerRetired = hasFarmerRetired;
+  stateRef.current.isFarmerIntroOpen = isFarmerIntroOpen;
+  stateRef.current.openFarmerIntroModal = openFarmerIntroModal;
+  stateRef.current.isFarmerConsultOpen = isFarmerConsultOpen;
+  stateRef.current.openFarmerConsultModal = openFarmerConsultModal;
   stateRef.current.setNotification = setNotification;
   stateRef.current.openProfileOnDonations = openProfileOnDonations;
 
@@ -252,18 +275,7 @@ export default function PhaserWorld() {
         scene.rebuildCurrentRoom(restoration);
       }
     }
-  }, [restoration, quests, globalFlourish, cropPlots, ownedSeeds, isNemoGuidedHome, hasInteractedWithMarlin]);
-
-  // Trigger visiting buyer walking up the path when a crop is purchased
-  useEffect(() => {
-    if (recentBuyerEvent && phaserGameRef.current) {
-      const scene = phaserGameRef.current.scene.getScene('GardenscapesWorldScene') as any;
-      if (scene && typeof scene.spawnCustomerBuyer === 'function') {
-        scene.spawnCustomerBuyer(recentBuyerEvent.biome, recentBuyerEvent.cropName, recentBuyerEvent.produceIcon);
-        clearBuyerEvent();
-      }
-    }
-  }, [recentBuyerEvent, clearBuyerEvent]);
+  }, [restoration, quests, globalFlourish, cropPlots, ownedSeeds, isNemoGuidedHome, hasInteractedWithMarlin, hasFarmerRetired]);
 
   useEffect(() => {
     let isMounted = true;
@@ -424,9 +436,11 @@ export default function PhaserWorld() {
             this.load.image('person_supply', '/assets/sprites/person_supply.png');
             this.load.image('person_customer', '/assets/sprites/person_customer.png');
             this.load.image('town_fountain', '/assets/sprites/town_fountain.png');
+            this.load.image('town_pool', '/assets/sprites/town_pool.png');
             this.load.image('street_lamp', '/assets/sprites/street_lamp.png');
             this.load.image('town_bush', '/assets/sprites/town_bush.png');
             this.load.image('farm_arrow_sign', '/assets/sprites/farm_arrow_sign.png');
+            this.load.image('town_arrow_sign', '/assets/sprites/town_arrow_sign.png');
             this.load.image('path_town', '/assets/paths/path_town.png');
             this.load.image('town_ground', '/assets/town_ground.png');
 
@@ -1261,38 +1275,37 @@ export default function PhaserWorld() {
           }
 
           // ===============================================================
-          // 🏷️ SMALL BUILDING FACADE SIGN (MOUNTED DIRECTLY ON SHOPFRONT)
+          // 🏷️ INTEGRATED SHOP EMBLEM SIGN (WOODEN HANGING ICON PLAQUE)
           // ===============================================================
-          private createSmallBuildingFacadeSign(
+          private createIntegratedShopEmblemSign(
             x: number,
             y: number,
-            label: string,
-            bgColor: number,
-            borderColor: number,
-            textColor: string = '#fffbeb',
+            iconSprite: string,
+            woodColor: number,
+            trimColor: number,
             onClick?: () => void
           ) {
             const container = this.add.container(x, y);
-            const pixelFont = "'Silkscreen', monospace";
-            const txt = this.add.text(0, 0, label, {
-              fontSize: '8.5px',
-              fontStyle: 'bold',
-              fontFamily: pixelFont,
-              color: textColor,
-              stroke: '#140702',
-              strokeThickness: 0.9,
-              resolution: 3,
-            }).setOrigin(0.5);
 
-            const w = Math.max(58, Math.ceil(txt.width) + 12);
-            const h = 15;
-            const shadow = this.add.rectangle(1, 1, w, h, 0x000000, 0.35);
-            const rim = this.add.rectangle(0, 0, w, h, borderColor);
-            const face = this.add.rectangle(0, 0, w - 2, h - 2, bgColor);
-            container.add([shadow, rim, face, txt]);
+            // Subtle mounting bracket/post connecting sign into the shop eaves
+            const bracket = this.add.rectangle(0, -11, 14, 4, 0x3b200d);
+            const chainL = this.add.rectangle(-5, -8, 1.5, 5, 0x57534e);
+            const chainR = this.add.rectangle(5, -8, 1.5, 5, 0x57534e);
+
+            // Warm wooden plaque blended into the building facade
+            const w = 24;
+            const h = 20;
+            const shadow = this.add.rectangle(1, 2, w, h, 0x000000, 0.28);
+            const rim = this.add.rectangle(0, 1, w, h, trimColor);
+            const face = this.add.rectangle(0, 1, w - 3, h - 3, woodColor);
+
+            const emblem = this.add.image(0, 1, iconSprite);
+            emblem.setDisplaySize(14, 14);
+
+            container.add([bracket, chainL, chainR, shadow, rim, face, emblem]);
 
             if (onClick) {
-              this.makeClickableAndGlow(face, onClick, { parentContainer: container, glowRadius: w });
+              this.makeClickableAndGlow(face, onClick, { parentContainer: container, glowRadius: w + 4 });
             }
             this.worldContainer.add(container);
             return container;
@@ -1315,6 +1328,8 @@ export default function PhaserWorld() {
               new Phaser.Geom.Rectangle(136, 368, 132, 128),
               // Single Smooth Horizontal Main Street running East to the Farm
               new Phaser.Geom.Rectangle(268, 396, w - 208, 72),
+              // Short Path South to the Oakvale Town Pool
+              new Phaser.Geom.Rectangle(1096, 468, 56, 136),
             ];
 
             // Render Seamless Pebble Texture on the Road & Cul-de-Sac
@@ -1325,10 +1340,6 @@ export default function PhaserWorld() {
             const fountainY = 426;
             const fountain = this.add.image(fountainX, fountainY, 'town_fountain');
             fountain.setDisplaySize(130, 136);
-            this.makeClickableAndGlow(fountain, () => {
-              sounds.playBubble();
-              this.spawnFloatingBubble(fountainX, fountainY - 72, '⛲ Oakvale Town Fountain');
-            }, { glowRadius: 140 });
             this.worldContainer.add(fountain);
 
             // Animated Flowing Water Jets & Sparkling Basin Ripples
@@ -1395,8 +1406,7 @@ export default function PhaserWorld() {
               { x: 1015, y: 342 },
               { x: 1128, y: 342 },
               { x: 1055, y: 520 },
-              { x: 1140, y: 535 },
-              { x: 1235, y: 525 },
+              { x: 1292, y: 520 },
             ];
             bushPositions.forEach((bp) => {
               const bush = this.add.image(bp.x, bp.y, 'town_bush');
@@ -1417,10 +1427,9 @@ export default function PhaserWorld() {
               { x: 255, y: 135 },
               { x: 1185, y: 225 },
               { x: 1315, y: 145 },
-              // South-East Park Grove
-              { x: 1085, y: 605 },
-              { x: 1185, y: 635 },
-              { x: 1285, y: 595 },
+              // South-East Park Grove (framing the Town Pool)
+              { x: 1058, y: 635 },
+              { x: 1308, y: 615 },
             ];
             treePositions.forEach((pos, idx) => {
               const tree = this.add.image(pos.x, pos.y, 'trees');
@@ -1442,7 +1451,7 @@ export default function PhaserWorld() {
               sprite: string;
               x: number;
               y: number;
-              signLabel: string;
+              emblemSprite: string;
               signBg: number;
               signBorder: number;
               hotspotName: string;
@@ -1452,9 +1461,9 @@ export default function PhaserWorld() {
                 sprite: 'bakery',
                 x: 322,
                 y: 262,
-                signLabel: 'BAKERY',
-                signBg: 0x9a3412,
-                signBorder: 0xfed7aa,
+                emblemSprite: 'produce_bread',
+                signBg: 0x7c2d12,
+                signBorder: 0xd97706,
                 hotspotName: 'Enter Bakery',
               },
               {
@@ -1462,9 +1471,9 @@ export default function PhaserWorld() {
                 sprite: 'coffee_shop',
                 x: 456,
                 y: 262,
-                signLabel: 'COFFEE',
+                emblemSprite: 'produce_coffee_cup',
                 signBg: 0x451a03,
-                signBorder: 0xfde68a,
+                signBorder: 0x92400e,
                 hotspotName: 'Enter Coffee Shop',
               },
               {
@@ -1472,9 +1481,9 @@ export default function PhaserWorld() {
                 sprite: 'grocer',
                 x: 590,
                 y: 262,
-                signLabel: 'GROCER',
+                emblemSprite: 'produce_apple',
                 signBg: 0x14532d,
-                signBorder: 0x86efac,
+                signBorder: 0x4d7c0f,
                 hotspotName: 'Enter Grocery Store',
               },
               {
@@ -1482,9 +1491,9 @@ export default function PhaserWorld() {
                 sprite: 'diner',
                 x: 724,
                 y: 262,
-                signLabel: 'DINER',
-                signBg: 0x991b1b,
-                signBorder: 0xfecaca,
+                emblemSprite: 'produce_rice',
+                signBg: 0x7f1d1d,
+                signBorder: 0xb45309,
                 hotspotName: 'Enter Diner',
               },
               {
@@ -1492,9 +1501,9 @@ export default function PhaserWorld() {
                 sprite: 'florist',
                 x: 858,
                 y: 262,
-                signLabel: 'FLORIST',
-                signBg: 0x0f766e,
-                signBorder: 0x99f6e4,
+                emblemSprite: 'produce_sunflower',
+                signBg: 0x115e59,
+                signBorder: 0xca8a04,
                 hotspotName: 'Enter Florist Shop',
               },
               {
@@ -1502,9 +1511,9 @@ export default function PhaserWorld() {
                 sprite: 'farm_supply',
                 x: 992,
                 y: 262,
-                signLabel: 'FARM SUPPLY',
-                signBg: 0x78350f,
-                signBorder: 0xfde68a,
+                emblemSprite: 'produce_wheat',
+                signBg: 0x5c2c16,
+                signBorder: 0xb45309,
                 hotspotName: 'Enter Farm Supply',
               },
             ];
@@ -1519,14 +1528,13 @@ export default function PhaserWorld() {
               this.makeClickableAndGlow(bldg, enterShop);
               this.worldContainer.add(bldg);
 
-              // Small sign mounted directly on the commercial building facade
-              this.createSmallBuildingFacadeSign(
+              // Small emblem sign integrated directly into the building facade
+              this.createIntegratedShopEmblemSign(
                 shop.x,
-                shop.y - 36,
-                shop.signLabel,
+                shop.y - 26,
+                shop.emblemSprite,
                 shop.signBg,
                 shop.signBorder,
-                '#fffbeb',
                 enterShop
               );
 
@@ -1585,6 +1593,105 @@ export default function PhaserWorld() {
               npcBldg.setDisplaySize(140, 140);
               this.worldContainer.add(npcBldg);
             });
+
+            // 7b. OAKVALE TOWN SWIMMING POOL (South-East Park) & RETIRED FARMER
+            const poolX = 1200;
+            const poolY = 580;
+
+            const poolSprite = this.add.image(poolX, poolY, 'town_pool');
+            poolSprite.setDisplaySize(166, 114);
+            this.worldContainer.add(poolSprite);
+
+            // Animated sparkling water splashes & shimmering ripples (matching the fountain!)
+            const poolSplashTimer = this.time.addEvent({
+              delay: 200,
+              loop: true,
+              callback: () => {
+                const sx = poolX + Phaser.Math.Between(-38, 34);
+                const sy = poolY + Phaser.Math.Between(-18, 16);
+                const drop = this.add.circle(
+                  sx,
+                  sy,
+                  Phaser.Math.FloatBetween(1.6, 2.6),
+                  Phaser.Math.RND.pick([0xe0f2fe, 0x7dd3fc, 0x38bdf8]),
+                  0.85
+                );
+                this.worldContainer.add(drop);
+                this.tweens.add({
+                  targets: drop,
+                  x: sx + Phaser.Math.Between(-8, 8),
+                  y: { value: sy - Phaser.Math.Between(6, 12), ease: 'Sine.easeOut' },
+                  alpha: { from: 0.9, to: 0 },
+                  duration: 480,
+                  onComplete: () => drop.destroy(),
+                });
+              },
+            });
+            this.roomTimers.push(poolSplashTimer);
+
+            const poolRippleTimer = this.time.addEvent({
+              delay: 650,
+              loop: true,
+              callback: () => {
+                const rx = poolX + Phaser.Math.Between(-40, 34);
+                const ry = poolY + Phaser.Math.Between(-18, 18);
+                const ring = this.add.ellipse(rx, ry, 10, 5, 0xffffff, 0);
+                ring.setStrokeStyle(1.2, 0xe0f2fe, 0.8);
+                this.worldContainer.add(ring);
+                this.tweens.add({
+                  targets: ring,
+                  scaleX: 2.3,
+                  scaleY: 1.8,
+                  alpha: 0,
+                  duration: 800,
+                  ease: 'Sine.easeOut',
+                  onComplete: () => ring.destroy(),
+                });
+              },
+            });
+            this.roomTimers.push(poolRippleTimer);
+
+            if (stateRef.current.hasFarmerRetired) {
+              const retiredFarmerX = poolX - 88;
+              const retiredFarmerY = poolY + 18;
+              const retiredFarmer = this.add.image(retiredFarmerX, retiredFarmerY, 'farmer');
+              retiredFarmer.setDisplaySize(44, 62).setOrigin(0.5, 1.0);
+              this.tweens.add({
+                targets: retiredFarmer,
+                y: { from: retiredFarmerY, to: retiredFarmerY - 3 },
+                duration: 1400,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+              });
+              const openConsult = () => {
+                sounds.playClick();
+                stateRef.current.openFarmerConsultModal();
+              };
+              this.makeClickableAndGlow(retiredFarmer, openConsult, { glowRadius: 80 });
+              this.worldContainer.add(retiredFarmer);
+
+              this.createVintageWoodenSign(
+                retiredFarmerX,
+                retiredFarmerY + 18,
+                '👨‍🌾 Retired Farmer',
+                'Ask about any crop!',
+                138,
+                26,
+                '#7dd3fc',
+                openConsult,
+                'bottom'
+              );
+
+              this.registerHotspot({
+                id: 'town_retired_farmer',
+                name: 'Consult Farmer Barnaby',
+                x: retiredFarmerX,
+                y: retiredFarmerY,
+                iconSprite: 'farmer',
+                type: 'farmer_consult',
+              });
+            }
 
             // 8. Unlit Street Lampposts Spaced Further Apart & OFF the Road!
             const lampXs = [278, 542, 806, 1070];
@@ -1735,12 +1842,12 @@ export default function PhaserWorld() {
             });
             this.roomTimers.push(orchardLeafTimer);
 
-            // Barn & Silo (clickable with hover glow)
+            // Barn & Silo (clickable with hover glow - opens Red Barn Crop Market)
             const barn = this.add.image(w / 2 + 350, 120, 'barn');
             barn.setDisplaySize(150, 150);
             this.makeClickableAndGlow(barn, () => {
               sounds.playClick();
-              this.spawnFloatingBubble(w / 2 + 350, 45, '🌾 Red Barn: Storage for organic seeds and bio-fertilizer.');
+              stateRef.current.setIsBarnModalOpen(true);
             });
             this.worldContainer.add(barn);
 
@@ -1761,6 +1868,49 @@ export default function PhaserWorld() {
 
             // 6. Farm Activity Station (Extinguish Wildfire Flare-ups)
             this.spawnBiomeQuestStation('clearing', isFarmRestored);
+
+            // 7. Retiring Farmer NPC (present on the farm until the player takes over the farm)
+            if (!stateRef.current.hasFarmerRetired) {
+              const retiringFarmerX = w / 2 - 115;
+              const retiringFarmerY = 415;
+              const retiringFarmer = this.add.image(retiringFarmerX, retiringFarmerY, 'farmer');
+              retiringFarmer.setDisplaySize(46, 64).setOrigin(0.5, 1.0);
+              this.tweens.add({
+                targets: retiringFarmer,
+                y: { from: retiringFarmerY, to: retiringFarmerY - 3 },
+                duration: 1300,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+              });
+              const openIntro = () => {
+                sounds.playClick();
+                stateRef.current.openFarmerIntroModal();
+              };
+              this.makeClickableAndGlow(retiringFarmer, openIntro, { glowRadius: 85 });
+              this.worldContainer.add(retiringFarmer);
+
+              this.createVintageWoodenSign(
+                retiringFarmerX,
+                retiringFarmerY + 18,
+                '👨‍🌾 Farmer Barnaby',
+                'Click to Talk!',
+                135,
+                26,
+                '#fde68a',
+                openIntro,
+                'bottom'
+              );
+
+              this.registerHotspot({
+                id: 'farm_retiring_farmer',
+                name: 'Talk to Farmer Barnaby',
+                x: retiringFarmerX,
+                y: retiringFarmerY,
+                iconSprite: 'farmer',
+                type: 'farmer_intro',
+              });
+            }
 
             // NOTE: Per specification, no easter eggs are on the farm!
           }
@@ -1848,145 +1998,6 @@ export default function PhaserWorld() {
             );
           }
 
-          // ===============================================================
-          // 🛒 VISITING CUSTOMER BUYER SPRITE
-          // Walks up the dirt path to your farm and purchases the crop!
-          // ===============================================================
-          public spawnCustomerBuyer(
-            biome: FarmCropBiome,
-            cropName: string,
-            produceIconKey?: string
-          ) {
-            if (this.currentRoomId !== 'clearing') return;
-
-            const w = this.canvasW;
-            const startX = w / 2;
-            const startY = 740;
-            const targetY = 440; // Central farm plaza
-
-            const buyerContainer = this.add.container(startX, startY);
-            buyerContainer.setDepth(34);
-
-            const shadow = this.add.ellipse(0, 10, 52, 18, 0x000000, 0.4);
-            const buyerSprite = this.add.image(0, 0, 'buyer');
-            buyerSprite.setDisplaySize(50, 96);
-            buyerSprite.setOrigin(0.5, 0.9);
-
-            // Text floating gently above buyer's head (no wooden sign)
-            const pixelFont = "'Silkscreen', monospace";
-            const floatingText = this.add.text(0, -96, `Smelling fresh ${cropName}!`, {
-              fontSize: '11px',
-              fontFamily: pixelFont,
-              fontStyle: 'bold',
-              color: '#ffffff',
-              stroke: '#0f172a',
-              strokeThickness: 2.5,
-              shadow: { offsetX: 0.8, offsetY: 1.2, color: '#000000', blur: 1, fill: true },
-              align: 'center',
-              resolution: 3,
-            }).setOrigin(0.5);
-
-            buyerContainer.add([shadow, buyerSprite, floatingText]);
-
-            // Subtle gentle bob of floating text above head
-            this.tweens.add({
-              targets: floatingText,
-              y: -100,
-              duration: 800,
-              yoyo: true,
-              repeat: -1,
-              ease: 'Sine.easeInOut',
-            });
-
-            // Clickable & glows on hover
-            this.makeClickableAndGlow(buyerSprite, () => {
-              sounds.playClick();
-              this.spawnFloatingBubble(buyerContainer.x, buyerContainer.y - 85, '😊 "I love buying fresh local crops!"');
-            }, { parentContainer: buyerContainer, glowRadius: 95 });
-
-            this.worldContainer.add(buyerContainer);
-
-            // Walking sway tween
-            const walkSway = this.tweens.add({
-              targets: buyerSprite,
-              angle: { from: -4, to: 4 },
-              duration: 170,
-              yoyo: true,
-              repeat: -1,
-            });
-
-            // Step sounds
-            const stepTimer = this.time.addEvent({
-              delay: 380,
-              repeat: 5,
-              callback: () => sounds.playStep(),
-            });
-            this.roomTimers.push(stepTimer);
-
-            // Move buyerContainer up the path towards farm plaza
-            this.tweens.add({
-              targets: buyerContainer,
-              y: '-= 300',
-              duration: 2500,
-              ease: 'Linear',
-              onComplete: () => {
-                walkSway.stop();
-                buyerSprite.angle = 0;
-
-                // Arrived at farm!
-                sounds.playCoin();
-
-                // Produce icon flying from farm to buyer (smaller 22x22, clean generated image, no circle around it)
-                const defaultKey = `produce_${biome === 'lake' ? 'corn' : biome === 'forest' ? 'coffee' : biome === 'tundra' ? 'wheat' : biome === 'grasslands' ? 'sunflower' : biome === 'desert' ? 'melon' : 'rice'}`;
-                const pKey = produceIconKey && this.textures.exists(produceIconKey) ? produceIconKey : defaultKey;
-                const textureToUse = this.textures.exists(pKey) ? pKey : 'crop_flourish';
-                const produceToken = this.add.image(startX, targetY - 35, textureToUse);
-                produceToken.setDisplaySize(22, 22).setDepth(36);
-                this.tweens.add({
-                  targets: produceToken,
-                  y: targetY - 68,
-                  alpha: { from: 1, to: 0 },
-                  scale: { from: 0.9, to: 1.15 },
-                  duration: 900,
-                  ease: 'Sine.easeOut',
-                  onComplete: () => produceToken.destroy(),
-                });
-
-                // Add coins to player ledger
-                stateRef.current.addCoins('clearing', 50);
-
-                // Update floating text above head for purchase completion
-                floatingText.setText(`🪙 Bought ${cropName}! (+50 Coins)`);
-                floatingText.setColor('#86efac');
-
-                // After 2.4s, buyer happily waves and walks back down the path!
-                this.time.delayedCall(2400, () => {
-                  floatingText.setText('👋 Thank you!');
-                  floatingText.setColor('#fde68a');
-
-                  const returnSway = this.tweens.add({
-                    targets: buyerSprite,
-                    angle: { from: -4, to: 4 },
-                    duration: 170,
-                    yoyo: true,
-                    repeat: -1,
-                  });
-
-                  this.tweens.add({
-                    targets: buyerContainer,
-                    y: '+= 320',
-                    duration: 2500,
-                    ease: 'Linear',
-                    onComplete: () => {
-                      returnSway.stop();
-                      buyerContainer.destroy();
-                    },
-                  });
-                });
-              },
-            });
-          }
-
           // CROP FIELD: Displays Empty Plot, Dead Picture, Baby Sprouts, or Flourishing Picture with Vintage Wooden Sign
           private renderFarmCropField(
             x: number,
@@ -2029,7 +2040,11 @@ export default function PhaserWorld() {
                   stateRef.current.plantCropSeed(biome);
                 } else {
                   sounds.playClick();
-                  stateRef.current.openCropModal(biome);
+                  this.spawnFloatingBubble(
+                    x,
+                    y - 55,
+                    '🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.'
+                  );
                 }
               }, { parentContainer: container, glowRadius: 110 });
 
@@ -2050,7 +2065,11 @@ export default function PhaserWorld() {
                     stateRef.current.plantCropSeed(biome);
                   } else {
                     sounds.playClick();
-                    stateRef.current.openCropModal(biome);
+                    this.spawnFloatingBubble(
+                      x,
+                      y - 55,
+                      '🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.'
+                    );
                   }
                 },
                 'bottom'
@@ -2117,10 +2136,18 @@ export default function PhaserWorld() {
                 }
               } else if (isBaby) {
                 sounds.playClick();
-                stateRef.current.openCropModal(biome);
+                this.spawnFloatingBubble(
+                  x,
+                  y - 55,
+                  '🌱 Baby sprouts growing! Tap the Eco-Windmill to speed up growth, or ask the Farmer in town.'
+                );
               } else {
                 sounds.playClick();
-                stateRef.current.openCropModal(biome);
+                this.spawnFloatingBubble(
+                  x,
+                  y - 55,
+                  '🥀 Won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about this crop.'
+                );
               }
             }, { parentContainer: container, glowRadius: 130 });
 
@@ -2150,9 +2177,20 @@ export default function PhaserWorld() {
               () => {
                 if (isReadyToHarvest) {
                   cropImage.emit('pointerdown');
+                } else if (isBaby) {
+                  sounds.playClick();
+                  this.spawnFloatingBubble(
+                    x,
+                    y - 55,
+                    '🌱 Baby sprouts growing! Tap the Eco-Windmill to speed up growth, or ask the Farmer in town.'
+                  );
                 } else {
                   sounds.playClick();
-                  stateRef.current.openCropModal(biome);
+                  this.spawnFloatingBubble(
+                    x,
+                    y - 55,
+                    '🥀 Won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about this crop.'
+                  );
                 }
               },
               'bottom'
@@ -2191,7 +2229,7 @@ export default function PhaserWorld() {
             if (isUnlocked('reefs')) this.createReefsAnemonePortal(w / 2, 705);
           }
 
-          // 0. 🏘️ TOWN ROAD PORTAL (Paved cobblestone street path + wooden arch leading to Oakvale)
+          // 0. 🏘️ TOWN ROAD PORTAL (Paved cobblestone street path + wooden arrow sign leading to Oakvale)
           private createTownRoadPortal(x: number, y: number) {
             const container = this.add.container(x, y);
 
@@ -2199,15 +2237,7 @@ export default function PhaserWorld() {
             const townTile = this.add.tileSprite(-20, 0, 160, 75, 'path_town');
             townTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
-            // Wooden archway with sign: "🏘️ TO OAKVALE TOWN"
-            const arch = this.add.rectangle(0, -25, 120, 18, 0x5c2c16);
-            const signText = this.add.text(0, -25, '🏘️ TO OAKVALE TOWN', {
-              fontFamily: '"Press Start 2P", monospace',
-              fontSize: '8px',
-              color: '#fde68a',
-            }).setOrigin(0.5);
-
-            container.add([townTile, arch, signText]);
+            container.add([townTile]);
             this.worldContainer.add(container);
 
             const triggerTown = () => {
@@ -2219,17 +2249,10 @@ export default function PhaserWorld() {
             container.setInteractive({ useHandCursor: true });
             container.on('pointerdown', triggerTown);
 
-            this.createVintageWoodenSign(
-              x + 75,
-              y + 35,
-              '🏘️ OAKVALE TOWN',
-              'Bakery, Grocer, Diner & Supply',
-              205,
-              28,
-              '#fde68a',
-              triggerTown,
-              'top'
-            );
+            const townArrowSign = this.add.image(x + 18, y - 28, 'town_arrow_sign');
+            townArrowSign.setDisplaySize(76, 88).setOrigin(0.5, 1.0);
+            this.makeClickableAndGlow(townArrowSign, triggerTown, { glowRadius: 96 });
+            this.worldContainer.add(townArrowSign);
 
             this.registerHotspot({
               id: 'portal_town',
@@ -4982,16 +5005,35 @@ export default function PhaserWorld() {
               sounds.playClick();
               if (activeNearbyHotspot.type === 'town_building' && activeNearbyHotspot.buildingId) {
                 openTownBuilding(activeNearbyHotspot.buildingId);
+              } else if (activeNearbyHotspot.type === 'farmer_intro') {
+                openFarmerIntroModal();
+              } else if (activeNearbyHotspot.type === 'farmer_consult') {
+                openFarmerConsultModal();
               } else if (activeNearbyHotspot.type === 'animal' && activeNearbyHotspot.animalId) {
                 openDialogue(activeNearbyHotspot.animalId);
               } else if (activeNearbyHotspot.type === 'gate' && activeNearbyHotspot.targetBiome) {
                 setCurrentBiome(activeNearbyHotspot.targetBiome);
               } else if (activeNearbyHotspot.type === 'crop' && activeNearbyHotspot.targetBiome && activeNearbyHotspot.targetBiome !== 'clearing' && activeNearbyHotspot.targetBiome !== 'town') {
                 const b = activeNearbyHotspot.targetBiome as FarmCropBiome;
-                if (!cropPlots[b]?.planted && ownedSeeds[b]) {
-                  plantCropSeed(b);
+                const plot = cropPlots[b];
+                const isPlanted = Boolean(plot?.planted);
+                const isRestored = (restoration[b] || 0) >= 80;
+                const isBaby = plot?.status === 'growing';
+                if (!isPlanted) {
+                  if (ownedSeeds[b]) {
+                    plantCropSeed(b);
+                  } else {
+                    setNotification('🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.');
+                    setTimeout(() => setNotification(null), 4000);
+                  }
+                } else if (isRestored && !isBaby) {
+                  harvestCrop(b);
+                } else if (isBaby) {
+                  setNotification('🌱 Baby sprouts are growing! Tap the Eco-Windmill to speed them up, or ask the Farmer in town.');
+                  setTimeout(() => setNotification(null), 4000);
                 } else {
-                  openCropModal(b);
+                  setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about it.');
+                  setTimeout(() => setNotification(null), 4000);
                 }
               } else if (activeNearbyHotspot.type === 'quest' && activeNearbyHotspot.questAction) {
                 openQuestModal(activeNearbyHotspot.questAction);
@@ -5018,7 +5060,9 @@ export default function PhaserWorld() {
               </div>
               <div className="text-[9.5px] sm:text-[11px] text-[#5c2c16] font-medium">
                 {activeNearbyHotspot.type === 'animal' && 'TAP TO CHAT WITH ANIMAL'}
-                {activeNearbyHotspot.type === 'crop' && 'TAP TO INSPECT CROP HARVEST'}
+                {activeNearbyHotspot.type === 'crop' && 'TAP TO HARVEST OR CHECK CROP'}
+                {activeNearbyHotspot.type === 'farmer_intro' && 'TAP TO TALK TO FARMER'}
+                {activeNearbyHotspot.type === 'farmer_consult' && 'TAP TO ASK ABOUT CROPS'}
                 {activeNearbyHotspot.type === 'gate' && 'TAP TO TRAVEL'}
                 {activeNearbyHotspot.type === 'quest' && 'TAP TO START ACTION PLAN'}
               </div>

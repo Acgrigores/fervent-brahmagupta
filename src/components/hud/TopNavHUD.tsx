@@ -5,19 +5,14 @@ import { useGameState } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
 import {
   Coins,
-  ScrollText,
-  User,
   Volume2,
   VolumeX,
   Settings,
-  HelpCircle,
   Sparkles,
   Key,
-  Compass,
   RotateCcw,
   Sprout,
   X,
-  BookOpen,
   FlaskConical,
   DollarSign,
 } from 'lucide-react';
@@ -32,24 +27,17 @@ export default function TopNavHUD() {
     testHarvestAllCrops,
     addTownMoney,
     townFoodSupplyPercent,
-    quests,
     settings,
     updateSettings,
     setIsProfileOpen,
-    setIsQuestsOpen,
     isSettingsOpen,
     setIsSettingsOpen,
-    isHelpOpen,
-    setIsHelpOpen,
-    openPremiseModal,
     resetGame,
     isAnyPopupOpen,
   } = useGameState();
 
   const [tempApiKey, setTempApiKey] = useState(settings.geminiApiKey || '');
   const [isTestHarvestOpen, setIsTestHarvestOpen] = useState(false);
-
-  const uncompletedQuestsCount = quests.filter((q) => !q.completed).length;
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,7 +125,7 @@ export default function TopNavHUD() {
             <span className="font-extrabold text-[#fde68a] hidden md:inline">TEST HARVEST</span>
           </button>
 
-          {/* Coin Treasury Button */}
+          {/* Farm Treasury & Impact Button */}
           <button
             onClick={() => {
               if (isAnyPopupOpen) return;
@@ -145,41 +133,10 @@ export default function TopNavHUD() {
               setIsProfileOpen(true);
             }}
             className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-[10px]"
-            title="Coin Treasury & Causes"
+            title="Farm Treasury & Impact"
           >
             <Coins className="w-3.5 h-3.5 text-[#fde68a]" />
             <span className="font-bold">{totalCoins.toLocaleString()}</span>
-          </button>
-
-          {/* Quests Button */}
-          <button
-            onClick={() => {
-              if (isAnyPopupOpen) return;
-              sounds.playClick();
-              setIsQuestsOpen(true);
-            }}
-            className="pixel-btn relative p-1.5 text-[10px]"
-            title="Quests Board"
-          >
-            <ScrollText className="w-3.5 h-3.5" />
-            {uncompletedQuestsCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-[#b91c1c] border border-[#fde68a] text-white text-[8px] font-bold flex items-center justify-center">
-                {uncompletedQuestsCount}
-              </span>
-            )}
-          </button>
-
-          {/* Profile / Portfolio Button */}
-          <button
-            onClick={() => {
-              if (isAnyPopupOpen) return;
-              sounds.playClick();
-              setIsProfileOpen(true);
-            }}
-            className="pixel-btn p-1.5 text-[10px]"
-            title="Farm Portfolio & Treasury"
-          >
-            <User className="w-3.5 h-3.5" />
           </button>
 
           {/* Sound Toggle Button */}
@@ -194,20 +151,6 @@ export default function TopNavHUD() {
             {settings.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#86efac]" /> : <VolumeX className="w-3.5 h-3.5 text-[#fca5a5]" />}
           </button>
 
-          {/* Game Premise & Story Button */}
-          <button
-            onClick={() => {
-              if (isAnyPopupOpen) return;
-              sounds.playClick();
-              openPremiseModal();
-            }}
-            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] text-[#fde68a]"
-            title="Game Premise & Story"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="hidden md:inline font-bold">STORY</span>
-          </button>
-
           {/* Settings Button */}
           <button
             onClick={() => {
@@ -219,19 +162,6 @@ export default function TopNavHUD() {
             title="Game & AI Settings"
           >
             <Settings className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Help & Guide Button */}
-          <button
-            onClick={() => {
-              if (isAnyPopupOpen) return;
-              sounds.playClick();
-              setIsHelpOpen(true);
-            }}
-            className="pixel-btn p-1.5 text-[10px]"
-            title="Farm Guide & Map"
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
           </button>
         </div>
       </header>
@@ -444,75 +374,6 @@ export default function TopNavHUD() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Guide Modal - Pixel Art Farm Theme */}
-      {isHelpOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
-          <div className="relative w-full max-w-lg pixel-panel p-5 text-[#2e1005] max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2.5 mb-3">
-              <h3 className="font-pixel-heading text-xs text-[#5c2c16] flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[#b45309]" />
-                <span>FARM GUIDE & BIOMES</span>
-              </h3>
-              <button
-                onClick={() => setIsHelpOpen(false)}
-                className="p-1 pixel-btn-red text-[9px]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-[9.5px] leading-relaxed text-[#451a03]">
-              <p>
-                Welcome to <strong>Sow Good: Bloom</strong>! You begin at the central farm hub where 6 crops are failing due to crises in neighboring biomes.
-              </p>
-
-              <div className="p-3 pixel-card space-y-1.5">
-                <h4 className="font-bold text-[#78350f] uppercase">CONTROLS & TRAVEL:</h4>
-                <div className="space-y-1 text-[#5c2c16] text-[8.5px]">
-                  <div>• <strong>Arrow Keys</strong>: Walk along paths</div>
-                  <div>• <strong>Click Ground</strong>: Click-to-move along paths</div>
-                  <div>• <strong>Click Map Nodes</strong>: Instant travel to any biome</div>
-                  <div>• <strong>Screen Edges</strong>: Walk offscreen to transition to connected biomes</div>
-                </div>
-              </div>
-
-              <div className="p-3 pixel-card space-y-1.5">
-                <h4 className="font-bold text-[#78350f] uppercase">6 BIOMES & CROP CRISES:</h4>
-                <div className="space-y-1 text-[#5c2c16] text-[8.5px]">
-                  <div>• <strong>Lake (West)</strong>: Mo the Manatee $\rightarrow$ Golden Corn</div>
-                  <div>• <strong>Forest (NW)</strong>: Paku the Red Panda $\rightarrow$ Canopy Coffee Beans</div>
-                  <div>• <strong>Tundra (North)</strong>: Nanuk the Polar Bear $\rightarrow$ Winter Wheat</div>
-                  <div>• <strong>Prairie (East)</strong>: Aura the Monarch $\rightarrow$ Sunflowers</div>
-                  <div>• <strong>Desert (SE)</strong>: Zuri the Cheetah $\rightarrow$ Sugar Melons</div>
-                  <div>• <strong>Reefs (South)</strong>: Coralia the Sea Turtle $\rightarrow$ Tidal Rice</div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                <button
-                  onClick={() => {
-                    sounds.playClick();
-                    setIsHelpOpen(false);
-                    openPremiseModal();
-                  }}
-                  className="pixel-btn w-full py-2 text-[9.5px] font-bold text-[#fde68a] flex items-center justify-center gap-1.5"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>VIEW FULL STORY & PREMISE</span>
-                </button>
-
-                <button
-                  onClick={() => setIsHelpOpen(false)}
-                  className="pixel-btn-green w-full py-2 text-[9.5px] font-bold"
-                >
-                  CLOSE GUIDE
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

@@ -252,7 +252,7 @@ export default function CropCrisisModal() {
             </div>
             <p className="text-[11px] text-[#14532d] leading-relaxed">
               {isFlourished ? (
-                'Harvesting yields grown produce and automatically re-plants baby sprouts taking 20 minutes to grow. When you harvest, a visiting merchant sprite will walk up the farm path to purchase your crop for coins!'
+                'Harvesting yields grown produce into your inventory and automatically re-plants baby sprouts taking 20 minutes to grow. Sell your harvested crops in Oakvale Town or at the farm barn to earn cash!'
               ) : (
                 crop.restorationSolution ||
                 `Travel to ${biomeInfo.name} and meet ${guardianAnimal?.name || 'the animal guardian'} to complete ecological restoration actions.`
@@ -331,7 +331,7 @@ export default function CropCrisisModal() {
                 onClick={handleHarvest}
                 className="pixel-btn-green px-6 py-2.5 text-[13px] font-bold flex items-center gap-2 shadow-lg"
               >
-                <span>🌾 HARVEST CROP (+50 COINS)</span>
+                <span>🌾 HARVEST CROP</span>
                 <ArrowRight className="w-4 h-4 text-[#86efac]" />
               </button>
             )}
