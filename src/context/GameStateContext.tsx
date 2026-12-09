@@ -416,6 +416,19 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   // Biome change handler — close room-specific character speech bubbles when leaving a room
   const setCurrentBiome = (biome: BiomeId) => {
+    if (
+      biome === 'grasslands' &&
+      (!hasFarmerRetired || (restoration['clearing'] || 0) < RESTORED_LEVEL)
+    ) {
+      sounds.playBuzzer();
+      setNotification(
+        !hasFarmerRetired
+          ? '🔒 Prairie & Prairie Wheat are closed until Farmer Barnaby retires!'
+          : '🔒 Prairie & Prairie Wheat are closed until the farm grass is restored (Water Usage Pledge)!'
+      );
+      setTimeout(() => setNotification(null), 4000);
+      return;
+    }
     if (biome !== currentBiome) {
       isFarmerIntroOpenRef.current = false;
       setIsFarmerIntroOpenState(false);
@@ -811,31 +824,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setNotification(null), 4000);
   }, [cropPlots]);
 
-  // Eco-windmill boost: shaves `ms` off the remaining grow time of every restored, growing crop.
-  // Returns how many crops were boosted.
-  const boostGrowingCrops = useCallback((ms: number): number => {
-    const isBoostable = (b: FarmCropBiome, plot: CropPlotState) =>
-      Boolean(plot.planted) && (restoration[b] || 0) >= 80 && plot.status === 'growing' && Boolean(plot.plantedAt);
-
-    const boostedCount = (Object.keys(cropPlots) as Array<FarmCropBiome>)
-      .filter((b) => isBoostable(b, cropPlots[b])).length;
-    if (boostedCount === 0) return 0;
-
-    setCropPlots((prev) => {
-      const next = { ...prev };
-      (Object.keys(next) as Array<FarmCropBiome>).forEach((b) => {
-        const plot = next[b];
-        if (isBoostable(b, plot)) {
-          next[b] = { ...plot, plantedAt: (plot.plantedAt as number) - ms };
-        }
-      });
-      return next;
-    });
-    setNotification(`💨 Eco-Windmill boost! ${boostedCount} growing crop${boostedCount === 1 ? '' : 's'} ${boostedCount === 1 ? 'is' : 'are'} now ${Math.round(ms / 1000)}s closer to harvest.`);
-    setTimeout(() => setNotification(null), 3000);
-    return boostedCount;
-  }, [restoration, cropPlots]);
-
   // Town Economy Methods
   const addTownMoney = useCallback((amount: number) => {
     sounds.playCoin();
@@ -1070,20 +1058,28 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, [cropInventory.coffee_beans, townMoney]);
 
   // A crop can grow once it is planted and its biome has been restored (>= 80).
-  // Prairie Wheat (grasslands) also requires the farm grass (clearing) to be restored to normal.
+  // Prairie Wheat (grasslands) also requires the farmer to be retired and the farm grass (clearing) to be restored.
   const canCropGrow = useCallback((biome: FarmCropBiome): boolean => {
     const biomeReady = Boolean(cropPlots[biome]?.planted) && (restoration[biome] || 0) >= RESTORED_LEVEL;
     if (biome === 'grasslands') {
-      return biomeReady && (restoration['clearing'] || 0) >= RESTORED_LEVEL;
+      return biomeReady && hasFarmerRetired && (restoration['clearing'] || 0) >= RESTORED_LEVEL;
     }
     return biomeReady;
-  }, [cropPlots, restoration]);
+  }, [cropPlots, restoration, hasFarmerRetired]);
 
-  // The path to a biome exists only if that biome's seed is planted on the farm
+  // The path to a biome exists only if that biome's seed is planted on the farm.
+  // Prairie (grasslands) also remains closed off until the farmer has retired and the farm grass is restored.
   const isBiomePathUnlocked = useCallback((biome: BiomeId): boolean => {
     if (biome === 'town' || biome === 'clearing') return true;
+    if (biome === 'grasslands') {
+      return (
+        hasFarmerRetired &&
+        (restoration['clearing'] || 0) >= RESTORED_LEVEL &&
+        Boolean(cropPlots.grasslands?.planted)
+      );
+    }
     return Boolean(cropPlots[biome as FarmCropBiome]?.planted);
-  }, [cropPlots]);
+  }, [cropPlots, hasFarmerRetired, restoration]);
 
   const buyCropSeed = useCallback((biome: FarmCropBiome): boolean => {
     const seed = CROP_SEED_CATALOG.find((s) => s.biome === biome);
@@ -1217,7 +1213,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         harvestCrop,
         fixCrop,
         forceGrowCrop,
-        boostGrowingCrops,
         isPremiseOpen,
         setIsPremiseOpen,
         openPremiseModal,

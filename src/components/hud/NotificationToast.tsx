@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useGameState } from '@/context/GameStateContext';
-import { Sparkles } from 'lucide-react';
+import { Sprout } from 'lucide-react';
 
 export default function NotificationToast() {
   const { notification } = useGameState();
@@ -10,10 +10,12 @@ export default function NotificationToast() {
   if (!notification) return null;
 
   return (
-    <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-top duration-300 pointer-events-none">
-      <div className="flex items-center gap-2.5 px-5 py-2.5 bg-zinc-900/95 border border-emerald-500/80 rounded-full shadow-2xl text-xs font-semibold text-emerald-300 backdrop-blur-md">
-        <Sparkles className="w-4 h-4 text-emerald-400 animate-spin" />
-        <span>{notification}</span>
+    <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-xl animate-in slide-in-from-top duration-200 pointer-events-none font-pixel">
+      <div className="flex items-center gap-2.5 px-4 py-2.5 bg-[#fffdf4] border-[3px] border-[#5c2c16] rounded-xl shadow-[0_4px_0_rgba(62,26,6,0.35)] text-[10px] sm:text-[11px] font-bold text-[#3b200d]">
+        <div className="w-6 h-6 rounded-md bg-[#fef08a] border-2 border-[#5c2c16] flex items-center justify-center flex-shrink-0 shadow-inner">
+          <Sprout className="w-3.5 h-3.5 text-[#15803d]" />
+        </div>
+        <span className="leading-snug">{notification}</span>
       </div>
     </div>
   );

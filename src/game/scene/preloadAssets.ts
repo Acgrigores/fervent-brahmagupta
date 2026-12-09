@@ -35,8 +35,6 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('crop_flourish', '/assets/crops/crop_flourish.png');
   scene.load.image('crop_baby', '/assets/crops/crop_baby.png');
   scene.load.image('crop_empty_plot', '/assets/crops/crop_empty_plot.png');
-  scene.load.image('windmill_tower', '/assets/sprites/windmill_tower.png');
-  scene.load.image('windmill_blades', '/assets/sprites/windmill_blades.png');
   scene.load.image('glow_aura', '/assets/sprites/glow_aura.png');
   scene.load.image('produce_corn', '/assets/crops/produce_corn.png');
   scene.load.image('produce_apple', '/assets/crops/produce_apple.png');

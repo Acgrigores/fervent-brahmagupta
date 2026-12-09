@@ -52,7 +52,13 @@ export default function FastTravelDock() {
             key={entry.id}
             onClick={() => handleWarp(entry)}
             disabled={!isUnlocked}
-            title={!isUnlocked ? `Plant ${entry.label} seeds on the farm to unlock this path` : entry.label}
+            title={
+              !isUnlocked
+                ? entry.id === 'grasslands'
+                  ? 'Retire Farmer Barnaby and restore the farm grass to unlock Prairie'
+                  : `Plant ${entry.label} seeds on the farm to unlock this path`
+                : entry.label
+            }
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               !isUnlocked
                 ? 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed opacity-70'

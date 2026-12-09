@@ -73,11 +73,15 @@ export default function FarmerModal() {
   }, [isFarmerIntroOpen, isFarmerConsultOpen]);
 
   const isWaterPledgeCompleted = Boolean(quests?.find((q) => q.id === 'quest_clearing')?.completed);
+  const isFarmGrassRestored = (restoration['clearing'] || 0) >= 80 || isWaterPledgeCompleted;
 
   // Compute only what we can currently do, limited to 3 options.
   // If there is an extra slot (< 3), offer to encourage Barnaby to try Grandma's cookies.
   const rawActionableOptions: ConsultTopic[] = [];
   for (const biomeKey of FARM_CROP_ORDER) {
+    // Prairie Wheat & Prairie are closed off until the farm grass is fixed.
+    if (biomeKey === 'grasslands' && !isFarmGrassRestored) continue;
+
     const plot = cropPlots[biomeKey];
     const isPlanted = Boolean(plot?.planted);
     const hasSeedsInBag = Boolean(ownedSeeds[biomeKey]);

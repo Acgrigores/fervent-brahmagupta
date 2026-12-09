@@ -130,7 +130,6 @@ export interface GameStateContextType {
   harvestCrop: (biome: FarmCropBiome) => boolean;
   fixCrop: (biome: FarmCropBiome) => void;
   forceGrowCrop: (biome: FarmCropBiome) => void;
-  boostGrowingCrops: (ms: number) => number;
   isPremiseOpen: boolean;
   setIsPremiseOpen: (open: boolean) => void;
   openPremiseModal: () => void;

@@ -27,6 +27,7 @@ export default function CropCrisisModal() {
     harvestCrop,
     forceGrowCrop,
     openQuestModal,
+    hasFarmerRetired,
   } = useGameState();
 
   const [now, setNow] = React.useState(Date.now());
@@ -43,6 +44,7 @@ export default function CropCrisisModal() {
   const currentRestoration = restoration[activeCropModal] || 0;
   const isFlourished = currentRestoration >= 80;
   const isFarmGrassRestored = (restoration['clearing'] || 0) >= 80;
+  const isWheatLocked = activeCropModal === 'grasslands' && (!hasFarmerRetired || !isFarmGrassRestored);
   const isWheatBlockedByDeadGrass = activeCropModal === 'grasslands' && !isFarmGrassRestored;
   const currentPlot = cropPlots[activeCropModal] || { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 };
   const isPlanted = Boolean(currentPlot.planted);
@@ -69,6 +71,10 @@ export default function CropCrisisModal() {
   };
 
   const handleTravelToBiome = () => {
+    if (isWheatLocked) {
+      sounds.playBuzzer();
+      return;
+    }
     sounds.playBloom();
     closeCropModal();
     setCurrentBiome(activeCropModal);

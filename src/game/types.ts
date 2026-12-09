@@ -32,7 +32,6 @@ export interface PhaserWorldState {
   openCropModal: (biome: FarmCropBiome) => void;
   cropPlots: Record<FarmCropBiome, CropPlotState>;
   harvestCrop: (biome: FarmCropBiome) => boolean;
-  boostGrowingCrops: (ms: number) => number;
   addCoins: (biome: BiomeId, amount: number) => void;
   activeDialogueAnimal: AnimalId | null;
   activeQuestModal: any;

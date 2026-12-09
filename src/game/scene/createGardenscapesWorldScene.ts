@@ -47,7 +47,6 @@ export function createGardenscapesWorldScene(
   private ignorePathClickUntil: number = 0;
   private mushroomObj: Phaser.GameObjects.Container | null = null;
   private mushroomJumpTween: Phaser.Tweens.Tween | null = null;
-  private windmillBoostUntil = 0;
   private tundraIcePatch: Phaser.Geom.Rectangle | null = null;
   private isSlidingOnIce: boolean = false;
   private lastIceSlideSoundTime: number = 0;
@@ -1243,10 +1242,6 @@ export function createGardenscapesWorldScene(
     });
     this.worldContainer.add(barn);
 
-    // Moving Windmill (Clean energy for the farm, uses images, NOT polygons!)
-    // Sits on the open lawn south of the main road, clear of every crop plot
-    this.renderFarmWindmill(w / 2 + 150, 565);
-
     // 4. Six Dedicated Crop Fields (Displays Specific Dead, Baby, or Flourishing Image!)
     this.renderFarmCropField(w / 2 - 360, 290, 'lake', 'Golden Sweet Corn', 'Lake Water Polluted');
     this.renderFarmCropField(w / 2 - 170, 290, 'forest', 'Canopy Coffee Beans', 'Wildfire Smoke Blight');
@@ -1313,76 +1308,6 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // ===============================================================
-  // 💨 RENEWABLE ENERGY MOVING WINDMILL (IMAGES, NOT POLYGONS!)
-  // ===============================================================
-  private renderFarmWindmill(x: number, y: number) {
-    const container = this.add.container(x, y);
-    container.setDepth(14);
-
-    // Soft shadow
-    const shadow = this.add.ellipse(0, 68, 90, 26, 0x000000, 0.35);
-
-    // Windmill Tower image (real PNG image, NO polygons!)
-    const tower = this.add.image(0, 0, 'windmill_tower');
-    tower.setDisplaySize(115, 150);
-
-    // Windmill Blades image (centered rotor, real PNG image, NO polygons!)
-    // Placed at rotor axle hub near the top of the tower
-    const blades = this.add.image(0, -38, 'windmill_blades');
-    blades.setDisplaySize(135, 135);
-    blades.setOrigin(0.5, 0.5);
-
-    container.add([shadow, tower, blades]);
-    this.worldContainer.add(container);
-
-    // Continuous rotating blades tween (windmill that moves!)
-    const spinTween = this.tweens.add({
-      targets: blades,
-      angle: 360,
-      duration: 4600,
-      repeat: -1,
-      ease: 'Linear',
-    });
-
-    // Fast spin while a recent boost is active (survives the room rebuild that the boost triggers)
-    const applyBoostSpin = () => {
-      const remaining = this.windmillBoostUntil - this.time.now;
-      if (remaining <= 0) return;
-      spinTween.setTimeScale(2.6);
-      this.time.delayedCall(remaining, () => spinTween.setTimeScale(1.0));
-    };
-    applyBoostSpin();
-
-    // Click: shave 10 seconds off the remaining grow time of every restored crop
-    const onWindmillClick = () => {
-      sounds.playRustle();
-      this.windmillBoostUntil = this.time.now + 2200;
-      applyBoostSpin();
-      const boosted = bridge.stateRef.current.boostGrowingCrops(10_000);
-      if (boosted === 0) {
-        this.spawnFloatingBubble(x, y - 75, '💨 Eco-Windmill: No sprouts growing right now. Harvest a restored crop first!');
-      }
-    };
-
-    // Clickable and glows on hover!
-    this.makeClickableAndGlow(tower, onWindmillClick, { parentContainer: container, glowRadius: 130 });
-    this.makeClickableAndGlow(blades, onWindmillClick, { parentContainer: container, glowRadius: 140 });
-
-    // Vintage wooden sign beside the windmill
-    this.createVintageWoodenSign(
-      x,
-      y + 80,
-      '💨 ECO-WINDMILL',
-      'Tap: crops grow 10s faster!',
-      165,
-      28,
-      '#93c5fd',
-      onWindmillClick,
-      'bottom'
-    );
-  }
-
   // CROP FIELD: Displays Empty Plot, Dead Picture, Baby Sprouts, or Flourishing Picture with Vintage Wooden Sign
   private renderFarmCropField(
     x: number,
@@ -1395,6 +1320,8 @@ export function createGardenscapesWorldScene(
     const isFarmGrassRestored =
       (this.restorationData?.['clearing'] ?? bridge.stateRef.current.restoration?.['clearing'] ?? 0) >= 80 ||
       Boolean(bridge.stateRef.current.quests?.some((q: any) => q.biome === 'clearing' && q.completed));
+    const hasFarmerRetired = Boolean(bridge.stateRef.current.hasFarmerRetired);
+    const isPrairieLocked = biome === 'grasslands' && (!hasFarmerRetired || !isFarmGrassRestored);
     const isWheatBlockedByDeadGrass = biome === 'grasslands' && !isFarmGrassRestored;
     const currentPlot = bridge.stateRef.current.cropPlots?.[biome];
     const isPlanted = Boolean(currentPlot?.planted);
@@ -1406,6 +1333,48 @@ export function createGardenscapesWorldScene(
 
     // Raise crop position vertically away from the sign so they never overlap
     const cropOffsetY = -26;
+
+    if (isPrairieLocked) {
+      const lockedPlotImg = this.add.image(0, cropOffsetY + 4, 'crop_empty_plot');
+      lockedPlotImg.setDisplaySize(98, 66).setTint(0xa8a29e).setAlpha(0.85);
+      container.add(lockedPlotImg);
+
+      const lockBadge = this.add.text(0, cropOffsetY - 30, '🔒 CLOSED OFF', {
+        fontFamily: '"Silkscreen", monospace',
+        fontSize: '8.5px',
+        color: '#fef3c7',
+        backgroundColor: '#5c2c16',
+        padding: { x: 6, y: 3 },
+      }).setOrigin(0.5);
+      container.add(lockBadge);
+
+      const showLockedReason = () => {
+        sounds.playBuzzer();
+        this.spawnFloatingBubble(
+          x,
+          y - 55,
+          !hasFarmerRetired
+            ? '🔒 Closed! Talk to Farmer Barnaby to take over the farm first.'
+            : '🔒 Closed! Fix the farm grass (Water Usage Pledge) before accessing Prairie Wheat.'
+        );
+      };
+
+      this.makeClickableAndGlow(lockedPlotImg, showLockedReason, { parentContainer: container, glowRadius: 110 });
+      this.worldContainer.add(container);
+
+      this.createVintageWoodenSign(
+        x,
+        y + 46,
+        cropName,
+        '🔒 Retire Farmer & Fix Grass',
+        155,
+        28,
+        '#fde68a',
+        showLockedReason,
+        'bottom'
+      );
+      return;
+    }
 
     if (!isPlanted) {
       // Generated isometric empty tilled soil plot sprite
@@ -1528,7 +1497,7 @@ export function createGardenscapesWorldScene(
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🌱 Baby sprouts growing! Tap the Eco-Windmill to speed up growth, or ask the Farmer in town.'
+          '🌱 Baby sprouts growing! Ask the retired Farmer in town.'
         );
       } else if (isWheatBlockedByDeadGrass && isRestored) {
         sounds.playBuzzer();
@@ -1581,7 +1550,7 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🌱 Baby sprouts growing! Tap the Eco-Windmill to speed up growth, or ask the Farmer in town.'
+            '🌱 Baby sprouts growing! Ask the retired Farmer in town.'
           );
         } else {
           sounds.playClick();
@@ -3616,32 +3585,51 @@ export function createGardenscapesWorldScene(
   }
 
   private spawnFloatingBubble(x: number, y: number, text: string) {
-    const font = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     const bubbleCont = this.add.container(x, y);
     bubbleCont.setDepth(60);
 
     const label = this.add.text(0, 0, text, {
-      fontSize: '11px',
+      fontSize: '10px',
       fontStyle: 'bold',
-      fontFamily: font,
-      color: '#ffffff',
-      stroke: '#1c0d02',
-      strokeThickness: 2.5,
+      fontFamily: '"Silkscreen", monospace',
+      color: '#3b200d',
+      align: 'center',
+      wordWrap: { width: 250 },
     }).setOrigin(0.5);
 
-    const padW = label.width + 16;
-    const padH = label.height + 8;
-    const bg = this.add.rectangle(0, 0, padW, padH, 0x1c1917, 0.85)
-      .setStrokeStyle(1.5, 0xfbbf24, 0.9);
+    const padW = Math.max(84, label.width + 22);
+    const padH = label.height + 16;
+
+    // Clamp horizontally so bubbles near farm edges never clip off-screen
+    const halfW = padW / 2 + 12;
+    const clampedX = Phaser.Math.Clamp(x, halfW, Math.max(halfW, this.canvasW - halfW));
+    bubbleCont.x = clampedX;
+
+    const bg = this.add.graphics();
+    // Subtle wooden drop shadow
+    bg.fillStyle(0x2e1005, 0.28);
+    bg.fillRoundedRect(-padW / 2 + 2, -padH / 2 + 3, padW, padH, 10);
+    // Warm parchment fill & wood border matching FarmerModal / Grandma dialogue
+    bg.fillStyle(0xfffdf4, 0.98);
+    bg.lineStyle(2.5, 0x5c2c16, 1);
+    bg.fillRoundedRect(-padW / 2, -padH / 2, padW, padH, 10);
+    bg.strokeRoundedRect(-padW / 2, -padH / 2, padW, padH, 10);
+
+    // Small speech-bubble pointer tail toward the target
+    const tailOffsetX = Phaser.Math.Clamp(x - clampedX, -padW / 2 + 16, padW / 2 - 16);
+    bg.fillStyle(0x5c2c16, 1);
+    bg.fillTriangle(tailOffsetX - 6, padH / 2 - 1, tailOffsetX + 6, padH / 2 - 1, tailOffsetX, padH / 2 + 7);
+    bg.fillStyle(0xfffdf4, 1);
+    bg.fillTriangle(tailOffsetX - 4, padH / 2 - 2, tailOffsetX + 4, padH / 2 - 2, tailOffsetX, padH / 2 + 4);
 
     bubbleCont.add([bg, label]);
 
     this.tweens.add({
       targets: bubbleCont,
-      y: y - 26,
+      y: y - 24,
       alpha: 0,
-      delay: 800,
-      duration: 800,
+      delay: 1400,
+      duration: 700,
       ease: 'Quad.easeOut',
       onComplete: () => bubbleCont.destroy(),
     });

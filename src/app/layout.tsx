@@ -18,11 +18,11 @@ export const metadata: Metadata = {
   description: "Transform an ash-destroyed world into a flourishing Eden. Connect smart farming, wildlife restoration, and real-world conservation funding with Bayer.",
   icons: {
     icon: [
-      { url: '/assets/sprout_cursor.svg', type: 'image/svg+xml' },
-      { url: '/favicon.ico' },
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/assets/sow-good-logo.png', type: 'image/png' },
     ],
-    shortcut: '/assets/sprout_cursor.svg',
-    apple: '/assets/sprout_cursor.svg',
+    shortcut: '/favicon.ico',
+    apple: '/assets/sow-good-logo.png',
   },
 };
 

@@ -27,7 +27,6 @@ export default function PhaserWorld() {
     activeCropModal,
     cropPlots,
     harvestCrop,
-    boostGrowingCrops,
     addCoins,
     isPremiseOpen,
     isProfileOpen,
@@ -102,7 +101,6 @@ export default function PhaserWorld() {
     openCropModal,
     cropPlots,
     harvestCrop,
-    boostGrowingCrops,
     addCoins,
     activeDialogueAnimal,
     activeQuestModal,
@@ -146,7 +144,6 @@ export default function PhaserWorld() {
   stateRef.current.openCropModal = openCropModal;
   stateRef.current.cropPlots = cropPlots;
   stateRef.current.harvestCrop = harvestCrop;
-  stateRef.current.boostGrowingCrops = boostGrowingCrops;
   stateRef.current.addCoins = addCoins;
   stateRef.current.activeDialogueAnimal = activeDialogueAnimal;
   stateRef.current.activeQuestModal = activeQuestModal;
@@ -212,6 +209,17 @@ export default function PhaserWorld() {
           s.setCurrentBiome(targetHotspot.targetBiome);
         } else if (targetHotspot.type === 'crop' && targetHotspot.targetBiome && targetHotspot.targetBiome !== 'clearing' && targetHotspot.targetBiome !== 'town') {
           const b = targetHotspot.targetBiome as FarmCropBiome;
+          const isFarmGrassRestored = (s.restoration['clearing'] || 0) >= 80;
+          if (b === 'grasslands' && (!s.hasFarmerRetired || !isFarmGrassRestored)) {
+            sounds.playBuzzer();
+            s.setNotification(
+              !s.hasFarmerRetired
+                ? '🔒 Prairie Wheat is closed until Farmer Barnaby retires!'
+                : '🔒 Prairie Wheat is closed until the farm grass is fixed (Water Usage Pledge)!'
+            );
+            setTimeout(() => s.setNotification(null), 4000);
+            return;
+          }
           const plot = s.cropPlots?.[b];
           const isPlanted = Boolean(plot?.planted);
           const isRestored = (s.restoration[b] || 0) >= 80;
@@ -226,7 +234,7 @@ export default function PhaserWorld() {
           } else if (isRestored && !isBaby) {
             s.harvestCrop(b);
           } else if (isBaby) {
-            s.setNotification('🌱 Baby sprouts are growing! Tap the Eco-Windmill to speed them up, or ask the Farmer in town.');
+            s.setNotification('🌱 Baby sprouts are growing! Ask the retired Farmer in town.');
             setTimeout(() => s.setNotification(null), 4000);
           } else {
             s.setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about it.');
@@ -441,6 +449,17 @@ export default function PhaserWorld() {
                 setCurrentBiome(activeNearbyHotspot.targetBiome);
               } else if (activeNearbyHotspot.type === 'crop' && activeNearbyHotspot.targetBiome && activeNearbyHotspot.targetBiome !== 'clearing' && activeNearbyHotspot.targetBiome !== 'town') {
                 const b = activeNearbyHotspot.targetBiome as FarmCropBiome;
+                const isFarmGrassRestored = (restoration['clearing'] || 0) >= 80;
+                if (b === 'grasslands' && (!hasFarmerRetired || !isFarmGrassRestored)) {
+                  sounds.playBuzzer();
+                  setNotification(
+                    !hasFarmerRetired
+                      ? '🔒 Prairie Wheat is closed until Farmer Barnaby retires!'
+                      : '🔒 Prairie Wheat is closed until the farm grass is fixed (Water Usage Pledge)!'
+                  );
+                  setTimeout(() => setNotification(null), 4000);
+                  return;
+                }
                 const plot = cropPlots[b];
                 const isPlanted = Boolean(plot?.planted);
                 const isRestored = (restoration[b] || 0) >= 80;
@@ -455,7 +474,7 @@ export default function PhaserWorld() {
                 } else if (isRestored && !isBaby) {
                   harvestCrop(b);
                 } else if (isBaby) {
-                  setNotification('🌱 Baby sprouts are growing! Tap the Eco-Windmill to speed them up, or ask the Farmer in town.');
+                  setNotification('🌱 Baby sprouts are growing! Ask the retired Farmer in town.');
                   setTimeout(() => setNotification(null), 4000);
                 } else {
                   setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about it.');

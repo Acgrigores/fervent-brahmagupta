@@ -9,9 +9,7 @@ import {
   VolumeX,
   Settings,
   Sparkles,
-  Key,
   RotateCcw,
-  Sprout,
   X,
   FlaskConical,
   DollarSign,
@@ -55,12 +53,10 @@ export default function TopNavHUD() {
 
   const totalInventoryCrops = Object.values(cropInventory).reduce((sum, count) => sum + (count || 0), 0);
 
-  const [tempApiKey, setTempApiKey] = useState(settings.geminiApiKey || '');
   const [isTestHarvestOpen, setIsTestHarvestOpen] = useState(false);
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings({ geminiApiKey: tempApiKey.trim() });
     setIsSettingsOpen(false);
   };
 
@@ -74,31 +70,30 @@ export default function TopNavHUD() {
 
   return (
     <>
-      {/* Top HUD Bar - Pixel Art Farm Theme */}
-      <header className="w-full bg-[#5c2c16] border-b-4 border-[#2e1005] px-3 py-2 z-30 flex items-center justify-between gap-3 select-none text-[#fffbeb] shadow-md font-pixel">
+      {/* Top HUD Bar - Sow Good Games Banner */}
+      <header
+        className="w-full bg-[#1c1917] bg-cover bg-center bg-no-repeat border-b-4 border-[#2e1005] px-3 py-2 z-30 flex items-center justify-between gap-3 select-none text-[#fffbeb] shadow-md font-pixel"
+        style={{ backgroundImage: "url('/assets/sow-good-banner.png')" }}
+      >
         {/* Logo & Theme Title */}
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-none bg-[#78350f] border-2 border-[#fde68a] flex items-center justify-center shadow-inner">
-            <Sprout className="w-4 h-4 text-[#86efac]" />
+          <div className="w-9 h-9 rounded-none bg-[#fffbeb] border-2 border-[#fde68a] flex items-center justify-center p-0.5 shadow-inner overflow-hidden">
+            <img
+              src="/assets/sow-good-logo.png"
+              alt="Sow Good Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-pixel-heading text-xs tracking-wider text-[#fde68a] drop-shadow-[1px_1px_0px_#2e1005]">
-                SOW GOOD
-              </h1>
-              <span className="text-[9px] px-1 py-0.5 bg-[#15803d] border border-[#86efac] text-[#fffbeb] font-bold">
-                BLOOM
-              </span>
-            </div>
-            <span className="text-[8px] text-[#fde68a]/70 hidden sm:inline tracking-tight">
-              Bayer Smart Farm • Eco-Flourish
-            </span>
+            <h1 className="font-pixel-heading text-xs tracking-wider text-[#fde68a] drop-shadow-[1px_1px_0px_#2e1005]">
+              SOW GOOD
+            </h1>
           </div>
         </div>
 
         {/* Global Flourish Bar (Middle) */}
         <div className="flex-1 max-w-xs md:max-w-md hidden sm:flex flex-col gap-1">
-          <div className="flex items-center justify-between text-[10px]">
+          <div className="flex items-center justify-between text-[10px] drop-shadow-[1px_1px_0px_#2e1005]">
             <span className="text-[#fde68a] flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[#fbbf24]" />
               <span>FLOURISH:</span>
@@ -325,23 +320,6 @@ export default function TopNavHUD() {
             </div>
 
             <form onSubmit={handleSaveSettings} className="space-y-4 text-[10px]">
-              <div>
-                <label className="block text-[#5c2c16] font-bold mb-1 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-[#b45309]" />
-                  <span>GEMINI API KEY (OPTIONAL):</span>
-                </label>
-                <input
-                  type="password"
-                  placeholder="AIzaSy... (Leave empty for built-in simulation)"
-                  value={tempApiKey}
-                  onChange={(e) => setTempApiKey(e.target.value)}
-                  className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] p-2 text-[#2e1005] placeholder-[#a88a6d] focus:outline-none focus:border-[#b45309] font-mono text-xs"
-                />
-                <p className="text-[8.5px] text-[#78350f] mt-1 leading-normal">
-                  If set, calls stream from Gemini 1.5 Flash. Otherwise, our built-in offline smart dialog engine is active!
-                </p>
-              </div>
-
               <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-stone-700 font-medium">Audio, Steps & Biome Music:</span>

@@ -7,7 +7,6 @@ import {
   X,
   Sparkles,
   Compass,
-  Sprout,
   ShieldAlert,
   ArrowRight,
   Droplets,
@@ -33,8 +32,12 @@ export default function GamePremiseModal() {
         {/* Header - Retro Wooden Plank */}
         <div className="flex items-center justify-between p-3.5 sm:p-4 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb] flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-[#78350f] border-2 border-[#fde68a] flex items-center justify-center shadow-inner">
-              <Sprout className="w-5 h-5 text-[#86efac]" />
+            <div className="w-9 h-9 bg-[#fffbeb] border-2 border-[#fde68a] flex items-center justify-center p-0.5 shadow-inner overflow-hidden">
+              <img
+                src="/assets/sow-good-logo.png"
+                alt="Sow Good Logo"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
