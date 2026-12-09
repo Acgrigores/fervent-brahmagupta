@@ -1,0 +1,18 @@
+Subject: Urgent Action Needed: Protect America's Forests & Fund Canopy Conservation
+
+Dear Senator {{SENATOR_NAME}},
+
+I am writing to you as a constituent from {{STATE}} to urge your strong support for federal forest conservation, wildfire prevention, and sustainable forestry funding.
+
+Healthy forests are essential for clean drinking water, carbon sequestration, biodiversity, and rural livelihoods. Escalating mega-wildfires, deforestation, and habitat fragmentation threaten both our old-growth canopies and the communities that depend on them.
+
+I respectfully ask that you support policies and budget allocations that:
+1. Invest in early-warning wildfire detection and community firebreak programs.
+2. Protect old-growth and mature forests on public lands from commercial clear-cutting.
+3. Expand grants for sustainable agroforestry and reforestation efforts.
+
+Thank you for your leadership and commitment to safeguarding our forests for future generations.
+
+Sincerely,
+{{USER_NAME}}
+{{STATE}} Resident

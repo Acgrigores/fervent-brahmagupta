@@ -1,53 +1,108 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
-import { X, Copy, Check, Mail, Sparkles, Camera, ExternalLink } from 'lucide-react';
+import { US_SENATORS } from '@/data/usSenators';
+import { X, Copy, Check, Mail, Sparkles, ExternalLink, Landmark, FileText } from 'lucide-react';
+
+const FALLBACK_TEMPLATE = `Subject: Urgent Action Needed: Protect America's Forests & Fund Canopy Conservation
+
+Dear Senator {{SENATOR_NAME}},
+
+I am writing to you as a constituent from {{STATE}} to urge your strong support for federal forest conservation, wildfire prevention, and sustainable forestry funding.
+
+Healthy forests are essential for clean drinking water, carbon sequestration, biodiversity, and rural livelihoods. Escalating mega-wildfires, deforestation, and habitat fragmentation threaten both our old-growth canopies and the communities that depend on them.
+
+I respectfully ask that you support policies and budget allocations that:
+1. Invest in early-warning wildfire detection and community firebreak programs.
+2. Protect old-growth and mature forests on public lands from commercial clear-cutting.
+3. Expand grants for sustainable agroforestry and reforestation efforts.
+
+Thank you for your leadership and commitment to safeguarding our forests for future generations.
+
+Sincerely,
+{{USER_NAME}}
+{{STATE}} Resident`;
+
+function parseTemplate(raw: string): { subject: string; body: string } {
+  const normalized = raw.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  if (lines[0]?.toLowerCase().startsWith('subject:')) {
+    const subject = lines[0].slice('subject:'.length).trim();
+    const body = lines.slice(1).join('\n').replace(/^\n+/, '');
+    return { subject, body };
+  }
+  return {
+    subject: "Urgent Action Needed: Protect America's Forests & Fund Canopy Conservation",
+    body: normalized.trim(),
+  };
+}
 
 export default function ForestFireModal() {
   const { activeQuestModal, closeQuestModal, completeQuest, quests, restoration } = useGameState();
-  const [copiedCaption, setCopiedCaption] = useState(false);
+  const [rawTemplate, setRawTemplate] = useState(FALLBACK_TEMPLATE);
+  const [selectedState, setSelectedState] = useState<string>('All States');
+  const [selectedSenatorEmail, setSelectedSenatorEmail] = useState<string>(US_SENATORS[0].email);
+  const [userName, setUserName] = useState<string>('');
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [tab, setTab] = useState<'social' | 'email'>('social');
+
+  useEffect(() => {
+    if (activeQuestModal !== 'forest_campaign') return;
+    fetch('/templates/forest_senator_email.txt')
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error('Template not found'))))
+      .then((txt) => {
+        if (txt.trim()) setRawTemplate(txt);
+      })
+      .catch(() => {
+        // Use fallback template
+      });
+  }, [activeQuestModal]);
+
+  const statesList = useMemo(() => {
+    const unique = Array.from(new Set(US_SENATORS.map((s) => s.state)));
+    return ['All States', ...unique];
+  }, []);
+
+  const filteredSenators = useMemo(() => {
+    if (selectedState === 'All States') return US_SENATORS;
+    return US_SENATORS.filter((s) => s.state === selectedState);
+  }, [selectedState]);
+
+  useEffect(() => {
+    if (!filteredSenators.some((s) => s.email === selectedSenatorEmail) && filteredSenators[0]) {
+      setSelectedSenatorEmail(filteredSenators[0].email);
+    }
+  }, [filteredSenators, selectedSenatorEmail]);
 
   if (activeQuestModal !== 'forest_campaign') return null;
 
-  // Read the real game state (not a local flag) so a reset game can be restored again
   const forestQuest = quests.find((q) => q.id === 'quest_forest');
   const completed = !!forestQuest?.completed && (restoration.forest || 0) >= 80;
 
-  const socialCaption = `🔥 Did you know mega-wildfires are devastating the cloud forest canopies where endangered Red Pandas like Paku live? 
+  const senator =
+    US_SENATORS.find((s) => s.email === selectedSenatorEmail) || filteredSenators[0] || US_SENATORS[0];
 
-When agricultural slash-and-burn practices or dry brush blazes burn out of control, nesting hollows vanish in hours. We need:
-🌲 Early-warning thermal drone patrols
-🎋 Community firebreaks and sustainable agroforestry
-🌱 Precision fire risk mapping
+  const { subject, body: templateBody } = parseTemplate(rawTemplate);
+  const displayUserName = userName.trim() || 'A Concerned Constituent';
 
-Help us protect the canopy! #SaveTheCanopy #FieldToFuture #StopWildfires #RedPandaConservation #SmartAgriForests`;
+  const personalizedBody = templateBody
+    .replace(/\{\{SENATOR_NAME\}\}/g, senator.name)
+    .replace(/\{\{STATE\}\}/g, senator.state)
+    .replace(/\{\{USER_NAME\}\}/g, displayUserName);
 
-  const emailSubject = `Urgent Petition: Fund Early-Warning Wildfire Drone Detection & Canopy Firebreaks`;
-  const emailBody = `Dear Representative / Forestry Service Director,
+  const mailtoHref = `mailto:${encodeURIComponent(senator.email)}?subject=${encodeURIComponent(
+    subject
+  )}&body=${encodeURIComponent(personalizedBody)}`;
 
-I am writing as a concerned citizen to urge immediate state and federal budget allocation toward early-warning wildfire drone sensing, community firebreak corridors, and sustainable agroforestry buffers.
-
-Climate-amplified megablazes are threatening critical high-altitude biodiversity hotspots—including the habitats of the endangered Red Panda and essential cloud forest watersheds. Deploying modern early-detection infrared technology and supporting agricultural buffer zones will stop blazes before they become catastrophic disasters.
-
-Please support funding for proactive canopy protection and smart forest management.
-
-Sincerely,
-An Advocate for Environmental Solutions & Biodiversity`;
-
-  // Copying either message or opening the email restores the forest
   const restoreForest = () => {
     if (completed) return;
     completeQuest(
       'quest_forest',
-      'Published viral forest fire prevention awareness campaign and submitted official early-warning drone petition letter.'
+      `Launched forest protection email campaign to US Senator ${senator.name} (${senator.state}).`
     );
   };
 
-  // Clipboard can be blocked (e.g. non-secure pages), so fall back to a hidden textarea and never throw
   const copyText = (text: string) => {
     try {
       if (navigator.clipboard?.writeText) {
@@ -63,21 +118,18 @@ An Advocate for Environmental Solutions & Biodiversity`;
       document.execCommand('copy');
       document.body.removeChild(area);
     } catch {
-      /* copying failed; the forest is still restored */
+      /* ignore */
     }
   };
 
-  const handleCopyCaption = () => {
-    restoreForest();
-    copyText(socialCaption);
+  const handleOpenMailto = () => {
     sounds.playCoin();
-    setCopiedCaption(true);
-    setTimeout(() => setCopiedCaption(false), 2500);
+    restoreForest();
   };
 
   const handleCopyEmail = () => {
     restoreForest();
-    copyText(`Subject: ${emailSubject}\n\n${emailBody}`);
+    copyText(`To: ${senator.email}\nSubject: ${subject}\n\n${personalizedBody}`);
     sounds.playCoin();
     setCopiedEmail(true);
     setTimeout(() => setCopiedEmail(false), 2500);
@@ -86,137 +138,141 @@ An Advocate for Environmental Solutions & Biodiversity`;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
       <div className="relative w-full max-w-2xl pixel-panel overflow-hidden text-[#2e1005] shadow-2xl max-h-[90vh] flex flex-col">
-        {/* Header - Pixel Farm Wood Banner */}
+        {/* Header */}
         <div className="flex items-center justify-between p-3.5 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb]">
           <div className="flex items-center gap-3">
             <span className="text-2xl">🎋</span>
             <div>
-              <h3 className="font-pixel-heading text-xs text-[#fde68a] tracking-wider">FOREST ADVOCACY HUB</h3>
-              <p className="text-[9px] text-[#fde68a]/80 mt-0.5">Old-Growth Canopy • Stand with Paku the Red Panda</p>
+              <h3 className="font-pixel-heading text-xs text-[#fde68a] tracking-wider">
+                FOREST EMAIL CAMPAIGN
+              </h3>
+              <p className="text-[10px] text-[#fde68a]/80 mt-0.5">
+                Cloud Forest • Email a US Senator with Paku the Red Panda
+              </p>
             </div>
           </div>
-          <button
-            onClick={closeQuestModal}
-            className="p-1 pixel-btn-red"
-          >
+          <button onClick={closeQuestModal} className="p-1 pixel-btn-red">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">
-          {/* Tab switcher */}
-          <div className="flex gap-2 p-1.5 bg-[#e8dfc8] border-2 border-[#5c2c16]">
-            <button
-              onClick={() => setTab('social')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 text-[10px] font-bold border-2 transition-all ${
-                tab === 'social'
-                  ? 'bg-[#5c2c16] text-[#fde68a] border-[#2e1005]'
-                  : 'bg-[#fffbf2] text-[#5c2c16] border-transparent hover:border-[#5c2c16]'
-              }`}
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span>SOCIAL CAMPAIGN</span>
-            </button>
-            <button
-              onClick={() => setTab('email')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 text-[10px] font-bold border-2 transition-all ${
-                tab === 'email'
-                  ? 'bg-[#5c2c16] text-[#fde68a] border-[#2e1005]'
-                  : 'bg-[#fffbf2] text-[#5c2c16] border-transparent hover:border-[#5c2c16]'
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>REPRESENTATIVE PETITION</span>
-            </button>
+          {/* Senator Selection */}
+          <div className="p-3.5 pixel-card bg-[#fefce8] border-[#5c2c16] space-y-3">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#78350f] uppercase">
+              <Landmark className="w-4 h-4 text-[#15803d]" />
+              <span>STEP 1: SELECT A US SENATOR</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold text-[#5c2c16] mb-1">
+                  FILTER BY STATE
+                </label>
+                <select
+                  value={selectedState}
+                  onChange={(e) => {
+                    sounds.playClick();
+                    setSelectedState(e.target.value);
+                  }}
+                  className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[11px] text-[#2e1005] focus:outline-none"
+                >
+                  {statesList.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-[#5c2c16] mb-1">
+                  US SENATOR
+                </label>
+                <select
+                  value={senator.email}
+                  onChange={(e) => {
+                    sounds.playClick();
+                    setSelectedSenatorEmail(e.target.value);
+                  }}
+                  className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[11px] text-[#2e1005] focus:outline-none"
+                >
+                  {filteredSenators.map((s) => (
+                    <option key={`${s.state}-${s.name}`} value={s.email}>
+                      Sen. {s.name} ({s.party} - {s.state})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-[#5c2c16] mb-1">
+                YOUR NAME (OPTIONAL)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Alex Morgan"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[11px] text-[#2e1005] focus:outline-none"
+              />
+            </div>
           </div>
 
-          {/* Tab 1: Social Media Generator */}
-          {tab === 'social' && (
-            <div className="space-y-3">
-              <div className="pixel-card p-4 bg-[#fefce8]">
-                <div className="flex items-center justify-between mb-3 border-b-2 border-[#5c2c16] pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">🦊</span>
-                    <div>
-                      <h4 className="text-[10px] font-pixel-heading text-[#2e1005]">CANOPY DEFENSE INITIATIVE</h4>
-                      <p className="text-[8.5px] text-[#78350f]">Sow Good Eco-Campaign</p>
-                    </div>
-                  </div>
-                  <span className="text-[8.5px] px-2 py-0.5 bg-[#15803d] text-[#fffbeb] border border-[#2e1005] font-bold">
-                    #SAVETHECANOPY
-                  </span>
-                </div>
-
-                <div className="p-3 bg-[#fffbf2] border-2 border-[#5c2c16] mb-3 text-[9.5px] leading-relaxed text-[#2e1005] whitespace-pre-line">
-                  {socialCaption}
-                </div>
-
-                <div className="flex items-center justify-between text-[8.5px] text-[#78350f]">
-                  <span>Spreads Wildfire Education to 500+ Peers</span>
-                  <span>Target: Forestry Dept & State Senates</span>
-                </div>
+          {/* Email Template Preview */}
+          <div className="p-3.5 pixel-card bg-[#fffbf2] border-[#5c2c16] space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 text-[11px] font-bold text-[#78350f] uppercase">
+                <FileText className="w-4 h-4 text-[#b45309]" />
+                <span>STEP 2: EMAIL TEMPLATE PREVIEW</span>
               </div>
-
-              <button
-                onClick={handleCopyCaption}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 pixel-btn text-[10px]"
-              >
-                {copiedCaption ? <Check className="w-4 h-4 text-[#86efac]" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedCaption ? 'COPIED TO CLIPBOARD!' : 'COPY POST CAPTION & HASHTAGS'}</span>
-              </button>
-            </div>
-          )}
-
-          {/* Tab 2: Representative Email Template */}
-          {tab === 'email' && (
-            <div className="space-y-3">
-              <div className="pixel-card p-4 bg-[#fffbf2] space-y-2">
-                <div className="text-[9.5px] text-[#78350f]">
-                  <span>Subject: </span>
-                  <strong className="text-[#2e1005]">{emailSubject}</strong>
-                </div>
-                <div className="border-t-2 border-[#5c2c16] pt-2 text-[9px] text-[#2e1005] leading-relaxed whitespace-pre-line font-mono bg-[#fefce8] p-2.5 border border-[#c49a6c]">
-                  {emailBody}
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <a
-                  href={`mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`}
-                  onClick={restoreForest}
-                  className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 pixel-btn-green text-[11px] font-bold"
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>OPEN IN MAIL</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  onClick={handleCopyEmail}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 pixel-btn text-[10px]"
-                >
-                  {copiedEmail ? <Check className="w-3.5 h-3.5 text-[#86efac]" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedEmail ? 'COPIED!' : 'COPY EMAIL TEXT'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Reward status: the forest is restored as soon as a message is copied or opened in mail */}
-          <div className="pt-3 border-t-2 border-[#5c2c16] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[10px] text-[#15803d] font-bold">
-              <Sparkles className="w-4 h-4 text-[#16a34a]" />
-              <span>
-                {completed
-                  ? 'FOREST RESTORED! +350 COINS & 100% CANOPY FLOURISH'
-                  : 'COPY A MESSAGE OR OPEN IN MAIL TO RESTORE THE FOREST (+350 COINS)'}
+              <span className="text-[9px] px-2 py-0.5 bg-[#fef3c7] border border-[#b45309] text-[#78350f]">
+                public/templates/forest_senator_email.txt
               </span>
             </div>
-            {completed && (
-              <button onClick={closeQuestModal} className="px-4 py-2 pixel-btn text-[10px] flex-shrink-0">
-                CLOSE HUB
+
+            <div className="text-[10.5px] bg-[#fefce8] border border-[#ca8a04] p-2 text-[#2e1005]">
+              <div>
+                <strong>To:</strong> Sen. {senator.name} &lt;{senator.email}&gt;
+              </div>
+              <div className="mt-0.5">
+                <strong>Subject:</strong> {subject}
+              </div>
+            </div>
+
+            <pre className="whitespace-pre-wrap font-sans text-[11.5px] leading-relaxed text-[#2e1005] bg-[#fffbeb] border-2 border-[#d6c7a9] p-3 max-h-52 overflow-y-auto">
+              {personalizedBody}
+            </pre>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <a
+                href={mailtoHref}
+                onClick={handleOpenMailto}
+                className="pixel-btn-green flex-1 min-w-[200px] py-2.5 px-4 text-[11px] font-bold flex items-center justify-center gap-2"
+              >
+                <Mail className="w-4 h-4" />
+                <span>OPEN MAILTO TO SEN. {senator.name.toUpperCase()}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="pixel-btn py-2.5 px-3.5 text-[10.5px] font-bold text-[#fde68a] flex items-center gap-1.5"
+              >
+                {copiedEmail ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedEmail ? 'COPIED!' : 'COPY EMAIL'}</span>
               </button>
-            )}
+            </div>
           </div>
+
+          {completed && (
+            <div className="p-3 bg-[#dcfce7] border-2 border-[#16a34a] flex items-center gap-2 text-[#14532d] text-[11px] font-bold">
+              <Sparkles className="w-4 h-4 text-[#16a34a]" />
+              <span>FOREST ADVOCACY COMPLETED! Paku&apos;s Cloud Forest & Canopy Coffee Beans are flourishing!</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

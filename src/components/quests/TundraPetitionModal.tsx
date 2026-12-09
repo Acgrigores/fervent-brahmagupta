@@ -3,185 +3,196 @@
 import React, { useState } from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
-import { X, FileText, CheckCircle, Shield, Sparkles, Users } from 'lucide-react';
+import { X, ExternalLink, Copy, Check, Sparkles, Search, Mail } from 'lucide-react';
+
+const NONPROFIT_RESOURCES = [
+  {
+    name: 'VolunteerMatch — Environment & Climate',
+    desc: 'Filter local environmental and climate nonprofits by zip code.',
+    url: 'https://www.volunteermatch.org/search?categories=Environment',
+  },
+  {
+    name: 'Idealist — Climate Volunteer Opportunities',
+    desc: 'Discover grassroots climate organizations and volunteer roles near you.',
+    url: 'https://www.idealist.org/en/volunteer?q=climate',
+  },
+  {
+    name: '350.org — Find a Local Group',
+    desc: 'Connect with local climate action chapters in your city or state.',
+    url: 'https://350.org/get-involved/',
+  },
+  {
+    name: 'Sierra Club — Local Chapters',
+    desc: 'Join regional conservation outings, advocacy, and clean energy teams.',
+    url: 'https://www.sierraclub.org/chapters',
+  },
+];
 
 export default function TundraPetitionModal() {
-  const { activeQuestModal, closeQuestModal, completeQuest } = useGameState();
-  const [signatures, setSignatures] = useState(49892);
-  const [signerName, setSignerName] = useState('');
-  const [signerCountry, setSignerCountry] = useState('United States');
-  const [signerReason, setSignerReason] = useState('To protect polar bears and prevent accelerating sea ice loss.');
-  const [isSigned, setIsSigned] = useState(false);
+  const { activeQuestModal, closeQuestModal, completeQuest, quests, restoration } = useGameState();
+  const [nonprofitName, setNonprofitName] = useState('');
+  const [userName, setUserName] = useState('');
+  const [userCity, setUserCity] = useState('');
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   if (activeQuestModal !== 'tundra_petition') return null;
 
-  const targetSignatures = 50000;
+  const quest = quests.find((q) => q.id === 'quest_tundra');
+  const completed = (!!quest?.completed && (restoration.tundra || 0) >= 80) || copiedEmail;
 
-  const handleSign = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!signerName.trim() || isSigned) return;
+  const orgDisplay = nonprofitName.trim() || '[Nonprofit Name]';
+  const nameDisplay = userName.trim() || '[Your Name]';
+  const cityDisplay = userCity.trim() || '[Your City]';
 
+  const outreachSubject = `Volunteer Inquiry: Supporting ${orgDisplay}'s Climate Work`;
+  const outreachBody = `Hi ${orgDisplay} Team,
+
+My name is ${nameDisplay}, and I'm a resident of ${cityDisplay}. I've been following your work on local climate action and environmental stewardship, and I'd love to get involved as a volunteer!
+
+I'm available to help with community outreach, local cleanups, event support, or whatever initiatives need extra hands right now. Could you share any upcoming volunteer orientations or ways I can pitch in?
+
+Thank you so much for everything you do for our community and planet!
+
+Best regards,
+${nameDisplay}
+${cityDisplay}`;
+
+  const handleCopyOutreach = () => {
     sounds.playCoin();
-    setIsSigned(true);
-    setSignatures((s) => s + 1);
+    const fullText = `Subject: ${outreachSubject}\n\n${outreachBody}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(fullText).catch(() => undefined);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = fullText;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+    } catch {
+      /* ignore */
+    }
 
+    setCopiedEmail(true);
     completeQuest(
       'quest_tundra',
-      `Signed petition as ${signerName} to retire the Arctic Horizon Coal Plant. Secured ${signatures + 1} signatures, preventing 1.42M tons of CO2 & preserving 4,260 km² of sea ice.`
+      `Explored local climate nonprofit finder resources and copied outreach email template${
+        nonprofitName.trim() ? ` for ${nonprofitName.trim()}` : ''
+      }.`
     );
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
       <div className="relative w-full max-w-2xl pixel-panel overflow-hidden text-[#2e1005] shadow-2xl max-h-[90vh] flex flex-col">
-        {/* Header - Pixel Farm Wood Banner */}
+        {/* Header */}
         <div className="flex items-center justify-between p-3.5 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb]">
           <div className="flex items-center gap-3">
             <span className="text-2xl">🐻‍❄️</span>
             <div>
-              <h3 className="font-pixel-heading text-[13px] text-[#fde68a] tracking-wider">ARCTIC ACTION PORTAL</h3>
-              <p className="text-[11px] text-[#fde68a]/80 mt-0.5">Glacial Tundra • Stand with Nanuk the Polar Bear</p>
+              <h3 className="font-pixel-heading text-xs text-[#fde68a] tracking-wider">
+                LOCAL CLIMATE NONPROFIT FINDER
+              </h3>
+              <p className="text-[10px] text-[#fde68a]/80 mt-0.5">
+                Glacial Tundra • Volunteer Locally with Nanuk the Polar Bear
+              </p>
             </div>
           </div>
-          <button
-            onClick={closeQuestModal}
-            className="p-1 pixel-btn-red"
-          >
+          <button onClick={closeQuestModal} className="p-1 pixel-btn-red">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">
-          {/* Petition Hero Banner */}
-          <div className="pixel-card p-4 bg-[#f0f9ff]">
-            <div className="flex items-center gap-2 text-[11.5px] font-bold text-[#0369a1] uppercase tracking-wider mb-1">
-              <Shield className="w-4 h-4 text-[#0284c7]" />
-              <span>CLIMATE INITIATIVE</span>
+          {/* Step 1: Suggested Resources */}
+          <div className="p-3.5 pixel-card bg-[#f0f9ff] border-[#0284c7] space-y-2.5">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#0369a1] uppercase">
+              <Search className="w-4 h-4 text-[#0284c7]" />
+              <span>STEP 1: FIND A CLIMATE NONPROFIT NEAR YOU</span>
             </div>
-            <h4 className="text-[13px] font-pixel-heading text-[#2e1005] mb-2 leading-relaxed">
-              DECOMMISSION THE ARCTIC HORIZON COAL PLANT
-            </h4>
-            <p className="text-[11.5px] text-[#5c2c16] leading-relaxed mb-3">
-              The Arctic Horizon station emits 1.4M metric tons of CO2 and black soot annually.
-              Soot darkens polar ice, absorbing heat and accelerating melting by 40%. We demand an immediate transition to wind microgrids.
+            <p className="text-[10.5px] text-[#334155]">
+              Use any of these trusted directories to discover a climate or environmental nonprofit in your area:
             </p>
 
-            {/* Signatures Progress */}
-            <div>
-              <div className="flex items-center justify-between text-[11px] text-[#2e1005] font-bold mb-1">
-                <span className="flex items-center gap-1.5 text-[#0369a1]">
-                  <Users className="w-3.5 h-3.5" />
-                  {signatures.toLocaleString()} VERIFIED SIGNATURES
-                </span>
-                <span className="text-[#78350f]">GOAL: {targetSignatures.toLocaleString()}</span>
-              </div>
-              <div className="w-full bg-[#3e1a06] h-3 border-2 border-[#2e1005] p-0.5">
-                <div
-                  className="bg-[#0284c7] h-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, (signatures / targetSignatures) * 100)}%` }}
-                />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {NONPROFIT_RESOURCES.map((res) => (
+                <a
+                  key={res.name}
+                  href={res.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sounds.playClick()}
+                  className="p-2.5 bg-[#fffbf2] border-2 border-[#0284c7] hover:bg-[#e0f2fe] transition-all flex items-start justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-[10.5px] font-bold text-[#0369a1]">{res.name}</div>
+                    <p className="text-[9.5px] text-[#475569] mt-0.5 leading-snug">{res.desc}</p>
+                  </div>
+                  <ExternalLink className="w-3.5 h-3.5 text-[#0284c7] flex-shrink-0 mt-0.5" />
+                </a>
+              ))}
             </div>
           </div>
 
-          {/* Real-World Climate Impact Metrics */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="p-2.5 pixel-card text-center bg-[#fffbf2]">
-              <div className="text-[13px] font-pixel-heading text-[#0369a1]">1.42M T</div>
-              <div className="text-[10px] text-[#5c2c16] font-bold mt-1">CO2 PREVENTED</div>
+          {/* Step 2: Outreach Email Template */}
+          <div className="p-3.5 pixel-card bg-[#fffbf2] border-[#5c2c16] space-y-3">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#78350f] uppercase">
+              <Mail className="w-4 h-4 text-[#15803d]" />
+              <span>STEP 2: PERSONALIZE & COPY OUTREACH EMAIL</span>
             </div>
-            <div className="p-2.5 pixel-card text-center bg-[#fffbf2]">
-              <div className="text-[13px] font-pixel-heading text-[#0284c7]">4,260 KM²</div>
-              <div className="text-[10px] text-[#5c2c16] font-bold mt-1">ICE PRESERVED</div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                placeholder="Nonprofit name (optional)"
+                value={nonprofitName}
+                onChange={(e) => setNonprofitName(e.target.value)}
+                className="bg-[#fffbeb] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[10.5px] text-[#2e1005] focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Your name (optional)"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                className="bg-[#fffbeb] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[10.5px] text-[#2e1005] focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Your city (optional)"
+                value={userCity}
+                onChange={(e) => setUserCity(e.target.value)}
+                className="bg-[#fffbeb] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[10.5px] text-[#2e1005] focus:outline-none"
+              />
             </div>
-            <div className="p-2.5 pixel-card text-center bg-[#fffbf2]">
-              <div className="text-[13px] font-pixel-heading text-[#15803d]">180+</div>
-              <div className="text-[10px] text-[#5c2c16] font-bold mt-1">FAMILIES SAVED</div>
+
+            <div className="text-[10.5px] bg-[#fefce8] border border-[#ca8a04] p-2 text-[#2e1005]">
+              <strong>Subject:</strong> {outreachSubject}
             </div>
+
+            <pre className="whitespace-pre-wrap font-sans text-[11.5px] leading-relaxed text-[#2e1005] bg-[#fffbeb] border-2 border-[#d6c7a9] p-3 max-h-48 overflow-y-auto">
+              {outreachBody}
+            </pre>
+
+            <button
+              type="button"
+              onClick={handleCopyOutreach}
+              className="w-full pixel-btn-green py-3 text-[11.5px] font-bold flex items-center justify-center gap-2"
+            >
+              {copiedEmail ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{copiedEmail ? 'OUTREACH EMAIL COPIED!' : 'COPY OUTREACH EMAIL TEMPLATE'}</span>
+            </button>
           </div>
 
-          {/* Sign Petition Form */}
-          {!isSigned ? (
-            <form onSubmit={handleSign} className="p-4 pixel-card bg-[#fefce8] space-y-3">
-              <h5 className="text-[12px] font-pixel-heading text-[#2e1005]">
-                ADD YOUR NAME TO THE SUBMISSION
-              </h5>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-[#5c2c16] mb-1">FULL NAME</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Alex Morgan"
-                    value={signerName}
-                    onChange={(e) => setSignerName(e.target.value)}
-                    className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[11.5px] text-[#2e1005] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#5c2c16] mb-1">REGION</label>
-                  <input
-                    type="text"
-                    value={signerCountry}
-                    onChange={(e) => setSignerCountry(e.target.value)}
-                    className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[11.5px] text-[#2e1005] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#5c2c16] mb-1">REASON FOR SIGNING</label>
-                <textarea
-                  rows={2}
-                  value={signerReason}
-                  onChange={(e) => setSignerReason(e.target.value)}
-                  className="w-full bg-[#fffbf2] border-2 border-[#5c2c16] px-2.5 py-1.5 text-[11.5px] text-[#2e1005] focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2 pixel-btn flex items-center justify-center gap-2 text-[12px]"
-              >
-                <FileText className="w-4 h-4" />
-                <span>SIGN OFFICIAL PETITION</span>
-              </button>
-            </form>
-          ) : (
-            <div className="p-4 border-2 border-[#15803d] bg-[#dcfce7] text-center space-y-1.5">
-              <CheckCircle className="w-7 h-7 text-[#15803d] mx-auto" />
-              <h5 className="text-[13px] font-pixel-heading text-[#14532d]">SIGNATURE RECORDED!</h5>
-              <p className="text-[11.5px] text-[#14532d]">
-                Thank you, <strong>{signerName}</strong> ({signerCountry}). Your signature tipped the initiative over 49,900 supporters!
-              </p>
+          {completed && (
+            <div className="p-3 bg-[#dcfce7] border-2 border-[#16a34a] flex items-center gap-2 text-[#14532d] text-[11px] font-bold">
+              <Sparkles className="w-4 h-4 text-[#16a34a]" />
+              <span>Outreach Template Copied! Nanuk&apos;s Glacial Tundra & Sunflowers are flourishing!</span>
             </div>
           )}
-
-          {/* Footer */}
-          <div className="pt-3 border-t-2 border-[#5c2c16] flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[12px] text-[#0369a1] font-bold">
-              <Sparkles className="w-4 h-4 text-[#0284c7]" />
-              <span>REWARD: +400 COINS & 100% TUNDRA FLOURISH</span>
-            </div>
-
-            {isSigned ? (
-              <button
-                onClick={closeQuestModal}
-                className="px-4 py-2 pixel-btn-green text-[12px]"
-              >
-                RETURN TO WORLD
-              </button>
-            ) : (
-              <button
-                onClick={closeQuestModal}
-                className="px-3 py-1.5 pixel-btn text-[12px]"
-              >
-                CANCEL
-              </button>
-            )}
-          </div>
         </div>
       </div>
     </div>

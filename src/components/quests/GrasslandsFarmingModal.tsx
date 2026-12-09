@@ -1,463 +1,402 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
-import { X, ArrowRight, CheckCircle, Circle, Radar, Flag, Sparkles, Award, Handshake } from 'lucide-react';
+import { X, Download, Copy, Check, Sparkles, Image as ImageIcon, MessageSquare } from 'lucide-react';
 
-// ---------------------------------------------------------------
-// Bayer Precision Buffer & Pollinator Program
-// Growers use precision yield data to find underperforming cropland, then
-// convert those spots into field borders, streambank buffers or pollinator habitat.
-// ---------------------------------------------------------------
-const COLS = 10;
-const ROWS = 6;
-const ACRES_PER_PLOT = 5;
-const LOW_YIELD = 60;
-
-type Zone = 'stream' | 'edge' | 'interior';
-type Conversion = 'stream' | 'border' | 'pollinator';
-
-const CONVERSIONS: Record<Conversion, { label: string; icon: string; fits: Zone; tip: string; color: string }> = {
-  stream: {
-    label: 'Streambank Buffer',
-    icon: '🌳',
-    fits: 'stream',
-    tip: 'Trees and deep-rooted grasses along the creek hold the bank in place and filter fertilizer before it reaches the water.',
-    color: 'bg-[#166534]',
-  },
-  border: {
-    label: 'Field Border',
-    icon: '🌿',
-    fits: 'edge',
-    tip: 'A strip of native grasses along the field edge stops soil from washing or blowing away and gives wildlife a safe corridor.',
-    color: 'bg-[#65a30d]',
-  },
-  pollinator: {
-    label: 'Pollinator & Prairie Habitat',
-    icon: '🌸',
-    fits: 'interior',
-    tip: 'A patch of native wildflowers and prairie grasses feeds bees and monarch butterflies that pollinate nearby crops.',
-    color: 'bg-[#c026d3]',
-  },
-};
-
-// Underperforming plots (row, col): two by the creek, two on the field edges, two wet low spots inside the field
-const LOW_PLOTS = new Set(['2-0', '3-0', '0-5', '4-9', '3-4', '4-6']);
-
-function zoneOf(r: number, c: number): Zone {
-  if (c === 0) return 'stream';
-  if (r === 0 || r === ROWS - 1 || c === COLS - 1) return 'edge';
-  return 'interior';
+interface StoryTheme {
+  id: string;
+  label: string;
+  badge: string;
+  headline: string;
+  bgTop: string;
+  bgBottom: string;
+  accent: string;
+  imageSrc: string;
+  spriteSrc: string;
 }
 
-function yieldOf(r: number, c: number) {
-  if (LOW_PLOTS.has(`${r}-${c}`)) return 34 + ((r * 7 + c * 5) % 18);
-  return 72 + ((r * 13 + c * 11) % 27);
-}
-
-function yieldColor(y: number) {
-  if (y < LOW_YIELD) return 'bg-[#dc2626]';
-  if (y < 80) return 'bg-[#facc15]';
-  if (y < 90) return 'bg-[#84cc16]';
-  return 'bg-[#16a34a]';
-}
-
-type Stage = 'learn' | 'scan' | 'flag' | 'convert' | 'results';
-const STAGES: { id: Stage; label: string }[] = [
-  { id: 'learn', label: 'Learn' },
-  { id: 'scan', label: 'Scan yields' },
-  { id: 'flag', label: 'Flag low spots' },
-  { id: 'convert', label: 'Convert' },
-  { id: 'results', label: 'Enroll' },
+const STORY_THEMES: StoryTheme[] = [
+  {
+    id: 'monarch_meadow',
+    label: 'Monarch Meadow',
+    badge: 'GRASSLANDS POLLINATOR STORY',
+    headline: 'SAVE THE PRAIRIE BUTTERFLIES',
+    bgTop: '#0284c7',
+    bgBottom: '#15803d',
+    accent: '#fde047',
+    imageSrc: '/assets/biomes/grasslands_flourish.png',
+    spriteSrc: '/assets/sprites/butterfly.png',
+  },
+  {
+    id: 'wildflower_buffer',
+    label: 'Wildflower Buffer',
+    badge: 'WILDFLOWER CORRIDOR',
+    headline: 'PLANT NATIVE PRAIRIE BLOOMS',
+    bgTop: '#7c3aed',
+    bgBottom: '#065f46',
+    accent: '#fb923c',
+    imageSrc: '/assets/biomes/grasslands.jpg',
+    spriteSrc: '/assets/crops/produce_sunflower.png',
+  },
+  {
+    id: 'bee_sanctuary',
+    label: 'Prairie Sanctuary',
+    badge: 'POLLINATOR ACTION',
+    headline: 'NO POLLINATORS, NO HARVEST',
+    bgTop: '#d97706',
+    bgBottom: '#166534',
+    accent: '#fef08a',
+    imageSrc: '/assets/biomes/grasslands_flourish.png',
+    spriteSrc: '/assets/crops/crop_flourish.png',
+  },
 ];
+
+const STORY_CAPTIONS = [
+  {
+    id: 'cap_1',
+    title: 'Pollinator Facts',
+    text: '75% of flowering plants rely on pollinators like monarchs and native bees. Planting native wildflowers in grassland buffers brings prairies back to life!',
+  },
+  {
+    id: 'cap_2',
+    title: 'Milkweed Lifeline',
+    text: 'Every strip of milkweed and prairie wildflowers is a lifeline for migrating butterflies. Let’s protect our grasslands and give pollinators a home!',
+  },
+  {
+    id: 'cap_3',
+    title: 'Food & Farms',
+    text: 'No pollinators, no food! Native prairie bees and butterflies help our crops thrive. Swap a patch of lawn for native blooms today!',
+  },
+  {
+    id: 'cap_4',
+    title: 'Spread the Word',
+    text: 'Healthy grasslands store carbon and shelter thousands of pollinators. Share this story to help protect our prairies!',
+  },
+];
+
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number
+) {
+  const words = text.split(' ');
+  let line = '';
+  let currentY = y;
+  for (let i = 0; i < words.length; i++) {
+    const testLine = line + words[i] + ' ';
+    const metrics = ctx.measureText(testLine);
+    if (metrics.width > maxWidth && i > 0) {
+      ctx.fillText(line.trim(), x, currentY);
+      line = words[i] + ' ';
+      currentY += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  if (line.trim()) {
+    ctx.fillText(line.trim(), x, currentY);
+  }
+}
 
 export default function GrasslandsFarmingModal() {
   const { activeQuestModal, closeQuestModal, completeQuest, quests, restoration } = useGameState();
-  const [stage, setStage] = useState<Stage>('learn');
-  const [scanned, setScanned] = useState(false);
-  const [flagged, setFlagged] = useState<string[]>([]);
-  const [converted, setConverted] = useState<Record<string, Conversion>>({});
-  const [tool, setTool] = useState<Conversion>('stream');
-  const [message, setMessage] = useState<{ good: boolean; text: string } | null>(null);
-  const fieldRef = useRef<HTMLDivElement>(null);
-  const [cell, setCell] = useState(36);
-  const mapStage = stage === 'scan' || stage === 'flag' || stage === 'convert';
+  const [selectedThemeId, setSelectedThemeId] = useState<string>(STORY_THEMES[0].id);
+  const [selectedCaptionId, setSelectedCaptionId] = useState<string>(STORY_CAPTIONS[0].id);
+  const [copiedCaption, setCopiedCaption] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Always start fresh from step 1 when the task opens (this window stays mounted while closed,
-  // so without this it would reopen on the last step, even after the game progress is reset)
+  const theme = STORY_THEMES.find((t) => t.id === selectedThemeId) || STORY_THEMES[0];
+  const caption = STORY_CAPTIONS.find((c) => c.id === selectedCaptionId) || STORY_CAPTIONS[0];
+
   useEffect(() => {
     if (activeQuestModal !== 'grasslands_farming') return;
-    setStage('learn');
-    setScanned(false);
-    setFlagged([]);
-    setConverted({});
-    setTool('stream');
-    setMessage(null);
-  }, [activeQuestModal]);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-  // Size the field plots so the whole map fits in the space left on screen (no scrolling)
-  useEffect(() => {
-    const el = fieldRef.current;
-    if (!el) return;
-    const fit = () => {
-      const { width, height } = el.getBoundingClientRect();
-      const size = Math.floor(Math.min((width - 32) / COLS, (height - 8) / ROWS));
-      setCell(Math.max(16, Math.min(56, size)));
+    const W = 540;
+    const H = 960;
+    let cancelled = false;
+
+    const drawStory = (bgImg?: HTMLImageElement, spriteImg?: HTMLImageElement) => {
+      if (cancelled) return;
+
+      // Gradient sky-to-meadow base
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, theme.bgTop);
+      grad.addColorStop(1, theme.bgBottom);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Background biome photo/art in upper-middle frame
+      if (bgImg) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        const targetY = 130;
+        const targetH = 420;
+        ctx.drawImage(bgImg, 24, targetY, W - 48, targetH);
+        ctx.restore();
+
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(24, targetY, W - 48, targetH);
+      }
+
+      // Top badge
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(36, 40, W - 72, 54);
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(36, 40, W - 72, 54);
+
+      ctx.fillStyle = theme.accent;
+      ctx.font = 'bold 20px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(theme.badge, W / 2, 74);
+
+      // Centerpiece sprite
+      if (spriteImg) {
+        const size = 150;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 251, 242, 0.9)';
+        ctx.beginPath();
+        ctx.arc(W / 2, 480, 92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = theme.accent;
+        ctx.stroke();
+        ctx.drawImage(spriteImg, W / 2 - size / 2, 480 - size / 2, size, size);
+        ctx.restore();
+      }
+
+      // Headline
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(theme.headline, W / 2, 625);
+
+      // Caption card
+      ctx.fillStyle = 'rgba(28, 25, 23, 0.86)';
+      ctx.fillRect(32, 655, W - 64, 215);
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(32, 655, W - 64, 215);
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = '20px sans-serif';
+      ctx.textAlign = 'left';
+      wrapCanvasText(ctx, caption.text, 54, 700, W - 108, 30);
+
+      // Footer tag
+      ctx.fillStyle = theme.accent;
+      ctx.font = 'bold 17px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('#SavePollinators  •  #Grasslands', W / 2, 915);
     };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [mapStage, activeQuestModal]);
 
-  const plots = useMemo(
-    () =>
-      Array.from({ length: ROWS * COLS }, (_, i) => {
-        const r = Math.floor(i / COLS);
-        const c = i % COLS;
-        return { key: `${r}-${c}`, r, c, zone: zoneOf(r, c), yield: yieldOf(r, c), low: LOW_PLOTS.has(`${r}-${c}`) };
-      }),
-    []
-  );
+    drawStory();
+
+    const bgImg = new Image();
+    const spriteImg = new Image();
+    let loadedBg: HTMLImageElement | undefined;
+    let loadedSprite: HTMLImageElement | undefined;
+
+    bgImg.onload = () => {
+      loadedBg = bgImg;
+      drawStory(loadedBg, loadedSprite);
+    };
+    spriteImg.onload = () => {
+      loadedSprite = spriteImg;
+      drawStory(loadedBg, loadedSprite);
+    };
+
+    bgImg.src = theme.imageSrc;
+    spriteImg.src = theme.spriteSrc;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeQuestModal, theme, caption]);
 
   if (activeQuestModal !== 'grasslands_farming') return null;
 
-  const grassQuest = quests.find((q) => q.id === 'quest_grasslands');
-  const restored = !!grassQuest?.completed && (restoration.grasslands || 0) >= 80;
-  const allFlagged = flagged.length === LOW_PLOTS.size;
-  const allConverted = Object.keys(converted).length === LOW_PLOTS.size;
-  const stageIndex = STAGES.findIndex((s) => s.id === stage);
+  const quest = quests.find((q) => q.id === 'quest_grasslands');
+  const completed = !!quest?.completed && (restoration.grasslands || 0) >= 80;
 
-  const avgYield = (keys: string[] | null) => {
-    const list = plots.filter((p) => (keys ? !keys.includes(p.key) : true));
-    return Math.round(list.reduce((sum, p) => sum + p.yield, 0) / list.length);
-  };
+  const handleDownloadStory = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    sounds.playCoin();
 
-  // ---- Actions ----
-  const runScan = () => {
-    sounds.playBloom();
-    setScanned(true);
-    setMessage({ good: true, text: 'Scan complete! Red areas are producing less than 60% of their potential. Tap each one to flag it.' });
-    setTimeout(() => setStage('flag'), 600);
-  };
+    const dataUrl = canvas.toDataURL('image/png');
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `pollinator-story-${theme.id}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 
-  const clickPlot = (p: (typeof plots)[number]) => {
-    if (stage === 'flag') {
-      if (!p.low) {
-        sounds.playClick();
-        setMessage({ good: false, text: `This plot is producing ${p.yield}%. That's healthy, so keep farming it! Look for the red, underperforming spots.` });
-        return;
-      }
-      if (flagged.includes(p.key)) return;
-      sounds.playCoin();
-      const next = [...flagged, p.key];
-      setFlagged(next);
-      setMessage({
-        good: true,
-        text:
-          next.length === LOW_PLOTS.size
-            ? 'All underperforming plots flagged! These spots cost more to farm than they earn, so they are perfect for conservation.'
-            : `Flagged! Only ${p.yield}% yield here. ${LOW_PLOTS.size - next.length} more to find.`,
-      });
-      return;
-    }
-    if (stage === 'convert') {
-      if (!p.low) {
-        sounds.playClick();
-        setMessage({ good: false, text: 'Only convert the flagged, underperforming plots. Healthy cropland stays in production.' });
-        return;
-      }
-      if (converted[p.key]) return;
-      const choice = CONVERSIONS[tool];
-      if (choice.fits !== p.zone) {
-        sounds.playClick();
-        const hint =
-          p.zone === 'stream'
-            ? 'This plot sits right on the creek. What would protect the streambank?'
-            : p.zone === 'edge'
-              ? 'This plot is on the edge of the field. What kind of strip belongs along a field edge?'
-              : 'This is a wet low spot in the middle of the field. What could bloom here for bees and butterflies?';
-        setMessage({ good: false, text: `${choice.label} isn't the best fit here. ${hint}` });
-        return;
-      }
-      sounds.playBloom();
-      const next = { ...converted, [p.key]: tool };
-      setConverted(next);
-      setMessage({
-        good: true,
-        text: Object.keys(next).length === LOW_PLOTS.size ? 'Every low spot has a new purpose! See your results.' : `${choice.label} planted! ${choice.tip}`,
-      });
+    setDownloaded(true);
+    if (!completed) {
+      completeQuest(
+        'quest_grasslands',
+        `Downloaded "${theme.label}" pollinator social media story image with "${caption.title}" caption.`
+      );
     }
   };
 
-  const enroll = () => {
-    completeQuest(
-      'quest_grasslands',
-      `Enrolled in the Bayer Precision Buffer & Pollinator Program: used yield data to convert ${LOW_PLOTS.size * ACRES_PER_PLOT} acres of underperforming cropland into streambank buffers, field borders and pollinator habitat.`
-    );
-  };
-
-  const restart = () => {
+  const handleCopyCaption = () => {
     sounds.playClick();
-    setStage('learn');
-    setScanned(false);
-    setFlagged([]);
-    setConverted({});
-    setTool('stream');
-    setMessage(null);
+    const fullCaption = `${caption.text} #SavePollinators #Grasslands`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(fullCaption).catch(() => undefined);
+    }
+    setCopiedCaption(true);
+    setTimeout(() => setCopiedCaption(false), 2000);
   };
-
-  const countOf = (c: Conversion) => Object.values(converted).filter((v) => v === c).length * ACRES_PER_PLOT;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-24 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
-      <div
-        className={`relative w-full max-w-3xl pixel-panel overflow-hidden text-[#2e1005] shadow-2xl max-h-full flex flex-col ${mapStage ? 'h-full max-h-[720px]' : ''}`}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
+      <div className="relative w-full max-w-3xl pixel-panel overflow-hidden text-[#2e1005] shadow-2xl max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-3.5 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb] flex-shrink-0">
+        <div className="flex items-center justify-between p-3.5 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb]">
           <div className="flex items-center gap-3">
             <span className="text-2xl">🦋</span>
             <div>
-              <h3 className="font-pixel-heading text-[13px] text-[#fde68a] tracking-wider">PRECISION BUFFER & POLLINATOR PROGRAM</h3>
-              <p className="text-[10.5px] text-[#fde68a]/85 mt-0.5 flex items-center gap-1">
-                <Handshake className="w-3.5 h-3.5" /> In partnership with Bayer • Restore Aura&apos;s meadow
+              <h3 className="font-pixel-heading text-xs text-[#fde68a] tracking-wider">
+                POLLINATOR STORY STUDIO
+              </h3>
+              <p className="text-[10px] text-[#fde68a]/80 mt-0.5">
+                Golden Grasslands • Social Media Campaign with Pip the Butterfly
               </p>
             </div>
           </div>
-          <button onClick={closeQuestModal} className="p-1 pixel-btn-red" aria-label="Close">
+          <button onClick={closeQuestModal} className="p-1 pixel-btn-red">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Step tracker */}
-        <div className="px-4 py-2 bg-[#ecfccb] border-b-2 border-[#4d7c0f] flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold flex-shrink-0">
-          {STAGES.map((s, i) => (
-            <span key={s.id} className={`flex items-center gap-1 ${i < stageIndex ? 'text-[#15803d]' : i === stageIndex ? 'text-[#2e1005]' : 'text-[#78716c]'}`}>
-              {i < stageIndex ? <CheckCircle className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
-              {i + 1}. {s.label}
-            </span>
-          ))}
-        </div>
+        <div className="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+          {/* Left: Controls */}
+          <div className="space-y-4">
+            {/* Choose Image Theme */}
+            <div className="p-3.5 pixel-card bg-[#fefce8] border-[#5c2c16] space-y-2.5">
+              <div className="flex items-center gap-2 text-[11px] font-bold text-[#78350f] uppercase">
+                <ImageIcon className="w-4 h-4 text-[#15803d]" />
+                <span>1. CHOOSE A STORY IMAGE</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {STORY_THEMES.map((t) => {
+                  const active = t.id === selectedThemeId;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        sounds.playClick();
+                        setSelectedThemeId(t.id);
+                      }}
+                      className={`p-2.5 text-left border-2 flex items-center gap-3 transition-all ${
+                        active
+                          ? 'bg-[#dcfce7] border-[#15803d] text-[#14532d] font-bold'
+                          : 'bg-[#fffbf2] border-[#d6c7a9] text-[#5c2c16] hover:border-[#5c2c16]'
+                      }`}
+                    >
+                      <img
+                        src={t.spriteSrc}
+                        alt={t.label}
+                        className="w-9 h-9 object-contain border border-[#5c2c16] bg-[#fef3c7] p-0.5"
+                      />
+                      <div>
+                        <div className="text-[11px]">{t.label}</div>
+                        <div className="text-[9.5px] opacity-80">{t.headline}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        <div
-          className={`flex-1 bg-[#fffbf2] text-[12px] leading-relaxed ${
-            mapStage ? 'min-h-0 overflow-hidden p-3 flex flex-col' : 'overflow-y-auto p-5 space-y-4'
-          }`}
-        >
-          {/* 1. Learn */}
-          {stage === 'learn' && (
-            <div className="space-y-3">
-              <h4 className="font-pixel-heading text-[12px] text-[#365314]">Not every acre pays its way</h4>
-              <p>
-                On almost every farm, a few spots produce much less than the rest: soggy low spots, shady field edges, and strips along
-                creeks that flood. Farmers still pay for seed, fuel and fertilizer on those acres, but get little harvest back, and the extra
-                fertilizer can wash into streams.
-              </p>
-              <p>
-                <strong>Precision agriculture</strong> uses yield monitors, GPS and satellite data to map exactly which parts of a field are
-                underperforming. Instead of farming them anyway, growers can turn those spots into something more valuable:
-              </p>
-              <div className="grid sm:grid-cols-3 gap-2">
-                {(Object.keys(CONVERSIONS) as Conversion[]).map((c) => (
-                  <div key={c} className="pixel-card p-2.5 bg-[#f7fee7]">
-                    <div className="font-bold text-[11.5px] flex items-center gap-1.5">
-                      <span className="text-lg">{CONVERSIONS[c].icon}</span> {CONVERSIONS[c].label}
-                    </div>
-                    <p className="text-[11px] mt-1">{CONVERSIONS[c].tip}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="border-2 border-[#15803d] bg-[#f0fdf4] p-3 flex gap-2.5">
-                <Handshake className="w-6 h-6 text-[#15803d] flex-shrink-0" />
-                <p>
-                  <strong>Bayer</strong> co-funds projects that help growers do exactly this, such as a{' '}
-                  <strong>Regional Conservation Partnership Program (RCPP)</strong> initiative in Missouri. Growers use precision data to find
-                  their underperforming cropland and convert it into field borders, streambank buffers and pollinator and prairie habitat.
-                </p>
-              </div>
-              <p>
-                Aura&apos;s meadow sits next to a farm that wants to join the program. Help the farmer scan the field, find the low spots and give
-                each one a new purpose!
-              </p>
-              <div className="flex justify-end">
-                <button onClick={() => (sounds.playClick(), setStage('scan'))} className="pixel-btn-green px-4 py-2 text-[12px] inline-flex items-center gap-1.5">
-                  LET&apos;S MAP THE FIELD <ArrowRight className="w-4 h-4" />
+            {/* Choose Caption */}
+            <div className="p-3.5 pixel-card bg-[#fffbf2] border-[#5c2c16] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#78350f] uppercase">
+                  <MessageSquare className="w-4 h-4 text-[#b45309]" />
+                  <span>2. CHOOSE A CAPTION</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyCaption}
+                  className="text-[9.5px] px-2 py-1 bg-[#fef3c7] border border-[#b45309] text-[#78350f] font-bold flex items-center gap-1"
+                >
+                  {copiedCaption ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedCaption ? 'COPIED' : 'COPY CAPTION'}</span>
                 </button>
               </div>
-            </div>
-          )}
 
-          {/* 2-4. The field map */}
-          {(stage === 'scan' || stage === 'flag' || stage === 'convert') && (
-            <div className="flex-1 min-h-0 flex flex-col gap-2">
-              {/* Everything around the field keeps a fixed size at every step, so the field never changes size */}
-              <p className="font-bold text-[12px] leading-snug h-[34px] overflow-hidden flex-shrink-0">
-                {stage === 'scan' && 'Step 2: Run a precision yield scan over the 300-acre field.'}
-                {stage === 'flag' && `Step 3: Tap every red, underperforming plot to flag it. (${flagged.length}/${LOW_PLOTS.size} flagged)`}
-                {stage === 'convert' &&
-                  `Step 4: Pick a conversion, then tap each flagged plot to give it the best new use. (${Object.keys(converted).length}/${LOW_PLOTS.size} converted)`}
-              </p>
-
-              <div className={`grid grid-cols-3 gap-1.5 flex-shrink-0 ${stage === 'convert' ? '' : 'invisible'}`} aria-hidden={stage !== 'convert'}>
-                  {(Object.keys(CONVERSIONS) as Conversion[]).map((c) => (
+              <div className="space-y-2">
+                {STORY_CAPTIONS.map((c) => {
+                  const active = c.id === selectedCaptionId;
+                  return (
                     <button
-                      key={c}
-                      disabled={stage !== 'convert'}
-                      onClick={() => (sounds.playClick(), setTool(c))}
-                      className={`px-2 py-1 border-2 text-left text-[10.5px] font-bold flex items-center gap-1.5 shadow-[2px_2px_0px_#2e1005] ${
-                        tool === c ? 'bg-[#fde68a] border-[#b45309]' : 'bg-white border-[#5c2c16] hover:bg-[#fef9c3]'
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        sounds.playClick();
+                        setSelectedCaptionId(c.id);
+                      }}
+                      className={`w-full p-2.5 text-left border-2 transition-all ${
+                        active
+                          ? 'bg-[#fef3c7] border-[#b45309] text-[#2e1005]'
+                          : 'bg-[#fffbeb] border-[#e7dcc6] text-[#5c2c16] hover:border-[#b45309]'
                       }`}
-                      aria-pressed={tool === c}
                     >
-                      <span className="text-lg">{CONVERSIONS[c].icon}</span>
-                      <span>
-                        {CONVERSIONS[c].label}
-                        <span className="block font-normal text-[10px] opacity-75">
-                          Best for: {CONVERSIONS[c].fits === 'stream' ? 'by the creek' : CONVERSIONS[c].fits === 'edge' ? 'field edges' : 'low spots inside'}
-                        </span>
-                      </span>
+                      <div className="text-[10.5px] font-bold">{c.title}</div>
+                      <p className="text-[10px] leading-snug mt-0.5 opacity-90">{c.text}</p>
                     </button>
-                  ))}
-              </div>
-
-              {/* Field: creek runs down the left side. Plot size is measured to fit the space left. */}
-              <div ref={fieldRef} className="flex-1 min-h-0 flex items-center justify-center">
-              <div className="flex border-4 border-[#3f2a14] shadow-[3px_3px_0px_#2e1005]">
-                <div className="w-6 bg-[#38bdf8] relative flex-shrink-0" aria-label="Creek">
-                  <div className="absolute inset-0 opacity-60 bg-[repeating-linear-gradient(180deg,#7dd3fc_0px,#7dd3fc_4px,transparent_4px,transparent_12px)]" />
-                  <span className="absolute -rotate-90 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[9px] font-bold text-[#0c4a6e] whitespace-nowrap">
-                    CREEK
-                  </span>
-                </div>
-                <div className="grid" style={{ gridTemplateColumns: `repeat(${COLS}, ${cell}px)`, gridAutoRows: `${cell}px` }}>
-                  {plots.map((p) => {
-                    const conv = converted[p.key];
-                    const isFlagged = flagged.includes(p.key);
-                    const base = conv ? CONVERSIONS[conv].color : scanned ? yieldColor(p.yield) : 'bg-[#a3a35c]';
-                    return (
-                      <button
-                        key={p.key}
-                        onClick={() => clickPlot(p)}
-                        disabled={stage === 'scan'}
-                        className={`relative border border-[#3f2a14]/40 ${base} ${
-                          stage !== 'scan' ? 'hover:brightness-110 cursor-pointer' : 'cursor-default'
-                        } ${isFlagged && !conv ? 'ring-2 ring-inset ring-white' : ''}`}
-                        aria-label={`Plot row ${p.r + 1} column ${p.c + 1}${scanned ? `, ${p.yield}% yield` : ''}`}
-                      >
-                        {!scanned && !conv && (
-                          <span className="absolute inset-0 opacity-50 bg-[repeating-linear-gradient(90deg,#6b6b2e_0px,#6b6b2e_2px,transparent_2px,transparent_6px)]" />
-                        )}
-                        {conv ? (
-                          <span className="text-[15px] leading-none">{CONVERSIONS[conv].icon}</span>
-                        ) : isFlagged ? (
-                          <Flag className="w-3.5 h-3.5 mx-auto text-white" />
-                        ) : scanned ? (
-                          <span className="text-[9px] font-bold text-[#1c1917]/80">{p.yield}</span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              </div>
-
-              <div className={`flex flex-wrap gap-3 text-[10.5px] font-bold flex-shrink-0 ${scanned ? '' : 'invisible'}`}>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-[#16a34a] inline-block" /> 90%+ yield</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-[#84cc16] inline-block" /> 80–89%</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-[#facc15] inline-block" /> 60–79%</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-[#dc2626] inline-block" /> Under 60%: underperforming</span>
-              </div>
-
-              {/* Fixed-height feedback box (empty until there's something to say) */}
-              <div
-                className={`border-2 px-2.5 py-1.5 text-[11px] leading-snug h-[58px] overflow-hidden flex-shrink-0 ${
-                  !message ? 'border-transparent' : message.good ? 'bg-[#dcfce7] border-[#15803d]' : 'bg-[#fef3c7] border-[#b45309]'
-                }`}
-                aria-live="polite"
-              >
-                {message?.text}
-              </div>
-
-              <div className="flex justify-end flex-shrink-0">
-                {stage === 'scan' && (
-                  <button onClick={runScan} className="pixel-btn-green px-4 py-2 text-[12px] inline-flex items-center gap-1.5">
-                    <Radar className="w-4 h-4" /> RUN PRECISION YIELD SCAN
-                  </button>
-                )}
-                {stage === 'flag' && (
-                  <button
-                    onClick={() => (sounds.playClick(), setMessage(null), setStage('convert'))}
-                    disabled={!allFlagged}
-                    className="pixel-btn-green px-4 py-2 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    PLAN CONVERSIONS <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-                {stage === 'convert' && (
-                  <button
-                    onClick={() => (sounds.playClick(), setMessage(null), setStage('results'))}
-                    disabled={!allConverted}
-                    className="pixel-btn-green px-4 py-2 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    SEE RESULTS <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
+                  );
+                })}
               </div>
             </div>
-          )}
 
-          {/* 5. Results + enroll */}
-          {stage === 'results' && (
-            <div className="space-y-3">
-              <h4 className="font-pixel-heading text-[12px] text-[#365314]">Your conservation plan</h4>
-              <div className="grid sm:grid-cols-2 gap-2">
-                <div className="pixel-card p-3 bg-[#f7fee7]">
-                  <p className="text-[10.5px] font-bold text-[#4d7c0f]">LOW-YIELD ACRES CONVERTED</p>
-                  <p className="font-pixel-heading text-[14px] mt-1">{LOW_PLOTS.size * ACRES_PER_PLOT} acres</p>
-                  <p className="text-[10.5px] mt-1">
-                    🌳 {countOf('stream')} ac streambank buffer • 🌿 {countOf('border')} ac field border • 🌸 {countOf('pollinator')} ac pollinator habitat
-                  </p>
-                </div>
-                <div className="pixel-card p-3 bg-[#f7fee7]">
-                  <p className="text-[10.5px] font-bold text-[#4d7c0f]">AVERAGE YIELD ON FARMED ACRES</p>
-                  <p className="font-pixel-heading text-[14px] mt-1">
-                    {avgYield(null)}% → {avgYield(Array.from(LOW_PLOTS))}%
-                  </p>
-                  <p className="text-[10.5px] mt-1">Retiring the weakest spots raises the field average and saves seed, fuel and fertilizer.</p>
-                </div>
+            <button
+              type="button"
+              onClick={handleDownloadStory}
+              className="w-full pixel-btn-green py-3 text-[11.5px] font-bold flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              <span>DOWNLOAD STORY IMAGE (.PNG)</span>
+            </button>
+
+            {(downloaded || completed) && (
+              <div className="p-2.5 bg-[#dcfce7] border-2 border-[#16a34a] flex items-center gap-2 text-[#14532d] text-[10.5px] font-bold">
+                <Sparkles className="w-4 h-4 text-[#16a34a] flex-shrink-0" />
+                <span>Story graphic downloaded! Grasslands & Prairie Wheat are flourishing!</span>
               </div>
-              <ul className="space-y-1.5 text-[11.5px]">
-                <li>🦋 New wildflowers give monarchs, bees and other pollinators food and shelter, which helps nearby crops too.</li>
-                <li>💧 Streambank buffers catch soil and fertilizer before they reach the creek.</li>
-                <li>🌾 Field borders stop erosion and create corridors for birds and wildlife.</li>
-              </ul>
-              <p className="text-[10px] text-[#78716c]">Numbers in this activity are simulated estimates for learning purposes.</p>
+            )}
+          </div>
 
-              {restored ? (
-                <div className="text-center space-y-2 pt-2">
-                  <div className="inline-flex p-2.5 bg-[#ecfccb] border-2 border-[#4d7c0f]">
-                    <Award className="w-7 h-7 text-[#365314]" />
-                  </div>
-                  <p className="font-pixel-heading text-[12px]">ENROLLED! AURA&apos;S MEADOW IS IN BLOOM</p>
-                  <p className="text-[11.5px] text-[#15803d] font-bold">+450 Golden Pollen Coins & 100% grassland flourish</p>
-                  <button onClick={closeQuestModal} className="pixel-btn-green px-4 py-2 text-[12px]">
-                    BACK TO WORLD
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-[#5c2c16]">
-                  <button onClick={restart} className="text-[11px] underline text-[#78350f]">
-                    Start over
-                  </button>
-                  <button onClick={enroll} className="pixel-btn-green px-5 py-2.5 text-[12.5px] font-bold inline-flex items-center gap-2">
-                    <Sparkles className="w-4 h-4" /> ENROLL IN THE PROGRAM
-                  </button>
-                </div>
-              )}
+          {/* Right: Live 9:16 Story Preview */}
+          <div className="flex flex-col items-center">
+            <div className="text-[10px] font-bold text-[#78350f] uppercase mb-2">
+              LIVE STORY PREVIEW (9:16)
             </div>
-          )}
+            <div className="border-4 border-[#2e1005] shadow-xl bg-[#1c1917] p-1">
+              <canvas
+                ref={canvasRef}
+                width={540}
+                height={960}
+                className="w-[230px] sm:w-[250px] h-auto block"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>
