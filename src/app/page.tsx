@@ -9,7 +9,6 @@ import DummyAdBanner from '@/components/ads/DummyAdBanner';
 import DialogueModal from '@/components/dialogue/DialogueModal';
 import ProfileModal from '@/components/profile/ProfileModal';
 import QuestsDrawer from '@/components/quests/QuestsDrawer';
-import FarmStatusWidget from '@/components/hud/FarmStatusWidget';
 
 // Eco-Quest Modals
 import WildfireQuenchModal from '@/components/quests/WildfireQuenchModal';
@@ -27,6 +26,7 @@ import NemoLostModal from '@/components/popups/NemoLostModal';
 import TownBuildingModal from '@/components/town/TownBuildingModal';
 import BarnMarketModal from '@/components/popups/BarnMarketModal';
 import FarmerModal from '@/components/popups/FarmerModal';
+import InventoryModal from '@/components/popups/InventoryModal';
 
 export default function Home() {
   return (
@@ -38,7 +38,6 @@ export default function Home() {
         {/* Central Game Canvas Container */}
         <div className="relative flex-1 w-full h-full overflow-hidden flex flex-col">
           <GameCanvas />
-          <FarmStatusWidget />
           <NotificationToast />
 
         {/* Dialogue & Quest Modals Overlay */}
@@ -58,6 +57,7 @@ export default function Home() {
           <TownBuildingModal />
           <BarnMarketModal />
           <FarmerModal />
+          <InventoryModal />
         </div>
 
         {/* Bottom Dummy Ad Banner for Eco-Sponsorship */}

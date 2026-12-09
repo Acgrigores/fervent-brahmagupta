@@ -12,12 +12,12 @@ const BARN_CROP_PRICES: Array<{
   price: number;
   icon: string;
 }> = [
-  { key: 'wheat', label: 'Winter Wheat', price: 15, icon: '/assets/crops/produce_wheat.png' },
+  { key: 'wheat', label: 'Wheat', price: 15, icon: '/assets/crops/produce_wheat.png' },
   { key: 'corn', label: 'Sweet Corn', price: 12, icon: '/assets/crops/produce_corn.png' },
+  { key: 'apple', label: 'Oasis Apples', price: 16, icon: '/assets/crops/produce_apple.png' },
   { key: 'coffee_beans', label: 'Coffee Beans', price: 18, icon: '/assets/crops/produce_coffee.png' },
-  { key: 'sunflower', label: 'Sunflowers', price: 13, icon: '/assets/crops/produce_sunflower.png' },
-  { key: 'melon', label: 'Sugar Melons', price: 16, icon: '/assets/crops/produce_melon.png' },
   { key: 'rice', label: 'Tidal Rice', price: 15, icon: '/assets/crops/produce_rice.png' },
+  { key: 'sunflower', label: 'Tundra Flowers', price: 13, icon: '/assets/crops/produce_sunflower.png' },
 ];
 
 export default function BarnMarketModal() {

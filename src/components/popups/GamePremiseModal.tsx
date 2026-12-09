@@ -122,7 +122,7 @@ export default function GamePremiseModal() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-[#15803d] text-[9px] truncate">
-                    Coffee Orchard ↔ Canopy Forest
+                    Coffee Beans ↔ Canopy Forest
                   </div>
                   <p className="text-[8px] text-[#14532d] truncate">
                     Suffocated by wildfire smoke & charred blossoms
@@ -152,7 +152,7 @@ export default function GamePremiseModal() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-[#a16207] text-[9px] truncate">
-                    Sunflowers ↔ Smart Prairie
+                    Prairie Wheat ↔ Smart Prairie
                   </div>
                   <p className="text-[8px] text-[#713f12] truncate">
                     Barren from milkweed loss & pollinator collapse
@@ -167,7 +167,7 @@ export default function GamePremiseModal() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-[#c2410c] text-[9px] truncate">
-                    Sugar Melons ↔ Savanna Oasis
+                    Oasis Apples ↔ Savanna Oasis
                   </div>
                   <p className="text-[8px] text-[#7c2d12] truncate">
                     Parched into dust bowls by aquifer depletion
@@ -182,7 +182,7 @@ export default function GamePremiseModal() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-[#0e7490] text-[9px] truncate">
-                    Tidal Rice ↔ Coral Barrier
+                    Coastal Flowers ↔ Coral Barrier
                   </div>
                   <p className="text-[8px] text-[#155e75] truncate">
                     Poisoned by speedboat wakes & fuel spills

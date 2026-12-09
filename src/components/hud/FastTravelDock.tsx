@@ -17,9 +17,9 @@ const DOCK_ENTRIES: BiomeDockEntry[] = [
   { id: 'clearing', label: 'Central Farm', icon: <Home className="w-3.5 h-3.5 text-amber-600" /> },
   { id: 'lake', label: 'Lake (Corn)', icon: <Droplets className="w-3.5 h-3.5 text-cyan-600" /> },
   { id: 'forest', label: 'Forest (Coffee Beans)', icon: <Trees className="w-3.5 h-3.5 text-emerald-600" /> },
-  { id: 'tundra', label: 'Tundra (Wheat)', icon: <Snowflake className="w-3.5 h-3.5 text-sky-600" /> },
-  { id: 'grasslands', label: 'Prairie (Sunflowers)', icon: <Sun className="w-3.5 h-3.5 text-amber-600" /> },
-  { id: 'desert', label: 'Desert (Melons)', icon: <Flame className="w-3.5 h-3.5 text-orange-600" /> },
+  { id: 'tundra', label: 'Tundra (Flowers)', icon: <Snowflake className="w-3.5 h-3.5 text-sky-600" /> },
+  { id: 'grasslands', label: 'Prairie (Wheat)', icon: <Sun className="w-3.5 h-3.5 text-amber-600" /> },
+  { id: 'desert', label: 'Desert (Apples)', icon: <Flame className="w-3.5 h-3.5 text-orange-600" /> },
   { id: 'reefs', label: 'Reefs (Rice)', icon: <Waves className="w-3.5 h-3.5 text-teal-600" /> },
 ];
 

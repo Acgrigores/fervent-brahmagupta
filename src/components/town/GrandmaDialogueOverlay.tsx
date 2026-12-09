@@ -1,0 +1,113 @@
+'use client';
+
+import React from 'react';
+import { X } from 'lucide-react';
+import { GRANDMA_DIALOGUES, GRANDMA_FARMER_CRUSH_DIALOGUES } from '@/data/dialogues';
+import { sounds } from '@/utils/soundEffects';
+
+interface GrandmaDialogueOverlayProps {
+  hasFarmerRetired: boolean;
+  grandmaDialogStep: number;
+  onNextStep: (totalLines: number) => void;
+  grandmaScreenPos: { x: number; y: number };
+  cookieGiven: boolean;
+  onTakeCookie: () => void;
+  onClose: () => void;
+}
+
+export default function GrandmaDialogueOverlay({
+  hasFarmerRetired,
+  grandmaDialogStep,
+  onNextStep,
+  grandmaScreenPos,
+  cookieGiven,
+  onTakeCookie,
+  onClose,
+}: GrandmaDialogueOverlayProps) {
+  const grandmaDialogues = hasFarmerRetired
+    ? [
+        GRANDMA_DIALOGUES[0],
+        GRANDMA_FARMER_CRUSH_DIALOGUES[0],
+        GRANDMA_DIALOGUES[1],
+        GRANDMA_FARMER_CRUSH_DIALOGUES[1],
+        ...GRANDMA_DIALOGUES.slice(2),
+      ]
+    : GRANDMA_DIALOGUES;
+
+  const currentGrandmaLine = grandmaDialogues[grandmaDialogStep % grandmaDialogues.length];
+  const clampedLeft = `clamp(185px, ${grandmaScreenPos.x}px, calc(100vw - 185px))`;
+  const clampedTop = `clamp(240px, calc(${grandmaScreenPos.y}px - 8px), calc(100vh - 24px))`;
+
+  return (
+    <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
+      <div
+        style={{ left: clampedLeft, top: clampedTop, transform: 'translate(-50%, -100%)' }}
+        className="pointer-events-auto fixed w-[340px] sm:w-[355px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+      >
+        <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
+          <div className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full bg-[#7e22ce] text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm">
+            Grandma Evelyn
+          </div>
+
+          <button
+            onClick={() => {
+              sounds.playClick();
+              onClose();
+            }}
+            className="absolute top-2.5 right-3 w-5 h-5 rounded-full bg-[#f5e6c8] hover:bg-[#fca5a5] text-[#5c2c16] flex items-center justify-center transition-colors"
+            title="Close"
+          >
+            <X className="w-3 h-3" />
+          </button>
+
+          <p className="text-[11px] leading-relaxed text-[#3b200d] pr-3">
+            &ldquo;{currentGrandmaLine}&rdquo;
+          </p>
+
+          <div className="mt-2 flex justify-end">
+            <button
+              onClick={() => {
+                sounds.playClick();
+                onNextStep(grandmaDialogues.length);
+              }}
+              className="text-[9.5px] font-bold text-[#7e22ce] hover:text-[#581c87] flex items-center gap-1 cursor-pointer animate-pulse"
+            >
+              <span>Next</span>
+              <span>▸</span>
+            </button>
+          </div>
+
+          <div
+            className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-0 h-0"
+            style={{
+              borderLeft: '11px solid transparent',
+              borderRight: '11px solid transparent',
+              borderTop: '14px solid #5c2c16',
+            }}
+          />
+          <div
+            className="absolute -bottom-[10px] left-1/2 -translate-x-1/2 w-0 h-0"
+            style={{
+              borderLeft: '8px solid transparent',
+              borderRight: '8px solid transparent',
+              borderTop: '11px solid #fffdf4',
+            }}
+          />
+        </div>
+
+        {!cookieGiven && grandmaDialogStep >= 1 && (
+          <button
+            onClick={() => {
+              sounds.playCoin();
+              onTakeCookie();
+            }}
+            className="mt-5 px-4 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 animate-bounce cursor-pointer"
+          >
+            <span>🍪</span>
+            <span>Take Cookie (+$15)</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

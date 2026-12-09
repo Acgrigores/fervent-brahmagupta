@@ -26,6 +26,7 @@ export default function CropCrisisModal() {
     plantCropSeed,
     harvestCrop,
     forceGrowCrop,
+    openQuestModal,
   } = useGameState();
 
   const [now, setNow] = React.useState(Date.now());
@@ -41,6 +42,8 @@ export default function CropCrisisModal() {
 
   const currentRestoration = restoration[activeCropModal] || 0;
   const isFlourished = currentRestoration >= 80;
+  const isFarmGrassRestored = (restoration['clearing'] || 0) >= 80;
+  const isWheatBlockedByDeadGrass = activeCropModal === 'grasslands' && !isFarmGrassRestored;
   const currentPlot = cropPlots[activeCropModal] || { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 };
   const isPlanted = Boolean(currentPlot.planted);
   const hasSeedsInBag = Boolean(ownedSeeds[activeCropModal]);
@@ -79,7 +82,7 @@ export default function CropCrisisModal() {
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-[#78350f] border-2 border-[#fde68a] flex items-center justify-center p-1 shadow-inner">
               <img
-                src={isFlourished ? crop.icon : crop.deadIcon}
+                src={isFlourished && !isWheatBlockedByDeadGrass ? crop.icon : crop.deadIcon}
                 alt={crop.name}
                 className="w-full h-full object-contain"
               />
@@ -174,6 +177,20 @@ export default function CropCrisisModal() {
                   className="h-full bg-gradient-to-r from-[#eab308] to-[#22c55e] transition-all duration-300"
                   style={{ width: `${growProgressPercent}%` }}
                 />
+              </div>
+            </div>
+          ) : isFlourished && isWheatBlockedByDeadGrass ? (
+            <div className="p-3 pixel-card bg-[#fefce8] border-[#ca8a04] flex items-center gap-3 text-[#713f12]">
+              <div className="w-8 h-8 bg-[#fef08a] border border-[#eab308] flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5 text-[#a16207]" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-[14px] text-[#a16207] uppercase flex items-center gap-1.5">
+                  <span>🌿 FARM GRASS MUST BE RESTORED FIRST</span>
+                </div>
+                <p className="text-[10.5px] text-[#854d0e] mt-0.5">
+                  The Prairie ecosystem is recovering, but the Central Farm&apos;s grass is still parched. Complete the Water Usage Pledge to bring the grass back to normal before harvesting wheat!
+                </p>
               </div>
             </div>
           ) : isFlourished ? (
@@ -326,6 +343,18 @@ export default function CropCrisisModal() {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </>
+            ) : isWheatBlockedByDeadGrass ? (
+              <button
+                onClick={() => {
+                  sounds.playClick();
+                  closeCropModal();
+                  openQuestModal('wildfire_quench');
+                }}
+                className="pixel-btn px-5 py-2.5 text-[12px] font-bold text-[#fde68a] flex items-center gap-2 shadow-lg"
+              >
+                <span>💧 RESTORE FARM GRASS FIRST</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             ) : (
               <button
                 onClick={handleHarvest}

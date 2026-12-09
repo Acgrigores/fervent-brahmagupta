@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
 import {
@@ -15,6 +15,7 @@ import {
   X,
   FlaskConical,
   DollarSign,
+  Backpack,
 } from 'lucide-react';
 
 export default function TopNavHUD() {
@@ -30,11 +31,29 @@ export default function TopNavHUD() {
     settings,
     updateSettings,
     setIsProfileOpen,
+    setIsInventoryOpen,
     isSettingsOpen,
     setIsSettingsOpen,
     resetGame,
     isAnyPopupOpen,
+    speedBoostUntil,
   } = useGameState();
+
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!speedBoostUntil || speedBoostUntil <= Date.now()) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [speedBoostUntil]);
+
+  const speedRemainingSec = speedBoostUntil && speedBoostUntil > now
+    ? Math.ceil((speedBoostUntil - now) / 1000)
+    : 0;
+  const speedMin = Math.floor(speedRemainingSec / 60);
+  const speedSec = speedRemainingSec % 60;
+
+  const totalInventoryCrops = Object.values(cropInventory).reduce((sum, count) => sum + (count || 0), 0);
 
   const [tempApiKey, setTempApiKey] = useState(settings.geminiApiKey || '');
   const [isTestHarvestOpen, setIsTestHarvestOpen] = useState(false);
@@ -97,6 +116,16 @@ export default function TopNavHUD() {
 
         {/* Right HUD Controls (Pixel Farm Buttons) */}
         <div className="flex items-center gap-1.5">
+          {speedRemainingSec > 0 && (
+            <div
+              className="flex items-center gap-1 px-2 py-1 bg-[#fef08a] border-2 border-[#ca8a04] text-[#451a03] text-[9.5px] font-bold shadow-inner animate-pulse"
+              title="Coffee Rush: 2x movement speed active!"
+            >
+              <span>☕ 2x SPEED</span>
+              <span>{speedMin}:{speedSec.toString().padStart(2, '0')}</span>
+            </div>
+          )}
+
           {/* Oakvale Town Cash & Food Supply */}
           <div
             className="flex items-center gap-1.5 px-2.5 py-1 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[10px] font-bold shadow-inner"
@@ -123,6 +152,23 @@ export default function TopNavHUD() {
           >
             <FlaskConical className="w-3.5 h-3.5 text-[#fde68a]" />
             <span className="font-extrabold text-[#fde68a] hidden md:inline">TEST HARVEST</span>
+          </button>
+
+          {/* Farmer Inventory Button */}
+          <button
+            onClick={() => {
+              if (isAnyPopupOpen) return;
+              sounds.playClick();
+              setIsInventoryOpen(true);
+            }}
+            className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-[10px]"
+            title="Open Farmer's Inventory"
+          >
+            <Backpack className="w-3.5 h-3.5 text-[#fde68a]" />
+            <span className="font-bold hidden md:inline">INVENTORY</span>
+            <span className="px-1 py-0.2 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[9px] font-bold">
+              {totalInventoryCrops}
+            </span>
           </button>
 
           {/* Farm Treasury & Impact Button */}
@@ -190,6 +236,14 @@ export default function TopNavHUD() {
             {/* Individual Crop Harvest Buttons */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
               <button
+                onClick={() => testHarvestCrop('wheat')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🌾 Wheat</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Bakery & Diner</span>
+              </button>
+
+              <button
                 onClick={() => testHarvestCrop('corn')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
@@ -198,43 +252,27 @@ export default function TopNavHUD() {
               </button>
 
               <button
+                onClick={() => testHarvestCrop('apple')}
+                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
+              >
+                <span className="font-bold flex items-center gap-1">🍎 Apples</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
+              </button>
+
+              <button
                 onClick={() => testHarvestCrop('coffee_beans')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
                 <span className="font-bold flex items-center gap-1">☕ Coffee Beans</span>
-                <span className="text-[8.5px] text-stone-600 mt-1">For Coffee Shop</span>
-              </button>
-
-              <button
-                onClick={() => testHarvestCrop('wheat')}
-                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
-              >
-                <span className="font-bold flex items-center gap-1">🌾 Winter Wheat</span>
-                <span className="text-[8.5px] text-stone-600 mt-1">For Bakery (Bread)</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">Cafe & 2x Speed</span>
               </button>
 
               <button
                 onClick={() => testHarvestCrop('sunflower')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
-                <span className="font-bold flex items-center gap-1">🌻 Sunflower</span>
-                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
-              </button>
-
-              <button
-                onClick={() => testHarvestCrop('melon')}
-                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
-              >
-                <span className="font-bold flex items-center gap-1">🍈 Sugar Melon</span>
-                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
-              </button>
-
-              <button
-                onClick={() => testHarvestCrop('rice')}
-                className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
-              >
-                <span className="font-bold flex items-center gap-1">🍚 Tidal Rice</span>
-                <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
+                <span className="font-bold flex items-center gap-1">🌻 Flowers</span>
+                <span className="text-[8.5px] text-stone-600 mt-1">For Florist & Diner</span>
               </button>
             </div>
 
@@ -244,7 +282,7 @@ export default function TopNavHUD() {
                 onClick={testHarvestAllCrops}
                 className="pixel-btn flex-1 py-2 text-[10.5px] font-bold text-amber-950 bg-[#fde68a] flex items-center justify-center gap-1.5"
               >
-                <span>✨ HARVEST 1 OF EVERY CROP (+6)</span>
+                <span>✨ HARVEST 1 OF EVERY CROP (+5)</span>
               </button>
               <button
                 onClick={() => {

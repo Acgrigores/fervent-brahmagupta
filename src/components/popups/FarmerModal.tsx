@@ -6,15 +6,17 @@ import { FARM_CROPS, ANIMALS, BIOMES_INFO } from '@/data/animals';
 import { FARMER_INTRO_DIALOGUES, FARMER_CONSULT_GREETING } from '@/data/dialogues';
 import { FarmCropBiome } from '@/types/game';
 import { sounds } from '@/utils/soundEffects';
-import { X, ArrowRight } from 'lucide-react';
+import { X, ArrowRight, Droplets } from 'lucide-react';
+
+type ConsultTopic = FarmCropBiome | 'water_pledge' | 'grandma_cookies';
 
 const FARM_CROP_ORDER: FarmCropBiome[] = [
   'grasslands',
   'lake',
   'desert',
   'forest',
-  'tundra',
   'reefs',
+  'tundra',
 ];
 
 export default function FarmerModal() {
@@ -31,15 +33,83 @@ export default function FarmerModal() {
     canCropGrow,
     openTownBuilding,
     forceGrowCrop,
+    openQuestModal,
+    quests,
   } = useGameState();
 
   const [introStep, setIntroStep] = useState(0);
-  const [selectedCrop, setSelectedCrop] = useState<FarmCropBiome>('grasslands');
+  const [selectedTopic, setSelectedTopic] = useState<ConsultTopic>('grasslands');
   const [now, setNow] = useState(Date.now());
+  const [introScreenPos, setIntroScreenPos] = useState<{ x: number; y: number }>(() => ({
+    x: typeof window !== 'undefined' ? window.innerWidth * 0.5 : 500,
+    y: typeof window !== 'undefined' ? window.innerHeight * 0.5 : 320,
+  }));
+  const [consultScreenPos, setConsultScreenPos] = useState<{ x: number; y: number }>(() => ({
+    x: typeof window !== 'undefined' ? window.innerWidth * 0.72 : 700,
+    y: typeof window !== 'undefined' ? window.innerHeight * 0.65 : 420,
+  }));
+
+  useEffect(() => {
+    const onIntroPos = (e: Event) => {
+      const detail = (e as CustomEvent<{ x: number; y: number }>).detail;
+      if (detail) setIntroScreenPos(detail);
+    };
+    const onConsultPos = (e: Event) => {
+      const detail = (e as CustomEvent<{ x: number; y: number }>).detail;
+      if (detail) setConsultScreenPos(detail);
+    };
+    window.addEventListener('farmer-intro-screen-pos', onIntroPos);
+    window.addEventListener('farmer-consult-screen-pos', onConsultPos);
+    return () => {
+      window.removeEventListener('farmer-intro-screen-pos', onIntroPos);
+      window.removeEventListener('farmer-consult-screen-pos', onConsultPos);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isFarmerIntroOpen || isFarmerConsultOpen) {
+      window.dispatchEvent(new CustomEvent('request-npc-screen-pos'));
+    }
+  }, [isFarmerIntroOpen, isFarmerConsultOpen]);
+
+  const isWaterPledgeCompleted = Boolean(quests?.find((q) => q.id === 'quest_clearing')?.completed);
+
+  // Compute only what we can currently do, limited to 3 options.
+  // If there is an extra slot (< 3), offer to encourage Barnaby to try Grandma's cookies.
+  const rawActionableOptions: ConsultTopic[] = [];
+  for (const biomeKey of FARM_CROP_ORDER) {
+    const plot = cropPlots[biomeKey];
+    const isPlanted = Boolean(plot?.planted);
+    const hasSeedsInBag = Boolean(ownedSeeds[biomeKey]);
+    const seedInfo = CROP_SEED_CATALOG.find((s) => s.biome === biomeKey);
+    const isPrecedingGrown = seedInfo ? canCropGrow(seedInfo.precedingBiome) : true;
+    const isFlourished = (restoration[biomeKey] || 0) >= 80;
+    const isGrowing = isPlanted && plot?.status === 'growing';
+
+    const isUnlocked = isPlanted || hasSeedsInBag || isPrecedingGrown;
+    const needsAction = !isPlanted || !isFlourished || isGrowing;
+    if (isUnlocked && needsAction) {
+      rawActionableOptions.push(biomeKey);
+    }
+  }
+  if (!isWaterPledgeCompleted) {
+    rawActionableOptions.push('water_pledge');
+  }
+
+  const availableOptions: ConsultTopic[] = rawActionableOptions.slice(0, 3);
+  if (availableOptions.length < 3) {
+    availableOptions.push('grandma_cookies');
+  }
 
   useEffect(() => {
     if (isFarmerIntroOpen) setIntroStep(0);
   }, [isFarmerIntroOpen]);
+
+  useEffect(() => {
+    if (isFarmerConsultOpen && !availableOptions.includes(selectedTopic)) {
+      setSelectedTopic(availableOptions[0] ?? 'grandma_cookies');
+    }
+  }, [isFarmerConsultOpen, availableOptions, selectedTopic]);
 
   useEffect(() => {
     if (!isFarmerConsultOpen) return;
@@ -47,11 +117,16 @@ export default function FarmerModal() {
     return () => clearInterval(id);
   }, [isFarmerConsultOpen]);
 
-  // 1. Retiring Farmer Intro Speech Bubble (Grandma-style, no dark popup!)
+  // 1. Retiring Farmer Intro Speech Bubble (attached to Farmer Barnaby in-world!)
   if (isFarmerIntroOpen) {
+    const clampedLeft = `clamp(200px, ${introScreenPos.x}px, calc(100vw - 200px))`;
+    const clampedTop = `clamp(250px, calc(${introScreenPos.y}px - 8px), calc(100vh - 24px))`;
     return (
-      <div className="fixed inset-0 z-40 pointer-events-none font-pixel flex items-center justify-center">
-        <div className="pointer-events-auto relative w-[350px] sm:w-[400px] -translate-y-12 flex flex-col items-center animate-in fade-in zoom-in-95 duration-150">
+      <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
+        <div
+          style={{ left: clampedLeft, top: clampedTop, transform: 'translate(-50%, -100%)' }}
+          className="pointer-events-auto fixed w-[340px] sm:w-[390px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+        >
           <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
             <div className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full bg-[#15803d] text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm">
               Farmer Barnaby
@@ -103,13 +178,25 @@ export default function FarmerModal() {
             />
           </div>
 
-          <button
-            onClick={retireFarmerToTown}
-            className="mt-5 px-4 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>🌾 Take Over the Farm!</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button
+              onClick={retireFarmerToTown}
+              className="px-4 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>🌾 Take Over the Farm!</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => {
+                sounds.playClick();
+                closeFarmerIntroModal();
+                openQuestModal('wildfire_quench');
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[#bae6fd] hover:bg-[#7dd3fc] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>💧 {isWaterPledgeCompleted ? 'Water Pledge ✓' : 'Ask About Water Usage'}</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -118,6 +205,10 @@ export default function FarmerModal() {
   // 2. Retired Farmer Poolside Speech Bubble (Grandma-style, no dark popup!)
   if (!isFarmerConsultOpen) return null;
 
+  const isWaterTopic = selectedTopic === 'water_pledge';
+  const isGrandmaCookiesTopic = selectedTopic === 'grandma_cookies';
+  const selectedCrop: FarmCropBiome =
+    isWaterTopic || isGrandmaCookiesTopic ? 'grasslands' : selectedTopic;
   const crop = FARM_CROPS[selectedCrop];
   const biomeInfo = BIOMES_INFO[selectedCrop];
   const currentRestoration = restoration[selectedCrop] || 0;
@@ -146,7 +237,14 @@ export default function FarmerModal() {
     .padStart(2, '0')}`;
 
   let adviceLine = '';
-  if (!isPlanted) {
+  if (isGrandmaCookiesTopic) {
+    adviceLine =
+      "Grandma Evelyn's oatmeal cookies? Well I'll be—I haven't had one in ages! Tell you what, let me stroll right over and say hello!";
+  } else if (isWaterTopic) {
+    adviceLine = isWaterPledgeCompleted
+      ? "Thank you kindly for signing the Water Usage Pledge! Your daily water-saving habits are keeping the valley's aquifers full and our farm drought-free."
+      : "Droughts are drying out the valley's groundwater! Take the Water Usage Pledge to commit to water-saving habits and keep the farm's grass flourishing.";
+  } else if (!isPlanted) {
     if (hasSeedsInBag) {
       adviceLine = `You already have ${seedInfo?.name || 'those seeds'} in your bag! Head to the farm and click the empty plot to plant them and open the path to ${biomeInfo.name}.`;
     } else if (isPrecedingGrown) {
@@ -162,9 +260,15 @@ export default function FarmerModal() {
     adviceLine = `${crop.name} is withering because ${biomeInfo.name} needs help! Travel there and talk to ${guardianAnimal?.name || 'the guardian'} to restore the ecosystem.`;
   }
 
+  const clampedConsultLeft = `clamp(210px, ${consultScreenPos.x}px, calc(100vw - 210px))`;
+  const clampedConsultTop = `clamp(340px, calc(${consultScreenPos.y}px - 8px), calc(100vh - 24px))`;
+
   return (
-    <div className="fixed inset-0 z-40 pointer-events-none font-pixel flex items-end sm:items-center justify-end p-4 sm:pr-12">
-      <div className="pointer-events-auto relative w-[355px] sm:w-[410px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
+      <div
+        style={{ left: clampedConsultLeft, top: clampedConsultTop, transform: 'translate(-50%, -100%)' }}
+        className="pointer-events-auto fixed w-[355px] sm:w-[410px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* Classic Rounded Game Speech Bubble */}
         <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
           <div className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full bg-[#0284c7] text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm">
@@ -186,27 +290,67 @@ export default function FarmerModal() {
             &ldquo;{FARMER_CONSULT_GREETING}&rdquo;
           </p>
 
-          {/* Compact Crop Selector Pills inside bubble */}
-          <div className="grid grid-cols-3 gap-1.5 my-2">
-            {FARM_CROP_ORDER.map((biomeKey) => {
-              const c = FARM_CROPS[biomeKey];
-              const isSelected = selectedCrop === biomeKey;
+          {/* Actionable Dialogue Options (max 3) */}
+          <div className="flex flex-col gap-1.5 my-2">
+            {availableOptions.map((topic) => {
+              const isSelected = selectedTopic === topic;
+              if (topic === 'water_pledge') {
+                return (
+                  <button
+                    key={topic}
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      setSelectedTopic('water_pledge');
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg border-2 text-[9px] font-bold flex items-center gap-1.5 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#bae6fd] border-[#0369a1] text-[#0c4a6e]'
+                        : 'bg-[#e0f2fe]/70 border-[#bae6fd] text-[#0369a1] hover:border-[#0369a1]'
+                    }`}
+                  >
+                    <Droplets className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>Ask About Farm Grass &amp; Water Usage</span>
+                  </button>
+                );
+              }
+              if (topic === 'grandma_cookies') {
+                return (
+                  <button
+                    key={topic}
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      setSelectedTopic('grandma_cookies');
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg border-2 text-[9px] font-bold flex items-center gap-1.5 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#fed7aa] border-[#9a3412] text-[#431407]'
+                        : 'bg-[#ffedd5]/70 border-[#fdba74] text-[#9a3412] hover:border-[#9a3412]'
+                    }`}
+                  >
+                    <span className="text-[12px] leading-none">🍪</span>
+                    <span>Encourage him to try Grandma&apos;s cookies</span>
+                  </button>
+                );
+              }
+              const c = FARM_CROPS[topic];
               return (
                 <button
-                  key={biomeKey}
+                  key={topic}
                   type="button"
                   onClick={() => {
                     sounds.playClick();
-                    setSelectedCrop(biomeKey);
+                    setSelectedTopic(topic);
                   }}
-                  className={`px-2 py-1 rounded-lg border-2 text-[8.5px] font-bold flex items-center gap-1 truncate cursor-pointer ${
+                  className={`w-full px-2.5 py-1.5 rounded-lg border-2 text-[9px] font-bold flex items-center gap-1.5 truncate cursor-pointer ${
                     isSelected
                       ? 'bg-[#fef08a] border-[#5c2c16] text-[#3b200d]'
                       : 'bg-[#f5e6c8]/60 border-[#d6d3d1] text-[#5c2c16] hover:border-[#5c2c16]'
                   }`}
                 >
                   <img src={c.produceIcon || c.icon} alt="" className="w-3.5 h-3.5 object-contain flex-shrink-0" />
-                  <span className="truncate">{c.produceName || c.name}</span>
+                  <span className="truncate">Ask about {c.produceName || c.name}</span>
                 </button>
               );
             })}
@@ -237,37 +381,63 @@ export default function FarmerModal() {
 
         {/* External Action Pills OUTSIDE the bubble (matching Grandma's) */}
         <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-          {!isPlanted && !hasSeedsInBag && isPrecedingGrown && (
+          {isGrandmaCookiesTopic ? (
             <button
               onClick={() => {
                 sounds.playClick();
                 closeFarmerConsultModal();
-                openTownBuilding('farm_supply');
+                window.dispatchEvent(new CustomEvent('farmer-visit-grandma'));
               }}
-              className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[#fed7aa] hover:bg-[#fdba74] text-[#431407] border-2 border-[#9a3412] shadow-[0_3px_0_#9a3412] text-[9.5px] font-bold cursor-pointer"
             >
-              🛒 Visit Farm Supply
+              🍪 Send Barnaby to Grandma&apos;s
             </button>
-          )}
-          {isPlanted && !isFlourished && (
+          ) : isWaterTopic ? (
             <button
               onClick={() => {
                 sounds.playClick();
                 closeFarmerConsultModal();
-                setCurrentBiome(selectedCrop);
+                openQuestModal('wildfire_quench');
               }}
-              className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9.5px] font-bold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[#bae6fd] hover:bg-[#7dd3fc] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] text-[9.5px] font-bold cursor-pointer"
             >
-              🧭 Go to {biomeInfo.name}
+              💧 {isWaterPledgeCompleted ? 'Review Water Usage Pledge' : 'Take Water Usage Pledge'}
             </button>
-          )}
-          {isGrowing && (
-            <button
-              onClick={() => forceGrowCrop(selectedCrop)}
-              className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
-            >
-              ⚡ Instant Grow
-            </button>
+          ) : (
+            <>
+              {!isPlanted && !hasSeedsInBag && isPrecedingGrown && (
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    closeFarmerConsultModal();
+                    openTownBuilding('farm_supply');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
+                >
+                  🛒 Visit Farm Supply
+                </button>
+              )}
+              {isPlanted && !isFlourished && (
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    closeFarmerConsultModal();
+                    setCurrentBiome(selectedCrop);
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9.5px] font-bold cursor-pointer"
+                >
+                  🧭 Go to {biomeInfo.name}
+                </button>
+              )}
+              {isGrowing && (
+                <button
+                  onClick={() => forceGrowCrop(selectedCrop)}
+                  className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
+                >
+                  ⚡ Instant Grow
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>

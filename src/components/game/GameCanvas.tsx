@@ -9,7 +9,7 @@ const PhaserWorld = dynamic(() => import('@/components/game/PhaserWorld'), {
   loading: () => (
     <div className="w-full h-full flex flex-col items-center justify-center bg-amber-50/70 text-stone-700">
       <Loader2 className="w-10 h-10 animate-spin text-amber-700 mb-4" />
-      <h2 className="text-lg font-serif font-bold text-amber-950">Awakening the Biome Engine...</h2>
+      <h2 className="text-lg font-serif font-bold text-amber-950">Sow Good LLC presents</h2>
       <p className="text-xs text-stone-500 mt-1">Generating terrain shaders, ecosystems, and wildlife</p>
     </div>
   ),
