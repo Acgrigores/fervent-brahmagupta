@@ -14,6 +14,8 @@ import {
   FlaskConical,
   DollarSign,
   Backpack,
+  Bug,
+  Unlock,
 } from 'lucide-react';
 
 export default function TopNavHUD() {
@@ -24,6 +26,7 @@ export default function TopNavHUD() {
     cropInventory,
     testHarvestCrop,
     testHarvestAllCrops,
+    testUnlockAllCropsAndPaths,
     addTownMoney,
     townFoodSupplyPercent,
     settings,
@@ -149,6 +152,19 @@ export default function TopNavHUD() {
             <span className="font-extrabold text-[#fde68a] hidden md:inline">TEST HARVEST</span>
           </button>
 
+          {/* Test Unlock All Crops & Paths Button */}
+          <button
+            onClick={() => {
+              sounds.playClick();
+              testUnlockAllCropsAndPaths();
+            }}
+            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] bg-[#9a3412] text-[#fffbeb] border-[#fdba74] font-bold shadow-md hover:bg-[#7c2d12]"
+            title="Unlock All Crops & Biome Paths (Testing)"
+          >
+            <Unlock className="w-3.5 h-3.5 text-[#fde68a]" />
+            <span className="font-extrabold text-[#fde68a] hidden md:inline">UNLOCK ALL</span>
+          </button>
+
           {/* Farmer Inventory Button */}
           <button
             onClick={() => {
@@ -179,6 +195,19 @@ export default function TopNavHUD() {
             <Coins className="w-3.5 h-3.5 text-[#fde68a]" />
             <span className="font-bold">{totalCoins.toLocaleString()}</span>
           </button>
+
+          {/* Report a Bug Link Button */}
+          <a
+            href="https://forms.gle/STpJGSr22mNuzVvm8"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => sounds.playClick()}
+            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px]"
+            title="Report a Bug"
+          >
+            <Bug className="w-3.5 h-3.5 text-[#fca5a5]" />
+            <span className="font-bold hidden md:inline">REPORT A BUG</span>
+          </a>
 
           {/* Sound Toggle Button */}
           <button

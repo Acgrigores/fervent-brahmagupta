@@ -142,3 +142,11 @@ export interface CharityOrg {
   icon: string;
   matchSponsor: string;
 }
+
+export type HairLength = 'short' | 'medium' | 'long';
+
+export interface CharacterConfig {
+  skinColor: string;
+  hairLength: HairLength;
+  hairColor: string;
+}

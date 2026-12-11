@@ -19,6 +19,10 @@ export function createGardenscapesWorldScene(
   private player!: Phaser.GameObjects.Container;
   private playerSprite!: Phaser.GameObjects.Image;
   private playerBody!: Phaser.Physics.Arcade.Body;
+  private customPlayerTexSeq: number = 0;
+  private currentCustomPlayerTexKey: string | null = null;
+  private currentCustomPlayerBlinkTexKey: string | null = null;
+  private blinkTimerEvent: PhaserType.Time.TimerEvent | null = null;
   private cursors!: any;
   private moveTarget: { x: number; y: number } | null = null;
   private currentPathWaypoints: { x: number; y: number }[] = [];
@@ -148,6 +152,7 @@ export function createGardenscapesWorldScene(
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       sounds.initCtx();
       if (this.isTransitioning) return;
+      if (bridge.stateRef.current.isAnyPopupOpen) return;
       if (this.time.now < this.ignorePathClickUntil) return;
 
       // Use camera-transformed world coordinates for accurate click-to-move while zoomed/panned
@@ -190,10 +195,25 @@ export function createGardenscapesWorldScene(
     // Soft ground shadow anchored precisely directly under the soles of the boots
     const shadow = this.add.ellipse(0, 0, 30, 9, 0x000000, 0.45);
 
-    // Farmer image sprite with origin at the bottom feet (0.5, 1.0)
-    this.playerSprite = this.add.image(0, 0, 'farmer');
-    this.playerSprite.setDisplaySize(42, 56);
+    // Ensure a 1x1 transparent placeholder texture exists until custom character sprite is ready
+    if (!this.textures.exists('player_placeholder')) {
+      const canvasTex = this.textures.createCanvas('player_placeholder', 1, 1);
+      if (canvasTex) {
+        canvasTex.refresh();
+      }
+    }
+
+    const initialKey = this.currentCustomPlayerTexKey && this.textures.exists(this.currentCustomPlayerTexKey)
+      ? this.currentCustomPlayerTexKey
+      : 'player_placeholder';
+
+    // Custom player image sprite with origin at the bottom feet (0.5, 1.0)
+    this.playerSprite = this.add.image(0, 0, initialKey);
+    this.playerSprite.setDisplaySize(44, 58);
     this.playerSprite.setOrigin(0.5, 1.0);
+    if (initialKey === 'player_placeholder') {
+      this.playerSprite.setVisible(false);
+    }
 
     this.player.add([shadow, this.playerSprite]);
     this.physics.add.existing(this.player);
@@ -202,6 +222,86 @@ export function createGardenscapesWorldScene(
     this.playerBody.setCircle(14, -14, -20);
     this.playerBody.setCollideWorldBounds(true);
     this.lastFootprintPos = { x, y };
+
+    if (bridge.stateRef.current.customCharacterDataUrl) {
+      this.updatePlayerSpriteDataUrl(
+        bridge.stateRef.current.customCharacterDataUrl,
+        bridge.stateRef.current.customCharacterBlinkDataUrl
+      );
+    }
+
+    if (!this.blinkTimerEvent) {
+      this.blinkTimerEvent = this.time.addEvent({
+        delay: 2800,
+        loop: true,
+        callback: () => {
+          if (
+            !this.playerSprite ||
+            !this.playerSprite.scene ||
+            !this.currentCustomPlayerBlinkTexKey ||
+            !this.currentCustomPlayerTexKey ||
+            !this.textures.exists(this.currentCustomPlayerBlinkTexKey)
+          ) {
+            return;
+          }
+          const openKey = this.currentCustomPlayerTexKey;
+          const blinkKey = this.currentCustomPlayerBlinkTexKey;
+          this.playerSprite.setTexture(blinkKey);
+          this.playerSprite.setDisplaySize(44, 58);
+          this.playerSprite.setOrigin(0.5, 1.0);
+
+          this.time.delayedCall(130, () => {
+            if (this.playerSprite && this.playerSprite.scene && this.textures.exists(openKey)) {
+              this.playerSprite.setTexture(openKey);
+              this.playerSprite.setDisplaySize(44, 58);
+              this.playerSprite.setOrigin(0.5, 1.0);
+            }
+          });
+        },
+      });
+    }
+  }
+
+  public updatePlayerSpriteDataUrl(dataUrl: string | null, blinkDataUrl?: string | null) {
+    if (!dataUrl || !this.textures) return;
+    const seq = ++this.customPlayerTexSeq;
+
+    const img = new Image();
+    img.onload = () => {
+      if (!this.scene || !this.textures) return;
+      const nextKey = `custom_player_${seq}`;
+      this.textures.addImage(nextKey, img);
+      const prevKey = this.currentCustomPlayerTexKey;
+      this.currentCustomPlayerTexKey = nextKey;
+
+      if (this.playerSprite && this.playerSprite.scene) {
+        this.playerSprite.setTexture(nextKey);
+        this.playerSprite.setDisplaySize(44, 58);
+        this.playerSprite.setOrigin(0.5, 1.0);
+        this.playerSprite.setVisible(true);
+      }
+
+      if (prevKey && prevKey !== nextKey && this.textures.exists(prevKey)) {
+        this.textures.remove(prevKey);
+      }
+    };
+    img.src = dataUrl;
+
+    if (blinkDataUrl) {
+      const blinkImg = new Image();
+      blinkImg.onload = () => {
+        if (!this.scene || !this.textures) return;
+        const nextBlinkKey = `custom_player_blink_${seq}`;
+        this.textures.addImage(nextBlinkKey, blinkImg);
+        const prevBlinkKey = this.currentCustomPlayerBlinkTexKey;
+        this.currentCustomPlayerBlinkTexKey = nextBlinkKey;
+
+        if (prevBlinkKey && prevBlinkKey !== nextBlinkKey && this.textures.exists(prevBlinkKey)) {
+          this.textures.remove(prevBlinkKey);
+        }
+      };
+      blinkImg.src = blinkDataUrl;
+    }
   }
 
   private walkPlayerTo(targetX: number, targetY: number) {
@@ -706,6 +806,83 @@ export function createGardenscapesWorldScene(
     return container;
   }
 
+  /**
+   * Composites a non-square grass photo at 1:1 scale across (w, h) using
+   * alternating mirrored tiles and soft edge feathering so there is no
+   * stretching/distortion and no obvious hard-edged repetition.
+   */
+  private createSeamlessGrassBackground(key: string, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite {
+    const cacheKey = `${key}_bg_${w}x${h}`;
+    if (!this.textures.exists(cacheKey)) {
+      const srcTex = this.textures.get(key);
+      const srcImage = srcTex.getSourceImage() as HTMLImageElement | HTMLCanvasElement | undefined;
+      const srcW = srcImage?.width ?? 0;
+      const srcH = srcImage?.height ?? 0;
+
+      if (!srcImage || srcW <= 0 || srcH <= 0) {
+        return this.add.tileSprite(w / 2, h / 2, w, h, key);
+      }
+
+      const canvasTex = this.textures.createCanvas(cacheKey, w, h);
+      const ctx = canvasTex?.getContext();
+      if (!canvasTex || !ctx) {
+        return this.add.tileSprite(w / 2, h / 2, w, h, key);
+      }
+
+      const overlapX = Math.min(180, Math.floor(srcW * 0.25));
+      const overlapY = Math.min(140, Math.floor(srcH * 0.25));
+      const stepX = Math.max(1, srcW - overlapX);
+      const stepY = Math.max(1, srcH - overlapY);
+
+      const tileCanvas = document.createElement('canvas');
+      tileCanvas.width = srcW;
+      tileCanvas.height = srcH;
+      const tileCtx = tileCanvas.getContext('2d');
+
+      if (tileCtx) {
+        for (let row = 0; row * stepY < h; row++) {
+          for (let col = 0; col * stepX < w; col++) {
+            const destX = col * stepX;
+            const destY = row * stepY;
+            const flipX = col % 2 === 1;
+            const flipY = row % 2 === 1;
+
+            tileCtx.globalCompositeOperation = 'source-over';
+            tileCtx.clearRect(0, 0, srcW, srcH);
+            tileCtx.save();
+            tileCtx.translate(flipX ? srcW : 0, flipY ? srcH : 0);
+            tileCtx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+            tileCtx.drawImage(srcImage, 0, 0, srcW, srcH);
+            tileCtx.restore();
+
+            tileCtx.globalCompositeOperation = 'destination-in';
+            if (col > 0) {
+              const gradX = tileCtx.createLinearGradient(0, 0, srcW, 0);
+              gradX.addColorStop(0, 'rgba(0,0,0,0)');
+              gradX.addColorStop(overlapX / srcW, 'rgba(0,0,0,1)');
+              gradX.addColorStop(1, 'rgba(0,0,0,1)');
+              tileCtx.fillStyle = gradX;
+              tileCtx.fillRect(0, 0, srcW, srcH);
+            }
+            if (row > 0) {
+              const gradY = tileCtx.createLinearGradient(0, 0, 0, srcH);
+              gradY.addColorStop(0, 'rgba(0,0,0,0)');
+              gradY.addColorStop(overlapY / srcH, 'rgba(0,0,0,1)');
+              gradY.addColorStop(1, 'rgba(0,0,0,1)');
+              tileCtx.fillStyle = gradY;
+              tileCtx.fillRect(0, 0, srcW, srcH);
+            }
+
+            ctx.drawImage(tileCanvas, destX, destY);
+          }
+        }
+        canvasTex.refresh();
+      }
+    }
+
+    return this.add.image(w / 2, h / 2, cacheKey);
+  }
+
   // ===============================================================
   // 🏘️ CUTE URBAN TOWN: OAKVALE (1400x750 SCREEN-WIDE)
   // ===============================================================
@@ -713,8 +890,13 @@ export function createGardenscapesWorldScene(
     const w = this.canvasW;
     const h = this.canvasH;
 
-    // 1. Lush Green Park & Meadow Ground (Not cobblestone-heavy!)
-    const ground = this.add.tileSprite(w / 2, h / 2, w, h, 'town_ground');
+    // 1. Dead Grass until fixed, then Lush Green Park & Meadow Ground
+    const clearingRestorationVal = (this.restorationData?.['clearing'] ?? bridge.stateRef.current.restoration?.['clearing'] ?? 0);
+    const isClearingQuestCompleted = Boolean(bridge.stateRef.current.quests?.some((q: any) => q.biome === 'clearing' && q.completed));
+    const isGrassRestored = clearingRestorationVal > 0 || isClearingQuestCompleted;
+
+    const grassKey = isGrassRestored ? 'grass_flourish' : 'grass_dead';
+    const ground = this.createSeamlessGrassBackground(grassKey, w, h);
     this.worldContainer.add(ground);
 
     // 2. Clean, Even Single Main Street + Dead-End Fountain Cul-de-Sac (NO path going off left side!)
@@ -807,37 +989,6 @@ export function createGardenscapesWorldScene(
       const bush = this.add.image(bp.x, bp.y, 'town_bush');
       bush.setDisplaySize(54, 46);
       this.worldContainer.add(bush);
-    });
-
-    const treePositions = [
-      // West Green Park (Blocking off left side behind fountain with lush nature)
-      { x: 58, y: 170 },
-      { x: 92, y: 275 },
-      { x: 52, y: 390 },
-      { x: 64, y: 505 },
-      { x: 95, y: 625 },
-      { x: 185, y: 245 },
-      { x: 195, y: 615 },
-      // North Canopy Behind Shops
-      { x: 255, y: 135 },
-      { x: 1185, y: 225 },
-      { x: 1315, y: 145 },
-      // South-East Park Grove (framing the Town Pool)
-      { x: 1058, y: 635 },
-      { x: 1308, y: 615 },
-    ];
-    treePositions.forEach((pos, idx) => {
-      const tree = this.add.image(pos.x, pos.y, 'trees');
-      tree.setDisplaySize(88, 88).setOrigin(0.5, 0.85);
-      this.worldContainer.add(tree);
-      this.tweens.add({
-        targets: tree,
-        angle: { from: -2, to: 2 },
-        duration: 2200 + (idx % 5) * 320,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
     });
 
     // 5. COMMERCIAL SHOPS — Closer Together, Along One Road & On the SAME Side (North Side)!
@@ -999,7 +1150,7 @@ export function createGardenscapesWorldScene(
     const poolY = 580;
 
     const poolSprite = this.add.image(poolX, poolY, 'town_pool');
-    poolSprite.setDisplaySize(166, 114);
+    poolSprite.setDisplaySize(156, 138);
     this.worldContainer.add(poolSprite);
 
     // Animated sparkling water splashes & shimmering ripples (matching the fountain!)
@@ -1086,6 +1237,39 @@ export function createGardenscapesWorldScene(
       });
     }
 
+    // 7c. Town Trees (rendered after houses & pool so they appear in front)
+    const treePositions = [
+      // West Green Park (Blocking off left side behind fountain with lush nature)
+      { x: 58, y: 170 },
+      { x: 92, y: 275 },
+      { x: 52, y: 390 },
+      { x: 64, y: 505 },
+      { x: 95, y: 625 },
+      { x: 185, y: 245 },
+      { x: 195, y: 615 },
+      // North Canopy Behind Shops
+      { x: 255, y: 135 },
+      { x: 1185, y: 225 },
+      { x: 1315, y: 145 },
+      // South-East Park Grove (framing the Town Pool)
+      { x: 1058, y: 635 },
+      { x: 1308, y: 615 },
+    ];
+    treePositions.forEach((pos, idx) => {
+      const treeKey = idx % 3 === 1 || idx % 5 === 2 ? 'trees_blossom' : 'trees';
+      const tree = this.add.image(pos.x, pos.y, treeKey);
+      tree.setDisplaySize(88, 88).setOrigin(0.5, 0.85);
+      this.worldContainer.add(tree);
+      this.tweens.add({
+        targets: tree,
+        angle: { from: -2, to: 2 },
+        duration: 2200 + (idx % 5) * 320,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    });
+
     // 8. Unlit Street Lampposts Spaced Further Apart & OFF the Road!
     const lampXs = [278, 542, 806, 1070];
     lampXs.forEach((lx) => {
@@ -1103,7 +1287,8 @@ export function createGardenscapesWorldScene(
     };
 
     const farmRoadContainer = this.add.container(w - 65, 430);
-    const roadTile = this.add.tileSprite(15, 0, 130, 68, 'path_farm');
+    const roadTile = this.add.image(15, 0, 'path_straight');
+    roadTile.setScale(0.45).setCrop(368, 0, 288, 242);
     roadTile.setAlpha(0.0, 1.0, 0.0, 1.0);
     farmRoadContainer.add(roadTile);
     farmRoadContainer.setSize(115, 68);
@@ -1136,10 +1321,9 @@ export function createGardenscapesWorldScene(
     const isQuestCompleted = Boolean(bridge.stateRef.current.quests?.some((q: any) => q.biome === 'clearing' && q.completed));
     const isFarmRestored = isFarmRestoredParam ?? (currentRestorationVal > 0 || isQuestCompleted);
 
-    // 1. Detailed Grass Background spanning full width
+    // 1. Detailed Grass Background spanning full width without distortion
     const grassKey = isFarmRestored ? 'grass_flourish' : 'grass_dead';
-    const lawn = this.add.image(w / 2, h / 2, grassKey);
-    lawn.setDisplaySize(w, h);
+    const lawn = this.createSeamlessGrassBackground(grassKey, w, h);
     this.worldContainer.add(lawn);
 
     // 2. Walkable Dirt Path Network (Connected core farm loop + biome exits unlocked as seeds are planted)
@@ -1193,7 +1377,7 @@ export function createGardenscapesWorldScene(
 
     // Clumped Orchard Grove
     const trees1 = this.add.image(w / 2 - 230, 115, 'trees').setDisplaySize(95, 95).setOrigin(0.5, 0.85);
-    const trees2 = this.add.image(w / 2 - 150, 110, 'trees').setDisplaySize(95, 95).setOrigin(0.5, 0.85);
+    const trees2 = this.add.image(w / 2 - 150, 110, 'trees_blossom').setDisplaySize(95, 95).setOrigin(0.5, 0.85);
     const trees3 = this.add.image(w / 2 - 190, 145, 'trees').setDisplaySize(100, 100).setOrigin(0.5, 0.85);
     this.worldContainer.add([trees1, trees2, trees3]);
 
@@ -1281,30 +1465,196 @@ export function createGardenscapesWorldScene(
         openIntro
       );
       this.retiringFarmerBubble.setVisible(!bridge.stateRef.current.isFarmerIntroOpen);
-
-      this.registerHotspot({
-        id: 'farm_retiring_farmer',
-        name: 'Talk to Farmer Barnaby',
-        x: retiringFarmerX,
-        y: retiringFarmerY,
-        iconSprite: 'old_farmer',
-        type: 'farmer_intro',
-      });
     }
 
     // NOTE: Per specification, no easter eggs are on the farm!
   }
 
-  private renderBiomePaths(textureKey: string) {
+  private renderBiomePaths(_textureKey?: string) {
+    const CORE_STROKE_PX = 145;
+    const TURN_ARM_PX = 220;
+
+    type Span = {
+      start: number;
+      end: number;
+      center: number;
+      thickness: number;
+      isHoriz: boolean;
+      cuts: Array<[number, number]>;
+    };
+
+    const horizSpans: Span[] = [];
+    const vertSpans: Span[] = [];
+    const plazas: Phaser.Geom.Rectangle[] = [];
+
     this.pathPolygons.forEach((poly) => {
-      const tile = this.add.tileSprite(
-        poly.x,
-        poly.y,
-        poly.width,
-        poly.height,
-        textureKey
-      ).setOrigin(0, 0);
-      this.worldContainer.add(tile);
+      if (Math.abs(poly.width - poly.height) <= 16) {
+        plazas.push(poly);
+      } else if (poly.width > poly.height) {
+        horizSpans.push({
+          start: poly.x,
+          end: poly.x + poly.width,
+          center: poly.y + poly.height / 2,
+          thickness: poly.height,
+          isHoriz: true,
+          cuts: [],
+        });
+      } else {
+        vertSpans.push({
+          start: poly.y,
+          end: poly.y + poly.height,
+          center: poly.x + poly.width / 2,
+          thickness: poly.width,
+          isHoriz: false,
+          cuts: [],
+        });
+      }
+    });
+
+    const drawStraightInterval = (
+      a: number,
+      b: number,
+      center: number,
+      thickness: number,
+      isHoriz: boolean
+    ) => {
+      const len = b - a;
+      if (len <= 2) return;
+      const scale = thickness / CORE_STROKE_PX;
+      const fullSegLen = 1024 * scale;
+      const numFull = Math.floor(len / fullSegLen);
+      const rem = len - numFull * fullSegLen;
+
+      let cursor = a;
+      for (let i = 0; i < numFull; i++) {
+        const mid = cursor + fullSegLen * 0.5;
+        const img = this.add.image(
+          isHoriz ? mid : center,
+          isHoriz ? center : mid,
+          'path_straight'
+        );
+        img.setOrigin(0.5, 0.5).setScale(scale);
+        if (!isHoriz) img.setAngle(90);
+        if (i % 2 === 1) img.setFlipX(true);
+        this.worldContainer.add(img);
+        cursor += fullSegLen;
+      }
+
+      if (rem > 2) {
+        const cropW = Math.min(1024, Math.max(2, Math.round(rem / scale)));
+        const cropX = Math.round((1024 - cropW) / 2);
+        const mid = cursor + rem * 0.5;
+        const img = this.add.image(
+          isHoriz ? mid : center,
+          isHoriz ? center : mid,
+          'path_straight'
+        );
+        img.setOrigin(0.5, 0.5).setScale(scale);
+        img.setCrop(cropX, 0, cropW, 242);
+        if (!isHoriz) img.setAngle(90);
+        if (numFull % 2 === 1) img.setFlipX(true);
+        this.worldContainer.add(img);
+      }
+    };
+
+    const drawSpanWithCuts = (span: Span) => {
+      if (span.cuts.length === 0) {
+        drawStraightInterval(span.start, span.end, span.center, span.thickness, span.isHoriz);
+        return;
+      }
+      const sorted = [...span.cuts].sort((x, y) => x[0] - y[0]);
+      let cursor = span.start;
+      for (const [cutStart, cutEnd] of sorted) {
+        if (cutStart > cursor) {
+          drawStraightInterval(
+            cursor,
+            Math.min(cutStart, span.end),
+            span.center,
+            span.thickness,
+            span.isHoriz
+          );
+        }
+        cursor = Math.max(cursor, cutEnd);
+      }
+      if (cursor < span.end) {
+        drawStraightInterval(cursor, span.end, span.center, span.thickness, span.isHoriz);
+      }
+    };
+
+    // Detect all junctions (90-degree corners, T-junctions, and 4-way intersections)
+    // and place path_turn for every turn direction, cutting the straight spans to attach cleanly.
+    const turnPlacements: Array<{
+      cx: number;
+      cy: number;
+      scale: number;
+      flipX: boolean;
+      flipY: boolean;
+    }> = [];
+
+    horizSpans.forEach((h) => {
+      vertSpans.forEach((v) => {
+        const cx = v.center;
+        const cy = h.center;
+        const halfH = h.thickness / 2;
+        const halfV = v.thickness / 2;
+
+        const touchesPlaza = plazas.some(
+          (p) =>
+            cx >= p.x - 4 &&
+            cx <= p.x + p.width + 4 &&
+            cy >= p.y - 4 &&
+            cy <= p.y + p.height + 4 &&
+            v.start <= p.y + p.height + 4 &&
+            v.end >= p.y - 4
+        );
+
+        const intersects =
+          cx >= h.start - halfV - 4 &&
+          cx <= h.end + halfV + 4 &&
+          ((cy >= v.start - halfH - 4 && cy <= v.end + halfH + 4) || touchesPlaza);
+        if (!intersects) return;
+
+        const hasLeft = h.start < cx - h.thickness * 0.6;
+        const hasRight = h.end > cx + h.thickness * 0.6;
+        const hasUp = v.start < cy - v.thickness * 0.6;
+        const hasDown = v.end > cy + v.thickness * 0.6;
+
+        const horizCount = (hasLeft ? 1 : 0) + (hasRight ? 1 : 0);
+        const vertCount = (hasUp ? 1 : 0) + (hasDown ? 1 : 0);
+        if (horizCount === 0 || vertCount === 0) return;
+
+        const avgThickness = (h.thickness + v.thickness) / 2;
+        const scale = avgThickness / CORE_STROKE_PX;
+        const armLen = TURN_ARM_PX * scale;
+
+        // Place a path_turn for every active (horiz, vert) quadrant at this junction
+        if (hasLeft && hasUp) turnPlacements.push({ cx, cy, scale, flipX: false, flipY: false });
+        if (hasRight && hasUp) turnPlacements.push({ cx, cy, scale, flipX: true, flipY: false });
+        if (hasLeft && hasDown) turnPlacements.push({ cx, cy, scale, flipX: false, flipY: true });
+        if (hasRight && hasDown) turnPlacements.push({ cx, cy, scale, flipX: true, flipY: true });
+
+        h.cuts.push([
+          hasLeft ? cx - armLen : cx - halfV - 4,
+          hasRight ? cx + armLen : cx + halfV + 4,
+        ]);
+        v.cuts.push([
+          hasUp ? cy - armLen : cy - halfH - 4,
+          hasDown ? cy + armLen : cy + halfH + 4,
+        ]);
+      });
+    });
+
+    // Render all straight segments (with junction cuts) and turns — no stretched plaza rects
+    horizSpans.forEach(drawSpanWithCuts);
+    vertSpans.forEach(drawSpanWithCuts);
+
+    // Render all turn pieces at corners, T-junctions, and intersections
+    turnPlacements.forEach((t) => {
+      const turnImg = this.add.image(t.cx, t.cy, 'path_turn');
+      turnImg.setOrigin(0.5, 0.5);
+      turnImg.setDisplaySize(440 * t.scale, 440 * t.scale);
+      turnImg.setFlip(t.flipX, t.flipY);
+      this.worldContainer.add(turnImg);
     });
   }
 
@@ -1465,20 +1815,6 @@ export function createGardenscapesWorldScene(
         sounds.playBloom();
         const success = bridge.stateRef.current.harvestCrop(biome);
         if (success) {
-          // Floating produce animation (smaller 22x22, clean generated image, no circle around it)
-          const produceKey = `produce_${biome === 'lake' ? 'corn' : biome === 'forest' ? 'coffee' : biome === 'tundra' ? 'sunflower' : biome === 'grasslands' ? 'wheat' : biome === 'desert' ? 'apple' : 'rice'}`;
-          if (this.textures.exists(produceKey)) {
-            const token = this.add.image(x, y - 20, produceKey).setDisplaySize(22, 22).setDepth(45);
-            this.tweens.add({
-              targets: token,
-              y: y - 65,
-              scale: { from: 0.9, to: 1.15 },
-              alpha: { from: 1, to: 0 },
-              duration: 950,
-              ease: 'Sine.easeOut',
-              onComplete: () => token.destroy(),
-            });
-          }
           // Sprout particles
           for (let i = 0; i < 8; i++) {
             const sp = this.add.circle(x + Phaser.Math.Between(-25, 25), y + Phaser.Math.Between(-15, 15), 3, 0x86efac).setDepth(46);
@@ -1602,7 +1938,8 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Cobblestone path fading in from the western offscreen edge towards Oakvale Town
-    const townTile = this.add.tileSprite(-20, 0, 160, 75, 'path_town');
+    const townTile = this.add.image(-20, 0, 'path_straight');
+    townTile.setScale(0.5).setCrop(352, 0, 320, 242);
     townTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     container.add([townTile]);
@@ -1637,7 +1974,8 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Real seamless lake path texture fading in from the western offscreen edge
-    const lakeTile = this.add.tileSprite(-20, 0, 160, 84, 'path_lake');
+    const lakeTile = this.add.image(-20, 0, 'path_straight');
+    lakeTile.setScale(0.55).setCrop(366, 0, 291, 242);
     lakeTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     // Shimmering water ripple expanding and fading
@@ -1727,13 +2065,14 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Real seamless forest path texture fading in from northern offscreen edge
-    const forestTile = this.add.tileSprite(0, -10, 96, 110, 'path_forest');
-    forestTile.setAlpha(1.0, 1.0, 0.0, 0.0);
+    const forestTile = this.add.image(0, -10, 'path_straight');
+    forestTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    forestTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     // Two majestic woodland tree sprites flanking the trail exit
     const leftTree = this.add.image(-40, -10, 'trees');
     leftTree.setDisplaySize(70, 70);
-    const rightTree = this.add.image(40, -10, 'trees');
+    const rightTree = this.add.image(40, -10, 'trees_blossom');
     rightTree.setDisplaySize(70, 70);
 
     // Soft emerald canopy arch connecting treetops overhead
@@ -1792,8 +2131,9 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Real seamless frozen tundra path texture fading in from the northern edge
-    const tundraTile = this.add.tileSprite(0, -10, 100, 110, 'path_tundra');
-    tundraTile.setAlpha(1.0, 1.0, 0.0, 0.0);
+    const tundraTile = this.add.image(0, -10, 'path_straight');
+    tundraTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    tundraTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     // Layered realistic glacial pack ice sprites using crisp PNGs
     const iceFloeLeft = this.add.image(-18, 3, 'ice_patch');
@@ -1839,7 +2179,8 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Real seamless prairie grasslands path texture fading in from eastern edge
-    const grasslandsTile = this.add.tileSprite(20, 0, 160, 84, 'path_grasslands');
+    const grasslandsTile = this.add.image(20, 0, 'path_straight');
+    grasslandsTile.setScale(0.55).setCrop(366, 0, 291, 242);
     grasslandsTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
     // Real tall grass sprite waving in the breeze
@@ -1883,8 +2224,9 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Real seamless desert sand path texture fading in from southern edge
-    const desertTile = this.add.tileSprite(0, 15, 96, 110, 'path_desert');
-    desertTile.setAlpha(0.0, 0.0, 1.0, 1.0);
+    const desertTile = this.add.image(0, 15, 'path_straight');
+    desertTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    desertTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
     // Real saguaro cactus sprite standing proud beside the sandy trail
     const cactus = this.add.image(22, -4, 'cactus');
@@ -1930,8 +2272,9 @@ export function createGardenscapesWorldScene(
     const container = this.add.container(x, y);
 
     // Real seamless turquoise coral reef path texture fading in from southern edge
-    const reefsTile = this.add.tileSprite(0, 15, 96, 110, 'path_reefs');
-    reefsTile.setAlpha(0.0, 0.0, 1.0, 1.0);
+    const reefsTile = this.add.image(0, 15, 'path_straight');
+    reefsTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    reefsTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
     // Real marine life sprite swimming in the translucent tidal water
     const creature = this.add.image(16, 6, 'nemo');
@@ -2059,11 +2402,17 @@ export function createGardenscapesWorldScene(
     const w = this.canvasW;
     const h = this.canvasH;
 
-    // 1. Biome Real Image
-    const bgKey = `biome_${biome}_${isRestored ? 'flourish' : 'dead'}`;
-    const bgImage = this.add.image(w / 2, h / 2, bgKey);
-    bgImage.setDisplaySize(w, h);
-    this.worldContainer.add(bgImage);
+    // 1. Biome Background (use seamless 1:1 grass photos for grassy biomes)
+    if (biome === 'grasslands' || biome === 'forest') {
+      const grassKey = isRestored ? 'grass_flourish' : 'grass_dead';
+      const bgImage = this.createSeamlessGrassBackground(grassKey, w, h);
+      this.worldContainer.add(bgImage);
+    } else {
+      const bgKey = `biome_${biome}_${isRestored ? 'flourish' : 'dead'}`;
+      const bgImage = this.add.image(w / 2, h / 2, bgKey);
+      bgImage.setDisplaySize(w, h);
+      this.worldContainer.add(bgImage);
+    }
 
     // 2. Walkable paths designed for opposite-side entry/exit
     let pathKey = 'path_farm';
@@ -2477,7 +2826,8 @@ export function createGardenscapesWorldScene(
     ];
 
     denseForestTreePositions.forEach((pos, i) => {
-      const tree = this.add.image(pos.x, pos.y, 'trees');
+      const treeKey = i % 3 === 1 || i % 5 === 0 ? 'trees_blossom' : 'trees';
+      const tree = this.add.image(pos.x, pos.y, treeKey);
       tree.setDisplaySize(pos.size, pos.size);
       tree.setOrigin(0.5, 0.85);
       tree.setDepth(pos.depth);
@@ -2777,11 +3127,12 @@ export function createGardenscapesWorldScene(
       { x: w / 2 + 440, y: 210 },
     ];
 
-    treePositions.forEach((pos) => {
+    treePositions.forEach((pos, idx) => {
       const tContainer = this.add.container(pos.x, pos.y);
       tContainer.setDepth(24);
 
-      const tSprite = this.add.image(0, 0, 'trees');
+      const treeKey = idx % 2 === 1 ? 'trees_blossom' : 'trees';
+      const tSprite = this.add.image(0, 0, treeKey);
       tSprite.setDisplaySize(115, 115);
       tSprite.setOrigin(0.5, 0.5);
 

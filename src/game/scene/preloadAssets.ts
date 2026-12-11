@@ -20,12 +20,12 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('biome_reefs_flourish', '/assets/biomes/reefs_flourish.png');
 
   // Sprites & generated images
-  scene.load.image('farmer', '/assets/sprites/farmer.png');
   scene.load.image('old_farmer', '/assets/sprites/old_farmer.png');
   scene.load.image('old_farmer_lounge', '/assets/sprites/old_farmer_lounge.png');
   scene.load.image('house', '/assets/sprites/house.png');
   scene.load.image('barn', '/assets/sprites/barn.png');
   scene.load.image('trees', '/assets/sprites/trees.png');
+  scene.load.image('trees_blossom', '/assets/sprites/trees_blossom.png');
   scene.load.image('crop_dead', '/assets/crops/crop_dead.png');
   scene.load.image('crop_lake_dead', '/assets/crops/crop_lake_dead.png');
   scene.load.image('crop_forest_dead', '/assets/crops/crop_forest_dead.png');
@@ -87,7 +87,9 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
     scene.load.image(`${id}_sad`, `/assets/sprites/${id}_sad.png`);
   });
 
-  // Biome Paths
+  // Biome Paths (drawn straight & turn PNGs)
+  scene.load.image('path_straight', '/assets/paths/path_straight.png');
+  scene.load.image('path_turn', '/assets/paths/path_turn.png');
   scene.load.image('path_farm', '/assets/paths/path_farm.png');
   scene.load.image('path_lake', '/assets/paths/path_lake.png');
   scene.load.image('path_forest', '/assets/paths/path_forest.png');

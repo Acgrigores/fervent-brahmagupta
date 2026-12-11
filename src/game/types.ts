@@ -14,7 +14,7 @@ export interface Hotspot {
   x: number;
   y: number;
   iconSprite?: string;
-  type: 'animal' | 'crop' | 'gate' | 'quest' | 'town_building' | 'farmer_intro' | 'farmer_consult';
+  type: 'animal' | 'crop' | 'gate' | 'quest' | 'town_building' | 'farmer_consult';
   animalId?: AnimalId;
   targetBiome?: BiomeId;
   questAction?: any;
@@ -60,6 +60,8 @@ export interface PhaserWorldState {
   plantCropSeed: (biome: FarmCropBiome) => boolean;
   isBiomePathUnlocked: (biome: BiomeId) => boolean;
   speedBoostUntil: number | null;
+  customCharacterDataUrl: string | null;
+  customCharacterBlinkDataUrl: string | null;
   activeHotspotId: string | null;
   nearbyHotspot: Hotspot | null;
 }

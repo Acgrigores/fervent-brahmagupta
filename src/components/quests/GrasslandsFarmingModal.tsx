@@ -26,7 +26,7 @@ const STORY_THEMES: StoryTheme[] = [
     bgTop: '#0284c7',
     bgBottom: '#15803d',
     accent: '#fde047',
-    imageSrc: '/assets/biomes/grasslands_flourish.png',
+    imageSrc: '/assets/grass_flourish.png',
     spriteSrc: '/assets/sprites/butterfly.png',
   },
   {
@@ -48,7 +48,7 @@ const STORY_THEMES: StoryTheme[] = [
     bgTop: '#d97706',
     bgBottom: '#166534',
     accent: '#fef08a',
-    imageSrc: '/assets/biomes/grasslands_flourish.png',
+    imageSrc: '/assets/grass_flourish.png',
     spriteSrc: '/assets/crops/crop_flourish.png',
   },
 ];

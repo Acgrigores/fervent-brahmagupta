@@ -16,9 +16,11 @@ import {
   CropInventory,
   TownFoodSupply,
   CropSeedItem,
+  CharacterConfig,
 } from '@/types/game';
 import { ANIMALS, INITIAL_BADGES, INITIAL_QUESTS, FARM_CROPS, CHARITIES } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
+import { DEFAULT_CHARACTER_CONFIG, composeCharacterDataUrl } from '@/utils/characterSprite';
 
 import {
   CROP_PROGRESSION_ORDER,
@@ -78,6 +80,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [hasFarmerRetired, setHasFarmerRetired] = useState(false);
   const [isFarmerIntroOpen, setIsFarmerIntroOpenState] = useState(false);
   const [isFarmerConsultOpen, setIsFarmerConsultOpenState] = useState(false);
+  const [characterConfig, setCharacterConfig] = useState<CharacterConfig>(DEFAULT_CHARACTER_CONFIG);
+  const [customCharacterDataUrl, setCustomCharacterDataUrl] = useState<string | null>(null);
+  const [customCharacterBlinkDataUrl, setCustomCharacterBlinkDataUrl] = useState<string | null>(null);
+  const [hasPickedCharacter, setHasPickedCharacter] = useState(false);
+  const [isCharacterPickerOpen, setIsCharacterPickerOpenState] = useState(false);
 
   // Synchronous refs to prevent multiple modals opening simultaneously or on top of each other
   const activeDialogueAnimalRef = useRef<AnimalId | null>(null);
@@ -93,6 +100,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const isFarmerIntroOpenRef = useRef(false);
   const isFarmerConsultOpenRef = useRef(false);
   const isInventoryOpenRef = useRef(false);
+  const isCharacterPickerOpenRef = useRef(false);
 
   activeDialogueAnimalRef.current = activeDialogueAnimal;
   activeQuestModalRef.current = activeQuestModal;
@@ -107,19 +115,22 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   isFarmerIntroOpenRef.current = isFarmerIntroOpen;
   isFarmerConsultOpenRef.current = isFarmerConsultOpen;
   isInventoryOpenRef.current = isInventoryOpen;
+  isCharacterPickerOpenRef.current = isCharacterPickerOpen;
 
   const checkIsAnyPopupOpen = useCallback(() => {
     return Boolean(
       activeDialogueAnimalRef.current ||
       activeQuestModalRef.current ||
       activeCropModalRef.current ||
+      activeTownBuildingRef.current ||
       isProfileOpenRef.current ||
       isQuestsOpenRef.current ||
       isSettingsOpenRef.current ||
       isHelpOpenRef.current ||
       isPremiseOpenRef.current ||
       isNemoModalOpenRef.current ||
-      isInventoryOpenRef.current
+      isInventoryOpenRef.current ||
+      isCharacterPickerOpenRef.current
     );
   }, []);
 
@@ -127,20 +138,23 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     activeDialogueAnimal ||
     activeQuestModal ||
     activeCropModal ||
+    activeTownBuilding ||
     isProfileOpen ||
     isQuestsOpen ||
     isSettingsOpen ||
     isHelpOpen ||
     isPremiseOpen ||
     isNemoModalOpen ||
-    isInventoryOpen
+    isInventoryOpen ||
+    isCharacterPickerOpen
   );
 
   const openTownBuilding = useCallback((building: TownBuildingId) => {
+    if (checkIsAnyPopupOpen()) return;
     sounds.playClick();
     activeTownBuildingRef.current = building;
     setActiveTownBuildingState(building);
-  }, []);
+  }, [checkIsAnyPopupOpen]);
 
   const closeTownBuilding = useCallback(() => {
     activeTownBuildingRef.current = null;
@@ -376,10 +390,55 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           setSettings(parsed.settings);
           sounds.setEnabled(parsed.settings.soundEnabled ?? true);
         }
+        if (parsed.characterConfig && parsed.hasPickedCharacter) {
+          setCharacterConfig({ ...DEFAULT_CHARACTER_CONFIG, ...parsed.characterConfig });
+          setHasPickedCharacter(true);
+        } else {
+          isCharacterPickerOpenRef.current = true;
+          setIsCharacterPickerOpenState(true);
+        }
+      } else {
+        isCharacterPickerOpenRef.current = true;
+        setIsCharacterPickerOpenState(true);
       }
     } catch (e) {
       console.warn('Could not read saved game state:', e);
+      isCharacterPickerOpenRef.current = true;
+      setIsCharacterPickerOpenState(true);
     }
+  }, []);
+
+  // Recompute composed character sprite (open & blinking frames) whenever config changes
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      composeCharacterDataUrl(characterConfig, { eyesOpen: true }),
+      composeCharacterDataUrl(characterConfig, { eyesOpen: false }),
+    ])
+      .then(([openUrl, blinkUrl]) => {
+        if (!cancelled) {
+          if (openUrl) setCustomCharacterDataUrl(openUrl);
+          if (blinkUrl) setCustomCharacterBlinkDataUrl(blinkUrl);
+        }
+      })
+      .catch((err) => console.warn('Could not compose character sprite:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [characterConfig]);
+
+  const openCharacterPicker = useCallback(() => {
+    sounds.playClick();
+    isCharacterPickerOpenRef.current = true;
+    setIsCharacterPickerOpenState(true);
+  }, []);
+
+  const confirmCharacterPicker = useCallback((config: CharacterConfig) => {
+    setCharacterConfig(config);
+    setHasPickedCharacter(true);
+    isCharacterPickerOpenRef.current = false;
+    setIsCharacterPickerOpenState(false);
+    sounds.playBloom();
   }, []);
 
   // Save to local storage
@@ -403,12 +462,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           ownedSeeds,
           speedBoostUntil,
           settings,
+          characterConfig,
+          hasPickedCharacter,
         })
       );
     } catch (e) {
       console.warn('Could not persist game state:', e);
     }
-  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, hasFarmerRetired, townMoney, cropInventory, townFoodSupply, ownedSeeds, speedBoostUntil, settings]);
+  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, hasFarmerRetired, townMoney, cropInventory, townFoodSupply, ownedSeeds, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
 
   useEffect(() => {
     saveState();
@@ -889,6 +950,45 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setNotification(null), 3500);
   }, []);
 
+  const testUnlockAllCropsAndPaths = useCallback(() => {
+    sounds.playFanfare();
+    setHasFarmerRetired(true);
+    setOwnedSeeds({
+      lake: true,
+      desert: true,
+      forest: true,
+      reefs: true,
+      tundra: true,
+    });
+    setRestoration((prev) => ({
+      ...prev,
+      clearing: Math.max(prev.clearing || 0, RESTORED_LEVEL),
+    }));
+    setQuests((prev) =>
+      prev.map((q) => (q.biome === 'clearing' ? { ...q, completed: true } : q))
+    );
+    setCropPlots((prev) => {
+      const next = { ...prev };
+      for (const biome of CROP_PROGRESSION_ORDER) {
+        const current = prev[biome];
+        const isRestored = (restoration[biome] || 0) >= RESTORED_LEVEL;
+        next[biome] = {
+          ...current,
+          planted: true,
+          status:
+            current?.status === 'grown' || isRestored
+              ? 'grown'
+              : current?.status === 'growing'
+              ? 'growing'
+              : 'crisis',
+        };
+      }
+      return next;
+    });
+    setNotification('🔓 Testing Mode: All crops planted & all biome paths unlocked!');
+    setTimeout(() => setNotification(null), 4000);
+  }, [restoration]);
+
   const townFoodSupplyPercent = Math.min(100, Math.round(townFoodSupply.totalSupplied * 5));
 
   const sellWheatToBakery = useCallback((count: number = 1): boolean => {
@@ -1162,6 +1262,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTownFoodSupply(defaultTownFoodSupply);
     setOwnedSeeds({});
     setSpeedBoostUntil(null);
+    setCharacterConfig(DEFAULT_CHARACTER_CONFIG);
+    setHasPickedCharacter(false);
+    isCharacterPickerOpenRef.current = true;
+    setIsCharacterPickerOpenState(true);
     setCurrentBiomeState('town');
     sounds.playBloom();
     setNotification('Game progress successfully reset to beginning! Welcome to Oakvale Town.');
@@ -1247,6 +1351,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         removeCropFromInventory,
         testHarvestCrop,
         testHarvestAllCrops,
+        testUnlockAllCropsAndPaths,
         townFoodSupply,
         townFoodSupplyPercent,
         sellWheatToBakery,
@@ -1269,6 +1374,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         isBiomePathUnlocked,
         buyCropSeed,
         plantCropSeed,
+        characterConfig,
+        customCharacterDataUrl,
+        customCharacterBlinkDataUrl,
+        hasPickedCharacter,
+        isCharacterPickerOpen,
+        openCharacterPicker,
+        confirmCharacterPicker,
       }}
     >
       {children}

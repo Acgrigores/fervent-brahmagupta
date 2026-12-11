@@ -81,7 +81,25 @@ export default function TownBuildingModal() {
     addTownMoney,
     hasFarmerRetired,
     drinkCoffee,
+    customCharacterDataUrl,
+    customCharacterBlinkDataUrl,
   } = useGameState();
+
+  const [isPlayerBlinking, setIsPlayerBlinking] = useState(false);
+
+  useEffect(() => {
+    if (!activeTownBuilding || !customCharacterBlinkDataUrl) return;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const intervalId = setInterval(() => {
+      setIsPlayerBlinking(true);
+      timeoutId = setTimeout(() => setIsPlayerBlinking(false), 130);
+    }, 2800);
+    return () => {
+      clearInterval(intervalId);
+      if (timeoutId) clearTimeout(timeoutId);
+      setIsPlayerBlinking(false);
+    };
+  }, [activeTownBuilding, customCharacterBlinkDataUrl]);
 
   const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | 'customer' | null>(null);
   const [grandmaDialogStep, setGrandmaDialogStep] = useState<number>(0);
@@ -615,7 +633,12 @@ export default function TownBuildingModal() {
   };
 
   return (
-    <div className="fixed top-[48px] inset-x-0 bottom-0 z-30 bg-[#140702] flex flex-col select-none font-pixel overflow-hidden animate-in fade-in duration-150">
+    <div
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      className="fixed top-[48px] inset-x-0 bottom-0 z-30 bg-[#140702] flex flex-col select-none font-pixel overflow-hidden animate-in fade-in duration-150"
+    >
       {/* Top Interior Room Header Bar */}
       <div className="bg-[#2e1005] border-b-4 border-[#140702] px-4 py-2 flex items-center justify-between text-[#fffbeb] z-20">
         <div className="flex items-center gap-3">
@@ -1226,13 +1249,15 @@ export default function TownBuildingModal() {
           }}
           className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-20 flex flex-col items-center"
         >
-          <img
-            src="/assets/sprites/farmer.png"
-            alt="You"
-            className={`w-14 h-20 sm:w-16 sm:h-24 object-contain drop-shadow-[0_5px_5px_rgba(0,0,0,0.5)] ${
-              farmerPos.flip ? '-scale-x-100' : ''
-            }`}
-          />
+          {customCharacterDataUrl && (
+            <img
+              src={isPlayerBlinking && customCharacterBlinkDataUrl ? customCharacterBlinkDataUrl : customCharacterDataUrl}
+              alt="You"
+              className={`w-14 h-20 sm:w-16 sm:h-24 object-contain drop-shadow-[0_5px_5px_rgba(0,0,0,0.5)] ${
+                farmerPos.flip ? '-scale-x-100' : ''
+              }`}
+            />
+          )}
           <span className="px-1.5 py-0.5 rounded-full bg-[#15803d] text-[#fffbeb] border border-[#86efac] text-[7.5px] font-bold -mt-1">
             YOU
           </span>

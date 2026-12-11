@@ -52,6 +52,8 @@ export default function PhaserWorld() {
     plantCropSeed,
     isBiomePathUnlocked,
     speedBoostUntil,
+    customCharacterDataUrl,
+    customCharacterBlinkDataUrl,
   } = useGameState();
 
   const [zoomLevel, setZoomLevel] = useState(1.38);
@@ -129,6 +131,8 @@ export default function PhaserWorld() {
     plantCropSeed,
     isBiomePathUnlocked,
     speedBoostUntil,
+    customCharacterDataUrl,
+    customCharacterBlinkDataUrl,
     activeHotspotId: null as string | null,
     nearbyHotspot: null as Hotspot | null,
   });
@@ -161,6 +165,14 @@ export default function PhaserWorld() {
   stateRef.current.plantCropSeed = plantCropSeed;
   stateRef.current.isBiomePathUnlocked = isBiomePathUnlocked;
   stateRef.current.speedBoostUntil = speedBoostUntil;
+  stateRef.current.customCharacterDataUrl = customCharacterDataUrl;
+  stateRef.current.customCharacterBlinkDataUrl = customCharacterBlinkDataUrl;
+
+  useEffect(() => {
+    if (!customCharacterDataUrl || !phaserGameRef.current) return;
+    const scene = phaserGameRef.current.scene.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance | undefined;
+    scene?.updatePlayerSpriteDataUrl?.(customCharacterDataUrl, customCharacterBlinkDataUrl);
+  }, [customCharacterDataUrl, customCharacterBlinkDataUrl]);
 
   // Handle Enter key for interacting with nearby world objects; revert to normal for mini-games/modals
   useEffect(() => {
@@ -177,6 +189,7 @@ export default function PhaserWorld() {
         s.activeDialogueAnimal ||
         s.activeQuestModal ||
         s.activeCropModal ||
+        s.activeTownBuilding ||
         s.isPremiseOpen ||
         s.isProfileOpen ||
         s.isQuestsOpen ||
@@ -199,8 +212,6 @@ export default function PhaserWorld() {
         sounds.playClick();
         if (targetHotspot.type === 'town_building' && targetHotspot.buildingId) {
           s.openTownBuilding(targetHotspot.buildingId);
-        } else if (targetHotspot.type === 'farmer_intro') {
-          s.openFarmerIntroModal();
         } else if (targetHotspot.type === 'farmer_consult') {
           s.openFarmerConsultModal();
         } else if (targetHotspot.type === 'animal' && targetHotspot.animalId) {
@@ -439,8 +450,6 @@ export default function PhaserWorld() {
               sounds.playClick();
               if (activeNearbyHotspot.type === 'town_building' && activeNearbyHotspot.buildingId) {
                 openTownBuilding(activeNearbyHotspot.buildingId);
-              } else if (activeNearbyHotspot.type === 'farmer_intro') {
-                openFarmerIntroModal();
               } else if (activeNearbyHotspot.type === 'farmer_consult') {
                 openFarmerConsultModal();
               } else if (activeNearbyHotspot.type === 'animal' && activeNearbyHotspot.animalId) {
@@ -506,7 +515,6 @@ export default function PhaserWorld() {
               <div className="text-[9.5px] sm:text-[11px] text-[#5c2c16] font-medium">
                 {activeNearbyHotspot.type === 'animal' && 'TAP TO CHAT WITH ANIMAL'}
                 {activeNearbyHotspot.type === 'crop' && 'TAP TO HARVEST OR CHECK CROP'}
-                {activeNearbyHotspot.type === 'farmer_intro' && 'TAP TO TALK TO FARMER'}
                 {activeNearbyHotspot.type === 'farmer_consult' && 'TAP TO ASK FARMER'}
                 {activeNearbyHotspot.type === 'gate' && 'TAP TO TRAVEL'}
                 {activeNearbyHotspot.type === 'quest' && 'TAP TO START ACTION PLAN'}

@@ -27,6 +27,7 @@ import TownBuildingModal from '@/components/town/TownBuildingModal';
 import BarnMarketModal from '@/components/popups/BarnMarketModal';
 import FarmerModal from '@/components/popups/FarmerModal';
 import InventoryModal from '@/components/popups/InventoryModal';
+import CharacterPickerModal from '@/components/popups/CharacterPickerModal';
 
 export default function Home() {
   return (
@@ -58,6 +59,7 @@ export default function Home() {
           <BarnMarketModal />
           <FarmerModal />
           <InventoryModal />
+          <CharacterPickerModal />
         </div>
 
         {/* Bottom Dummy Ad Banner for Eco-Sponsorship */}

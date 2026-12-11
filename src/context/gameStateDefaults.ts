@@ -13,6 +13,7 @@ import {
   CropInventory,
   TownFoodSupply,
   CropSeedItem,
+  CharacterConfig,
 } from '@/types/game';
 
 export const CROP_PROGRESSION_ORDER: FarmCropBiome[] = [
@@ -164,6 +165,7 @@ export interface GameStateContextType {
   removeCropFromInventory: (cropKey: CropInventoryKey, count?: number) => boolean;
   testHarvestCrop: (cropKey: CropInventoryKey) => void;
   testHarvestAllCrops: () => void;
+  testUnlockAllCropsAndPaths: () => void;
   townFoodSupply: TownFoodSupply;
   townFoodSupplyPercent: number;
   sellWheatToBakery: (count?: number) => boolean;
@@ -186,6 +188,15 @@ export interface GameStateContextType {
   isBiomePathUnlocked: (biome: BiomeId) => boolean;
   buyCropSeed: (biome: FarmCropBiome) => boolean;
   plantCropSeed: (biome: FarmCropBiome) => boolean;
+
+  // Character Customization
+  characterConfig: CharacterConfig;
+  customCharacterDataUrl: string | null;
+  customCharacterBlinkDataUrl: string | null;
+  hasPickedCharacter: boolean;
+  isCharacterPickerOpen: boolean;
+  openCharacterPicker: () => void;
+  confirmCharacterPicker: (config: CharacterConfig) => void;
 }
 
 export const defaultCoins: CoinLedger = {
