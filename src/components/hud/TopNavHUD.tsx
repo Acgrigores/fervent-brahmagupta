@@ -16,17 +16,20 @@ import {
   Backpack,
   Bug,
   Unlock,
+  HeartPulse,
 } from 'lucide-react';
 
 export default function TopNavHUD() {
   const {
     globalFlourish,
+    restoration,
     totalCoins,
     townMoney,
     cropInventory,
     testHarvestCrop,
     testHarvestAllCrops,
     testUnlockAllCropsAndPaths,
+    toggleAllBiomesHealth,
     addTownMoney,
     townFoodSupplyPercent,
     settings,
@@ -164,6 +167,29 @@ export default function TopNavHUD() {
             <Unlock className="w-3.5 h-3.5 text-[#fde68a]" />
             <span className="font-extrabold text-[#fde68a] hidden md:inline">UNLOCK ALL</span>
           </button>
+
+          {/* Toggle Health of All Biomes Button */}
+          {(() => {
+            const allBiomesHealthy = (['clearing', 'forest', 'lake', 'tundra', 'grasslands', 'desert', 'reefs'] as const).every(
+              (b) => (restoration[b] || 0) >= 80
+            );
+            return (
+              <button
+                onClick={toggleAllBiomesHealth}
+                className={`pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] font-bold shadow-md ${
+                  allBiomesHealthy
+                    ? 'bg-[#0f766e] text-[#fffbeb] border-[#5eead4] hover:bg-[#115e59]'
+                    : 'bg-[#7f1d1d] text-[#fffbeb] border-[#fca5a5] hover:bg-[#991b1b]'
+                }`}
+                title="Toggle all biomes between Healthy and Polluted"
+              >
+                <HeartPulse className="w-3.5 h-3.5 text-[#fde68a]" />
+                <span className="font-extrabold text-[#fde68a] hidden md:inline">
+                  {allBiomesHealthy ? 'BIOMES: HEALTHY' : 'BIOMES: POLLUTED'}
+                </span>
+              </button>
+            );
+          })()}
 
           {/* Farmer Inventory Button */}
           <button

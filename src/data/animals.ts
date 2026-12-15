@@ -150,7 +150,7 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
   grasslands: {
     biome: 'grasslands',
     name: 'Prairie Heritage Wheat',
-    icon: '/assets/crops/crop_flourish.png',
+    icon: '/assets/crops/crop_grasslands_flourish.png',
     deadIcon: '/assets/crops/crop_tundra_dead.png',
     crisisDescription: 'Topsoil degradation and milkweed loss caused complete pollinator collapse; golden prairie wheat hangs dry and withered.',
     flourishDescription: 'Bayer Smart Farming & pollinator buffer strips online! Tall golden prairie wheat sways under fluttering clouds of monarchs!',

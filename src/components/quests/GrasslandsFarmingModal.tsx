@@ -49,7 +49,7 @@ const STORY_THEMES: StoryTheme[] = [
     bgBottom: '#166534',
     accent: '#fef08a',
     imageSrc: '/assets/grass_flourish.png',
-    spriteSrc: '/assets/crops/crop_flourish.png',
+    spriteSrc: '/assets/crops/crop_grasslands_flourish.png',
   },
 ];
 

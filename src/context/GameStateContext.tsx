@@ -989,6 +989,37 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setNotification(null), 4000);
   }, [restoration]);
 
+  const toggleAllBiomesHealth = useCallback(() => {
+    const targetBiomes: BiomeId[] = ['clearing', 'forest', 'lake', 'tundra', 'grasslands', 'desert', 'reefs'];
+    const allHealthy = targetBiomes.every((b) => (restoration[b] || 0) >= RESTORED_LEVEL);
+    const nextVal = allHealthy ? 0 : 100;
+
+    if (allHealthy) {
+      sounds.playClick();
+    } else {
+      sounds.playFanfare();
+    }
+
+    setRestoration((prev) => {
+      const next = { ...prev };
+      for (const b of targetBiomes) {
+        next[b] = nextVal;
+      }
+      return next;
+    });
+
+    setQuests((prev) =>
+      prev.map((q) => (targetBiomes.includes(q.biome) ? { ...q, completed: !allHealthy } : q))
+    );
+
+    setNotification(
+      allHealthy
+        ? '🧪 All biomes set to Polluted / Dying!'
+        : '🌿 All biomes set to Healthy / Flourishing!'
+    );
+    setTimeout(() => setNotification(null), 3500);
+  }, [restoration]);
+
   const townFoodSupplyPercent = Math.min(100, Math.round(townFoodSupply.totalSupplied * 5));
 
   const sellWheatToBakery = useCallback((count: number = 1): boolean => {
@@ -1352,6 +1383,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         testHarvestCrop,
         testHarvestAllCrops,
         testUnlockAllCropsAndPaths,
+        toggleAllBiomesHealth,
         townFoodSupply,
         townFoodSupplyPercent,
         sellWheatToBakery,

@@ -166,6 +166,7 @@ export interface GameStateContextType {
   testHarvestCrop: (cropKey: CropInventoryKey) => void;
   testHarvestAllCrops: () => void;
   testUnlockAllCropsAndPaths: () => void;
+  toggleAllBiomesHealth: () => void;
   townFoodSupply: TownFoodSupply;
   townFoodSupplyPercent: number;
   sellWheatToBakery: (count?: number) => boolean;

@@ -22,8 +22,6 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   // Sprites & generated images
   scene.load.image('old_farmer', '/assets/sprites/old_farmer.png');
   scene.load.image('old_farmer_lounge', '/assets/sprites/old_farmer_lounge.png');
-  scene.load.image('house', '/assets/sprites/house.png');
-  scene.load.image('barn', '/assets/sprites/barn.png');
   scene.load.image('trees', '/assets/sprites/trees.png');
   scene.load.image('trees_blossom', '/assets/sprites/trees_blossom.png');
   scene.load.image('crop_dead', '/assets/crops/crop_dead.png');
@@ -33,6 +31,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('crop_grasslands_dead', '/assets/crops/crop_tundra_dead.png');
   scene.load.image('crop_desert_dead', '/assets/crops/crop_desert_dead.png');
   scene.load.image('crop_flourish', '/assets/crops/crop_flourish.png');
+  scene.load.image('crop_grasslands_flourish', '/assets/crops/crop_grasslands_flourish.png');
   scene.load.image('crop_baby', '/assets/crops/crop_baby.png');
   scene.load.image('crop_empty_plot', '/assets/crops/crop_empty_plot.png');
   scene.load.image('glow_aura', '/assets/sprites/glow_aura.png');
@@ -47,13 +46,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('produce_coffee_cup', '/assets/crops/produce_coffee_cup.png');
 
   // Oakvale Town Sprites, NPC Buildings & Full People
-  scene.load.image('bakery', '/assets/sprites/bakery.png');
-  scene.load.image('grandma_porch', '/assets/sprites/grandma_porch.png');
-  scene.load.image('grocer', '/assets/sprites/grocer.png');
-  scene.load.image('diner', '/assets/sprites/diner.png');
-  scene.load.image('coffee_shop', '/assets/sprites/coffee_shop.png');
   scene.load.image('florist', '/assets/sprites/florist.png');
-  scene.load.image('farm_supply', '/assets/sprites/farm_supply.png');
   scene.load.image('npc_bldg_1', '/assets/sprites/npc_bldg_1.png');
   scene.load.image('npc_bldg_2', '/assets/sprites/npc_bldg_2.png');
   scene.load.image('npc_bldg_3', '/assets/sprites/npc_bldg_3.png');
@@ -73,6 +66,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('town_bush', '/assets/sprites/town_bush.png');
   scene.load.image('farm_arrow_sign', '/assets/sprites/farm_arrow_sign.png');
   scene.load.image('town_arrow_sign', '/assets/sprites/town_arrow_sign.png');
+  scene.load.image('wooden_sign', '/assets/sprites/wooden_sign.png');
   scene.load.image('path_town', '/assets/paths/path_town.png');
   scene.load.image('town_ground', '/assets/town_ground.png');
 
@@ -90,6 +84,8 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   // Biome Paths (drawn straight & turn PNGs)
   scene.load.image('path_straight', '/assets/paths/path_straight.png');
   scene.load.image('path_turn', '/assets/paths/path_turn.png');
+  scene.load.image('path_t', '/assets/paths/path_t.png');
+  scene.load.image('path_cross', '/assets/paths/path_cross.png');
   scene.load.image('path_farm', '/assets/paths/path_farm.png');
   scene.load.image('path_lake', '/assets/paths/path_lake.png');
   scene.load.image('path_forest', '/assets/paths/path_forest.png');
