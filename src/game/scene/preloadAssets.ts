@@ -47,11 +47,21 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
 
   // Oakvale Town Sprites, NPC Buildings & Full People
   scene.load.image('florist', '/assets/sprites/florist.png');
-  scene.load.image('npc_bldg_1', '/assets/sprites/npc_bldg_1.png');
-  scene.load.image('npc_bldg_2', '/assets/sprites/npc_bldg_2.png');
-  scene.load.image('npc_bldg_3', '/assets/sprites/npc_bldg_3.png');
-  scene.load.image('npc_bldg_4', '/assets/sprites/npc_bldg_4.png');
-  scene.load.image('npc_bldg_5', '/assets/sprites/npc_bldg_5.png');
+  (['npc_bldg_1', 'npc_bldg_2', 'npc_bldg_3', 'npc_bldg_4', 'npc_bldg_5'] as const).forEach((key) => {
+    scene.load.image(key, `/assets/sprites/${key}.png`);
+    scene.load.image(`${key}_dark`, `/assets/sprites/${key}_dark.png`);
+  });
+  ([
+    'shop_bakery',
+    'shop_coffee_shop',
+    'shop_grocer',
+    'shop_diner',
+    'shop_florist',
+    'shop_farm_supply',
+  ] as const).forEach((key) => {
+    scene.load.image(key, `/assets/sprites/${key}.png`);
+    scene.load.image(`${key}_dark`, `/assets/sprites/${key}_dark.png`);
+  });
   scene.load.image('person_grandma', '/assets/sprites/person_grandma.png');
   scene.load.image('person_baker', '/assets/sprites/person_baker.png');
   scene.load.image('person_barista', '/assets/sprites/person_barista.png');
@@ -59,7 +69,6 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('person_diner', '/assets/sprites/person_diner.png');
   scene.load.image('person_florist', '/assets/sprites/person_florist.png');
   scene.load.image('person_supply', '/assets/sprites/person_supply.png');
-  scene.load.image('person_customer', '/assets/sprites/person_customer.png');
   scene.load.image('town_fountain', '/assets/sprites/town_fountain.png');
   scene.load.image('town_pool', '/assets/sprites/town_pool.png');
   scene.load.image('street_lamp', '/assets/sprites/street_lamp.png');

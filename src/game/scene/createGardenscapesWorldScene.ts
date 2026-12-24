@@ -86,6 +86,7 @@ export function createGardenscapesWorldScene(
   private retiringFarmerBubble: Phaser.GameObjects.Container | null = null;
   private retiredFarmerSprite: Phaser.GameObjects.Image | null = null;
   private retiredFarmerBubble: Phaser.GameObjects.Container | null = null;
+  private retiredFarmerFloatTweens: Phaser.Tweens.Tween[] = [];
   private grandmaPersonSprite: Phaser.GameObjects.Image | null = null;
   private grandmaBubble: Phaser.GameObjects.Container | null = null;
   private retiredFarmerHome: { x: number; y: number } = { x: 1098, y: 614 };
@@ -531,6 +532,7 @@ export function createGardenscapesWorldScene(
     this.retiringFarmerBubble = null;
     this.retiredFarmerSprite = null;
     this.retiredFarmerBubble = null;
+    this.retiredFarmerFloatTweens = [];
     this.grandmaPersonSprite = null;
     this.grandmaBubble = null;
     this.isFarmerVisitingGrandma = false;
@@ -1053,11 +1055,58 @@ export function createGardenscapesWorldScene(
       },
     ];
 
+    const inv = bridge.stateRef.current.cropInventory ?? {
+      wheat: 0,
+      corn: 0,
+      apple: 0,
+      coffee_beans: 0,
+      sunflower: 0,
+      melon: 0,
+      rice: 0,
+    };
+
+    const isShopOpen = (id: typeof shopRow[number]['id']): { open: boolean; wantedLabel?: string } => {
+      switch (id) {
+        case 'bakery':
+          return { open: (inv.wheat ?? 0) >= 1, wantedLabel: '🌾 Prairie Wheat' };
+        case 'coffee_shop':
+          return { open: (inv.coffee_beans ?? 0) >= 1, wantedLabel: '☕ Canopy Coffee Beans' };
+        case 'grocer':
+          return {
+            open: (inv.corn ?? 0) >= 1 || (inv.apple ?? 0) >= 1 || (inv.sunflower ?? 0) >= 1,
+            wantedLabel: '🌽 Corn, 🍎 Apples, or 🌻 Sunflowers',
+          };
+        case 'diner':
+          return {
+            open:
+              (inv.corn ?? 0) >= 1 ||
+              (inv.apple ?? 0) >= 1 ||
+              (inv.sunflower ?? 0) >= 1 ||
+              (inv.wheat ?? 0) >= 1,
+            wantedLabel: '🌽 Corn, 🍎 Apples, 🌻 Sunflowers, or 🌾 Wheat',
+          };
+        case 'florist':
+          return { open: (inv.sunflower ?? 0) >= 1, wantedLabel: '🌻 Tundra Sunflowers' };
+        case 'farm_supply':
+          return { open: true };
+      }
+    };
+
     shopRow.forEach((shop) => {
-      const bldg = this.add.image(shop.x, shop.y, 'npc_bldg_1');
+      const { open, wantedLabel } = isShopOpen(shop.id);
+      const textureKey = open ? `shop_${shop.id}` : `shop_${shop.id}_dark`;
+      const bldg = this.add.image(shop.x, shop.y, textureKey);
       bldg.setDisplaySize(136, 136);
       const enterShop = () => {
         sounds.playClick();
+        if (!open) {
+          this.spawnFloatingBubble(
+            shop.x,
+            shop.y - 60,
+            `🔒 Closed! Bring ${wantedLabel} to sell.`
+          );
+          return;
+        }
         bridge.stateRef.current.openTownBuilding(shop.id);
       };
       this.makeClickableAndGlow(bldg, enterShop);
@@ -1075,10 +1124,10 @@ export function createGardenscapesWorldScene(
 
       this.registerHotspot({
         id: `town_bldg_${shop.id}`,
-        name: shop.hotspotName,
+        name: open ? shop.hotspotName : `${shop.hotspotName} (Closed)`,
         x: shop.x,
         y: shop.y + 82,
-        iconSprite: 'npc_bldg_1',
+        iconSprite: textureKey,
         type: 'town_building',
         buildingId: shop.id,
       });
@@ -1125,11 +1174,21 @@ export function createGardenscapesWorldScene(
       buildingId: 'grandma',
     });
 
-    // 7. OTHER SIDE OF THE ROAD (South Side): Decorative NPC Buildings for Street Symmetry
+    // 7. OTHER SIDE OF THE ROAD (South Side): Residential NPC Houses
+    // Lights start off and turn on one-by-one as crops return (symbolizing families moving back in)
+    const cropBiomes = ['lake', 'forest', 'tundra', 'grasslands', 'reefs', 'desert'] as const;
+    const cropPlots = bridge.stateRef.current.cropPlots ?? {};
+    const returnedCropsCount = cropBiomes.filter((b) => {
+      const plot = cropPlots[b];
+      return plot?.status === 'grown' || (plot?.harvestCount ?? 0) > 0;
+    }).length;
+
     const npcBuildingKeys = ['npc_bldg_1', 'npc_bldg_2', 'npc_bldg_3', 'npc_bldg_4', 'npc_bldg_5'];
     const npcXs = [322, 488, 654, 820, 986];
     npcXs.forEach((nx, idx) => {
-      const npcBldg = this.add.image(nx, 560, npcBuildingKeys[idx]);
+      const isLit = idx < returnedCropsCount;
+      const key = isLit ? npcBuildingKeys[idx] : `${npcBuildingKeys[idx]}_dark`;
+      const npcBldg = this.add.image(nx, 560, key);
       npcBldg.setDisplaySize(140, 140);
       this.worldContainer.add(npcBldg);
     });
@@ -1193,12 +1252,13 @@ export function createGardenscapesWorldScene(
 
     this.grandmaPorchPos = { x: 1126, y: 355 };
     if (bridge.stateRef.current.hasFarmerRetired) {
-      const retiredFarmerX = poolX - 102;
-      const retiredFarmerY = poolY + 34;
+      const retiredFarmerX = poolX - 6;
+      const retiredFarmerY = poolY + 24;
       this.retiredFarmerHome = { x: retiredFarmerX, y: retiredFarmerY };
       const retiredFarmer = this.add.image(retiredFarmerX, retiredFarmerY, 'old_farmer_lounge');
-      retiredFarmer.setDisplaySize(68, 80).setOrigin(0.5, 1.0);
+      retiredFarmer.setDisplaySize(52, 80).setOrigin(0.5, 1.0);
       this.retiredFarmerSprite = retiredFarmer;
+      this.startRetiredFarmerFloat();
       const openConsult = () => {
         if (this.isFarmerVisitingGrandma) return;
         sounds.playClick();
@@ -1345,12 +1405,12 @@ export function createGardenscapesWorldScene(
       this.pathPolygons.push(new Phaser.Geom.Rectangle(w - 200, 390, 260, 60));
     }
     if (isPlanted('tundra')) {
-      // North Avenue extending offscreen North to Glacial Tundra
-      this.pathPolygons.push(new Phaser.Geom.Rectangle(w / 2 - 30, -60, 60, 410));
+      // North Avenue extending offscreen North to Glacial Tundra (connects cleanly into Central Plaza)
+      this.pathPolygons.push(new Phaser.Geom.Rectangle(w / 2 - 30, -60, 60, 480));
     }
     if (isPlanted('reefs')) {
-      // South Avenue extending offscreen South to Coral Reefs
-      this.pathPolygons.push(new Phaser.Geom.Rectangle(w / 2 - 30, 490, 60, 320));
+      // South Avenue extending offscreen South to Coral Reefs (connects cleanly into Central Plaza)
+      this.pathPolygons.push(new Phaser.Geom.Rectangle(w / 2 - 30, 420, 60, 390));
     }
     if (isPlanted('forest')) {
       // North-West Lane extending offscreen North to Forest
@@ -1672,12 +1732,14 @@ export function createGardenscapesWorldScene(
         const scaleV = v.thickness / CORE_STROKE_PX;
 
         if (horizCount + vertCount === 4) {
-          // Dedicated uninterrupted 4-way cross piece
-          crossPlacements.push({ cx, cy, scaleX: scaleV, scaleY: scaleH });
-          const armLenX = TURN_ARM_PX * scaleV;
-          const armLenY = TURN_ARM_PX * scaleH;
-          h.cuts.push([cx - armLenX, cx + armLenX]);
-          v.cuts.push([cy - armLenY, cy + armLenY]);
+          // Dedicated uninterrupted 4-way cross piece (asymmetrical 1022x1024 drawing:
+          // vertical dirt arm centered at x=650, width=280; horizontal dirt arm centered at y=479, height=307;
+          // bottom arm ends at y=935; straight path dirt width is 157 at scale=thickness/CORE_STROKE_PX)
+          const crossScaleX = (157 / 280) * scaleV;
+          const crossScaleY = (157 / 307) * scaleH;
+          crossPlacements.push({ cx, cy, scaleX: crossScaleX, scaleY: crossScaleY });
+          h.cuts.push([cx - 650 * crossScaleX + 2, cx + 372 * crossScaleX - 2]);
+          v.cuts.push([cy - 479 * crossScaleY + 2, cy + 456 * crossScaleY - 2]);
         } else if (horizCount + vertCount === 3) {
           // Dedicated T-junction piece (default path_t has stem pointing UP)
           if (hasLeft && hasRight && hasUp) {
@@ -1745,11 +1807,11 @@ export function createGardenscapesWorldScene(
       this.worldContainer.add(tImg);
     });
 
-    // Render all 4-way cross pieces
+    // Render all 4-way cross pieces (using asymmetrical intersection origin)
     crossPlacements.forEach((c) => {
       const crossImg = this.add.image(c.cx, c.cy, 'path_cross');
-      crossImg.setOrigin(0.5, 0.5);
-      crossImg.setDisplaySize(440 * c.scaleX, 440 * c.scaleY);
+      crossImg.setOrigin(650 / 1022, 479 / 1024);
+      crossImg.setDisplaySize(1022 * c.scaleX, 1024 * c.scaleY);
       this.worldContainer.add(crossImg);
     });
   }
@@ -4245,11 +4307,43 @@ export function createGardenscapesWorldScene(
     });
   }
 
+  private startRetiredFarmerFloat() {
+    this.stopRetiredFarmerFloat();
+    const farmer = this.retiredFarmerSprite;
+    if (!farmer || !farmer.scene) return;
+    const { x: homeX, y: homeY } = this.retiredFarmerHome;
+    farmer.setPosition(homeX, homeY);
+    farmer.setAngle(0);
+    const driftX = this.tweens.add({
+      targets: farmer,
+      x: { from: homeX - 10, to: homeX + 10 },
+      duration: 3200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    const bobY = this.tweens.add({
+      targets: farmer,
+      y: { from: homeY - 4, to: homeY + 4 },
+      duration: 2100,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    this.retiredFarmerFloatTweens = [driftX, bobY];
+  }
+
+  private stopRetiredFarmerFloat() {
+    this.retiredFarmerFloatTweens.forEach((tw) => tw.stop());
+    this.retiredFarmerFloatTweens = [];
+  }
+
   public triggerFarmerVisitGrandma() {
     if (this.currentRoomId !== 'town' || !this.retiredFarmerSprite || this.isFarmerVisitingGrandma) {
       return;
     }
     this.isFarmerVisitingGrandma = true;
+    this.stopRetiredFarmerFloat();
 
     const farmer = this.retiredFarmerSprite;
     const targetX = this.grandmaPorchPos.x - 44;
@@ -4357,7 +4451,8 @@ export function createGardenscapesWorldScene(
               farmer.setAngle(0);
               if (farmer.scene) {
                 farmer.setTexture('old_farmer_lounge');
-                farmer.setDisplaySize(68, 80).setOrigin(0.5, 1.0);
+                farmer.setDisplaySize(52, 80).setOrigin(0.5, 1.0);
+                this.startRetiredFarmerFloat();
               }
               this.isFarmerVisitingGrandma = false;
             },

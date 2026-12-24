@@ -40,9 +40,6 @@ export interface ShopDialogueEntry {
   shopkeeperRole: string;
   shopkeeperEmpty: string;
   shopkeeperStocked: string;
-  customerName: string;
-  customerEmpty: string;
-  customerStocked: string;
 }
 
 export type ShopBuildingId = Exclude<TownBuildingId, 'grandma'>;
@@ -55,11 +52,6 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
       'Bonjour! Look at my poor bakery—every shelf is empty and the oven is cold. Bring me Prairie Wheat and I’ll bake fresh bread for $15 a sheaf!',
     shopkeeperStocked:
       'Magnifique! We have {count} golden loaves on the shelves! Care to bake more Prairie Wheat?',
-    customerName: 'Leo',
-    customerEmpty:
-      'I came in hoping for a warm baguette, but every single shelf is empty!',
-    customerStocked:
-      "Mmm! The smell of Pierre's fresh golden prairie-wheat bread fills the whole street!",
   },
   coffee_shop: {
     shopkeeperName: 'Barista Maya',
@@ -68,11 +60,6 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
       'My espresso hopper is completely empty! Supply Canopy Coffee Beans for $18 a bag—or drink a fresh cup for 2x walking speed for 2 minutes!',
     shopkeeperStocked:
       'Look at those full bean racks—we’ve brewed {count} cups for Oakvale! Want to brew more or drink a cup for 2x speed?',
-    customerName: 'Leo',
-    customerEmpty:
-      'No coffee beans in the hopper... Oakvale mornings are tough without espresso!',
-    customerStocked:
-      "This shade-grown Canopy Coffee is the smoothest roast I've ever tasted!",
   },
   grocer: {
     shopkeeperName: 'Grocer Arthur',
@@ -81,11 +68,6 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
       'Every produce crate in my store is bare! Bring Sweet Corn, Oasis Apples, or Sunflowers to fill the bins!',
     shopkeeperStocked:
       'We’ve stocked {count} fresh produce crates! Have more harvest to share?',
-    customerName: 'Leo',
-    customerEmpty:
-      'Look at these wooden crates—not an ear of corn or crisp apple in sight!',
-    customerStocked:
-      'Fresh sweet corn, crisp oasis apples, and bright blooms! My market basket is full again!',
   },
   diner: {
     shopkeeperName: 'Chef Rosie',
@@ -94,11 +76,6 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
       'My counter has zero plates of food! Sell me Corn, Apples, Wheat, or Sunflowers so I can fire up the grill!',
     shopkeeperStocked:
       'Order up! We’ve served {count} hot diner meals today!',
-    customerName: 'Leo',
-    customerEmpty:
-      'The booths are clean, but the kitchen grill has zero ingredients to cook!',
-    customerStocked:
-      "Hot corn chowder, steamed rice bowls, and sunflower specials—Rosie's Diner is back!",
   },
   florist: {
     shopkeeperName: 'Florist Flora',
@@ -107,11 +84,6 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
       'Every vase in my conservatory is empty! Bring me Giant Sunflowers and I’ll pay $16 per bouquet!',
     shopkeeperStocked:
       'Look how bright the shop is with {count} sunflower bouquets arranged!',
-    customerName: 'Leo',
-    customerEmpty:
-      "Every ceramic flower vase in Flora's shop is completely empty!",
-    customerStocked:
-      'Bright golden Giant Sunflowers everywhere! This conservatory smells like sunshine!',
   },
   farm_supply: {
     shopkeeperName: 'Shopkeeper Hank',
@@ -120,11 +92,6 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
       'Howdy! You have ${cash} in Town Cash. I sell seeds for each new crop as your farm grows!',
     shopkeeperStocked:
       'Howdy! You have ${cash} in Town Cash. I sell seeds for each new crop as your farm grows!',
-    customerName: 'Leo',
-    customerEmpty:
-      'Hank sells seeds for each new crop as your farm grows!',
-    customerStocked:
-      'With new seeds planted on the farm, new biome paths will open up!',
   },
 };
 

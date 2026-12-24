@@ -2,6 +2,7 @@ import type React from 'react';
 import type {
   AnimalId,
   BiomeId,
+  CropInventory,
   CropPlotState,
   FarmCropBiome,
   Quest,
@@ -31,6 +32,7 @@ export interface PhaserWorldState {
   openQuestModal: (action: any) => void;
   openCropModal: (biome: FarmCropBiome) => void;
   cropPlots: Record<FarmCropBiome, CropPlotState>;
+  cropInventory: CropInventory;
   harvestCrop: (biome: FarmCropBiome) => boolean;
   addCoins: (biome: BiomeId, amount: number) => void;
   activeDialogueAnimal: AnimalId | null;

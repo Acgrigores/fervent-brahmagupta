@@ -26,6 +26,7 @@ export default function PhaserWorld() {
     activeQuestModal,
     activeCropModal,
     cropPlots,
+    cropInventory,
     harvestCrop,
     addCoins,
     isPremiseOpen,
@@ -102,6 +103,7 @@ export default function PhaserWorld() {
     openQuestModal,
     openCropModal,
     cropPlots,
+    cropInventory,
     harvestCrop,
     addCoins,
     activeDialogueAnimal,
@@ -147,6 +149,7 @@ export default function PhaserWorld() {
   stateRef.current.openQuestModal = openQuestModal;
   stateRef.current.openCropModal = openCropModal;
   stateRef.current.cropPlots = cropPlots;
+  stateRef.current.cropInventory = cropInventory;
   stateRef.current.harvestCrop = harvestCrop;
   stateRef.current.addCoins = addCoins;
   stateRef.current.activeDialogueAnimal = activeDialogueAnimal;
@@ -211,7 +214,11 @@ export default function PhaserWorld() {
         e.preventDefault();
         sounds.playClick();
         if (targetHotspot.type === 'town_building' && targetHotspot.buildingId) {
-          s.openTownBuilding(targetHotspot.buildingId);
+          if (targetHotspot.name.includes('(Closed)')) {
+            s.setNotification('🔒 This shop is closed until you bring the produce they want to buy!');
+          } else {
+            s.openTownBuilding(targetHotspot.buildingId);
+          }
         } else if (targetHotspot.type === 'farmer_consult') {
           s.openFarmerConsultModal();
         } else if (targetHotspot.type === 'animal' && targetHotspot.animalId) {
@@ -290,7 +297,7 @@ export default function PhaserWorld() {
         scene.rebuildCurrentRoom(restoration);
       }
     }
-  }, [restoration, quests, globalFlourish, cropPlots, ownedSeeds, isNemoGuidedHome, hasInteractedWithMarlin, hasFarmerRetired]);
+  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, ownedSeeds, isNemoGuidedHome, hasInteractedWithMarlin, hasFarmerRetired]);
 
   useEffect(() => {
     let isMounted = true;

@@ -101,7 +101,7 @@ export default function TownBuildingModal() {
     };
   }, [activeTownBuilding, customCharacterBlinkDataUrl]);
 
-  const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | 'customer' | null>(null);
+  const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | null>(null);
   const [grandmaDialogStep, setGrandmaDialogStep] = useState<number>(0);
   const [cookieGiven, setCookieGiven] = useState(false);
   const [grandmaScreenPos, setGrandmaScreenPos] = useState<{ x: number; y: number }>({
@@ -614,10 +614,6 @@ export default function TownBuildingModal() {
 
   const shopkeeperText = formatDialogue(
     isEmpty ? dialogueEntry.shopkeeperEmpty : dialogueEntry.shopkeeperStocked,
-    { count: theme.stockCount, cash: townMoney }
-  );
-  const customerText = formatDialogue(
-    isEmpty ? dialogueEntry.customerEmpty : dialogueEntry.customerStocked,
     { count: theme.stockCount, cash: townMoney }
   );
 
@@ -1160,84 +1156,6 @@ export default function TownBuildingModal() {
             </div>
           </div>
         )}
-
-        {/* ================================================================ */}
-        {/* TOWN CUSTOMER (LEO)                                              */}
-        {/* ================================================================ */}
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            sounds.playClick();
-            setActiveSpeaker((prev) => (prev === 'customer' ? null : 'customer'));
-          }}
-          style={{ left: '84%', top: '82%' }}
-          className="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer group z-20"
-        >
-          {activeSpeaker !== 'customer' && (
-            <div className="relative mb-2 px-3 py-1 rounded-[14px] bg-[#fffdf4] text-[#3b200d] border-2 border-[#5c2c16] shadow-md text-[11px] font-bold leading-none animate-bounce">
-              ...
-              <div
-                className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0"
-                style={{
-                  borderLeft: '5px solid transparent',
-                  borderRight: '5px solid transparent',
-                  borderTop: '7px solid #5c2c16',
-                }}
-              />
-              <div
-                className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-0 h-0"
-                style={{
-                  borderLeft: '3.5px solid transparent',
-                  borderRight: '3.5px solid transparent',
-                  borderTop: '5px solid #fffdf4',
-                }}
-              />
-            </div>
-          )}
-
-          {activeSpeaker === 'customer' && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="mb-2 w-60 bg-[#fffdf4] text-[#3b200d] rounded-[20px] border-[3px] border-[#5c2c16] px-4 pt-4 pb-3 shadow-[0_5px_0_rgba(62,26,6,0.32)] text-[10px] leading-snug relative animate-in zoom-in-95"
-            >
-              <div className="absolute -top-3 left-4 px-2.5 py-0.5 rounded-full bg-[#0284c7] text-white border-2 border-[#3b200d] text-[8.5px] font-bold">
-                {dialogueEntry.customerName}
-              </div>
-              <button
-                onClick={() => setActiveSpeaker(null)}
-                className="absolute top-2 right-2.5 w-4 h-4 rounded-full bg-[#f5e6c8] hover:bg-[#fca5a5] text-[#5c2c16] flex items-center justify-center"
-              >
-                <X className="w-2.5 h-2.5" />
-              </button>
-              &ldquo;{customerText}&rdquo;
-              <div
-                className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-0 h-0"
-                style={{
-                  borderLeft: '9px solid transparent',
-                  borderRight: '9px solid transparent',
-                  borderTop: '12px solid #5c2c16',
-                }}
-              />
-              <div
-                className="absolute -bottom-[9px] left-1/2 -translate-x-1/2 w-0 h-0"
-                style={{
-                  borderLeft: '7px solid transparent',
-                  borderRight: '7px solid transparent',
-                  borderTop: '9px solid #fffdf4',
-                }}
-              />
-            </div>
-          )}
-
-          <img
-            src="/assets/sprites/person_customer.png"
-            alt={dialogueEntry.customerName}
-            className="w-16 h-24 object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)] group-hover:scale-105 transition-transform"
-          />
-          <span className="px-2 py-0.5 rounded-full bg-[#1e293b] text-[#bae6fd] border border-[#7dd3fc] text-[8px] font-bold -mt-1">
-            {dialogueEntry.customerName}
-          </span>
-        </div>
 
         {/* ================================================================ */}
         {/* WALKABLE PLAYER FARMER AVATAR                                    */}
