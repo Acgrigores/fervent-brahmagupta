@@ -32,6 +32,8 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('crop_desert_dead', '/assets/crops/crop_desert_dead.png');
   scene.load.image('crop_flourish', '/assets/crops/crop_flourish.png');
   scene.load.image('crop_grasslands_flourish', '/assets/crops/crop_grasslands_flourish.png');
+  scene.load.image('crop_forest_flourish', '/assets/crops/crop_forest_flourish.png');
+  scene.load.image('crop_desert_flourish', '/assets/crops/crop_desert_flourish.png');
   scene.load.image('crop_baby', '/assets/crops/crop_baby.png');
   scene.load.image('crop_empty_plot', '/assets/crops/crop_empty_plot.png');
   scene.load.image('glow_aura', '/assets/sprites/glow_aura.png');
@@ -76,7 +78,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('farm_arrow_sign', '/assets/sprites/farm_arrow_sign.png');
   scene.load.image('town_arrow_sign', '/assets/sprites/town_arrow_sign.png');
   scene.load.image('wooden_sign', '/assets/sprites/wooden_sign.png');
-  scene.load.image('path_town', '/assets/paths/path_town.png');
+  scene.load.image('path_town', '/assets/paths/path_town.png?v=2');
   scene.load.image('town_ground', '/assets/town_ground.png');
 
   // Animals

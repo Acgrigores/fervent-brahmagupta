@@ -38,6 +38,8 @@ export default function TopNavHUD() {
     setIsInventoryOpen,
     isSettingsOpen,
     setIsSettingsOpen,
+    isTestHarvestOpen,
+    setIsTestHarvestOpen,
     resetGame,
     isAnyPopupOpen,
     speedBoostUntil,
@@ -58,8 +60,6 @@ export default function TopNavHUD() {
   const speedSec = speedRemainingSec % 60;
 
   const totalInventoryCrops = Object.values(cropInventory).reduce((sum, count) => sum + (count || 0), 0);
-
-  const [isTestHarvestOpen, setIsTestHarvestOpen] = useState(false);
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,7 +264,12 @@ export default function TopNavHUD() {
 
       {/* Test Harvest Menu Dropdown Modal */}
       {isTestHarvestOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-14 px-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel select-none">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-50 flex items-start justify-center pt-14 px-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel select-none"
+        >
           <div className="relative w-full max-w-lg pixel-panel p-4 text-[#2e1005] bg-[#fffbf2] border-4 border-[#5c2c16] shadow-2xl">
             <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2 mb-3">
               <h3 className="font-pixel-heading text-xs text-[#5c2c16] flex items-center gap-2">
@@ -359,7 +364,12 @@ export default function TopNavHUD() {
 
       {/* Settings Modal - Pixel Art Farm Theme with Reset Progress */}
       {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel"
+        >
           <div className="relative w-full max-w-md pixel-panel p-5 text-[#2e1005]">
             <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2.5 mb-4">
               <h3 className="font-pixel-heading text-xs text-[#5c2c16] flex items-center gap-2">

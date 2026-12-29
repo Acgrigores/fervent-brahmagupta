@@ -16,6 +16,7 @@ import {
   CropInventory,
   TownFoodSupply,
   CropSeedItem,
+  FarmSupplyTab,
   CharacterConfig,
 } from '@/types/game';
 import { ANIMALS, INITIAL_BADGES, INITIAL_QUESTS, FARM_CROPS, CHARITIES } from '@/data/animals';
@@ -25,6 +26,7 @@ import { DEFAULT_CHARACTER_CONFIG, composeCharacterDataUrl } from '@/utils/chara
 import {
   CROP_PROGRESSION_ORDER,
   CROP_SEED_CATALOG,
+  CROP_UPGRADE_CATALOG,
   GameStateContextType,
   defaultCoins,
   defaultRestoration,
@@ -37,7 +39,7 @@ import {
   capUntilQuestDone,
 } from './gameStateDefaults';
 
-export { CROP_PROGRESSION_ORDER, CROP_SEED_CATALOG };
+export { CROP_PROGRESSION_ORDER, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG };
 
 const GameStateContext = createContext<GameStateContextType | undefined>(undefined);
 
@@ -61,6 +63,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [cropInventory, setCropInventory] = useState<CropInventory>(defaultInventory);
   const [townFoodSupply, setTownFoodSupply] = useState<TownFoodSupply>(defaultTownFoodSupply);
   const [ownedSeeds, setOwnedSeeds] = useState<Partial<Record<FarmCropBiome, boolean>>>({});
+  const [ownedUpgrades, setOwnedUpgrades] = useState<Partial<Record<FarmCropBiome, boolean>>>({});
+  const [farmSupplyTab, setFarmSupplyTab] = useState<FarmSupplyTab>('upgrades');
   const [speedBoostUntil, setSpeedBoostUntil] = useState<number | null>(null);
   const [activeTownBuilding, setActiveTownBuildingState] = useState<TownBuildingId | null>(null);
 
@@ -73,8 +77,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [activeCropModal, setActiveCropModalState] = useState<FarmCropBiome | null>(null);
   const [isPremiseOpen, setIsPremiseOpenState] = useState(false);
   const [isNemoModalOpen, setIsNemoModalOpenState] = useState(false);
-  const [isBarnModalOpen, setIsBarnModalOpen] = useState(false);
+  const [isBarnModalOpen, setIsBarnModalOpenState] = useState(false);
   const [isInventoryOpen, setIsInventoryOpenState] = useState(false);
+  const [isTestHarvestOpen, setIsTestHarvestOpen] = useState(false);
+  const [isAdInfoOpen, setIsAdInfoOpen] = useState(false);
   const [isNemoGuidedHome, setIsNemoGuidedHome] = useState(false);
   const [hasInteractedWithMarlin, setHasInteractedWithMarlin] = useState(false);
   const [hasFarmerRetired, setHasFarmerRetired] = useState(false);
@@ -97,10 +103,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const isHelpOpenRef = useRef(false);
   const isPremiseOpenRef = useRef(false);
   const isNemoModalOpenRef = useRef(false);
+  const isBarnModalOpenRef = useRef(false);
   const isFarmerIntroOpenRef = useRef(false);
   const isFarmerConsultOpenRef = useRef(false);
   const isInventoryOpenRef = useRef(false);
   const isCharacterPickerOpenRef = useRef(false);
+  const isTestHarvestOpenRef = useRef(false);
+  const isAdInfoOpenRef = useRef(false);
 
   activeDialogueAnimalRef.current = activeDialogueAnimal;
   activeQuestModalRef.current = activeQuestModal;
@@ -112,10 +121,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   isHelpOpenRef.current = isHelpOpen;
   isPremiseOpenRef.current = isPremiseOpen;
   isNemoModalOpenRef.current = isNemoModalOpen;
+  isBarnModalOpenRef.current = isBarnModalOpen;
   isFarmerIntroOpenRef.current = isFarmerIntroOpen;
   isFarmerConsultOpenRef.current = isFarmerConsultOpen;
   isInventoryOpenRef.current = isInventoryOpen;
   isCharacterPickerOpenRef.current = isCharacterPickerOpen;
+  isTestHarvestOpenRef.current = isTestHarvestOpen;
+  isAdInfoOpenRef.current = isAdInfoOpen;
 
   const checkIsAnyPopupOpen = useCallback(() => {
     return Boolean(
@@ -129,25 +141,52 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isHelpOpenRef.current ||
       isPremiseOpenRef.current ||
       isNemoModalOpenRef.current ||
+      isBarnModalOpenRef.current ||
+      isFarmerIntroOpenRef.current ||
+      isFarmerConsultOpenRef.current ||
       isInventoryOpenRef.current ||
-      isCharacterPickerOpenRef.current
+      isCharacterPickerOpenRef.current ||
+      isTestHarvestOpenRef.current ||
+      isAdInfoOpenRef.current
     );
   }, []);
 
-  const isAnyPopupOpen = Boolean(
+  const isNonShopPopupOpen = Boolean(
     activeDialogueAnimal ||
     activeQuestModal ||
     activeCropModal ||
-    activeTownBuilding ||
+    activeTownBuilding === 'grandma' ||
     isProfileOpen ||
     isQuestsOpen ||
     isSettingsOpen ||
     isHelpOpen ||
     isPremiseOpen ||
     isNemoModalOpen ||
+    isBarnModalOpen ||
+    isFarmerIntroOpen ||
+    isFarmerConsultOpen ||
     isInventoryOpen ||
-    isCharacterPickerOpen
+    isCharacterPickerOpen ||
+    isTestHarvestOpen ||
+    isAdInfoOpen
   );
+
+  const isAnyPopupOpen = Boolean(
+    isNonShopPopupOpen ||
+    activeTownBuilding
+  );
+
+  const setIsBarnModalOpen = useCallback((open: boolean) => {
+    if (open) {
+      if (checkIsAnyPopupOpen()) return;
+      sounds.playClick();
+      isBarnModalOpenRef.current = true;
+      setIsBarnModalOpenState(true);
+    } else {
+      isBarnModalOpenRef.current = false;
+      setIsBarnModalOpenState(false);
+    }
+  }, [checkIsAnyPopupOpen]);
 
   const openTownBuilding = useCallback((building: TownBuildingId) => {
     if (checkIsAnyPopupOpen()) return;
@@ -155,6 +194,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     activeTownBuildingRef.current = building;
     setActiveTownBuildingState(building);
   }, [checkIsAnyPopupOpen]);
+
+  const openFarmSupply = useCallback((tab: FarmSupplyTab = 'upgrades') => {
+    sounds.playClick();
+    setFarmSupplyTab(tab);
+    setCurrentBiomeState('town');
+    sounds.setBiome('town');
+    activeTownBuildingRef.current = 'farm_supply';
+    setActiveTownBuildingState('farm_supply');
+  }, []);
 
   const closeTownBuilding = useCallback(() => {
     activeTownBuildingRef.current = null;
@@ -383,6 +431,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         if (parsed.cropInventory) setCropInventory({ ...defaultInventory, ...parsed.cropInventory });
         if (parsed.townFoodSupply) setTownFoodSupply({ ...defaultTownFoodSupply, ...parsed.townFoodSupply });
         if (parsed.ownedSeeds) setOwnedSeeds(parsed.ownedSeeds);
+        if (parsed.ownedUpgrades) setOwnedUpgrades(parsed.ownedUpgrades);
         if (parsed.speedBoostUntil && parsed.speedBoostUntil > Date.now()) {
           setSpeedBoostUntil(parsed.speedBoostUntil);
         }
@@ -460,6 +509,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           cropInventory,
           townFoodSupply,
           ownedSeeds,
+          ownedUpgrades,
           speedBoostUntil,
           settings,
           characterConfig,
@@ -469,7 +519,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.warn('Could not persist game state:', e);
     }
-  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, hasFarmerRetired, townMoney, cropInventory, townFoodSupply, ownedSeeds, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
+  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isNemoGuidedHome, hasFarmerRetired, townMoney, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
 
   useEffect(() => {
     saveState();
@@ -800,6 +850,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [restoration]);
 
+  const getCropHarvestYield = useCallback(
+    (biome: FarmCropBiome): number => {
+      const harm = FARM_CROPS[biome].agronomicHarm;
+      return ownedUpgrades[biome] ? harm.upgradedYield : harm.baseYield;
+    },
+    [ownedUpgrades]
+  );
+
   // Harvest fixed crop: produces grown crop and re-plants baby sprout that takes 20 mins to grow
   const harvestCrop = useCallback((biome: FarmCropBiome): boolean => {
     const isRestored = (restoration[biome] || 0) >= 80;
@@ -817,6 +875,9 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
     sounds.playBloom();
     const crop = FARM_CROPS[biome];
+    const harm = crop.agronomicHarm;
+    const isUpgraded = Boolean(ownedUpgrades[biome]);
+    const yieldAmount = isUpgraded ? harm.upgradedYield : harm.baseYield;
     const now = Date.now();
 
     // Map biome to player crop inventory
@@ -832,7 +893,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     if (cKey) {
       setCropInventory((prev) => ({
         ...prev,
-        [cKey]: (prev[cKey] || 0) + 1,
+        [cKey]: (prev[cKey] || 0) + yieldAmount,
       }));
     }
 
@@ -846,11 +907,19 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       },
     }));
 
-    setNotification(`🌾 Bountiful Harvest: Collected 1x ${crop.name}! Added to your Inventory.`);
-    setTimeout(() => setNotification(null), 4000);
+    if (isUpgraded) {
+      setNotification(
+        `✨ Optimal Bayer Harvest: Collected ${yieldAmount}x ${crop.name}! (${harm.shortUpgradeName} active)`
+      );
+    } else {
+      setNotification(
+        `🌾 Harvested ${yieldAmount}x ${crop.name} (Suboptimal Production — ${harm.problemShort}). Ask Farmer Barnaby by the town pool how to boost yield!`
+      );
+    }
+    setTimeout(() => setNotification(null), 5000);
 
     return true;
-  }, [restoration, cropPlots]);
+  }, [restoration, cropPlots, ownedUpgrades]);
 
   const fixCrop = useCallback((biome: FarmCropBiome) => {
     sounds.playBloom();
@@ -1236,6 +1305,53 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return true;
   }, [cropPlots, ownedSeeds, canCropGrow, townMoney]);
 
+  const buyCropUpgrade = useCallback((biome: FarmCropBiome): boolean => {
+    const crop = FARM_CROPS[biome];
+    const upgrade = crop?.agronomicHarm;
+    if (!upgrade) return false;
+
+    if (ownedUpgrades[biome]) {
+      setNotification(`✓ ${upgrade.bayerUpgradeName} is already active on ${crop.name}!`);
+      setTimeout(() => setNotification(null), 3000);
+      return false;
+    }
+
+    if (!cropPlots[biome]?.planted) {
+      sounds.playBuzzer();
+      setNotification(`🔒 Plant ${crop.name} on the Central Farm first before applying ${upgrade.shortUpgradeName}!`);
+      setTimeout(() => setNotification(null), 4000);
+      return false;
+    }
+
+    if (townMoney < upgrade.cost) {
+      sounds.playBuzzer();
+      setNotification(`❌ Insufficient funds! You need $${upgrade.cost} to buy ${upgrade.bayerUpgradeName}.`);
+      setTimeout(() => setNotification(null), 3500);
+      return false;
+    }
+
+    sounds.playCoin();
+    sounds.playFanfare();
+    setTownMoney((prev) => prev - upgrade.cost);
+    setOwnedUpgrades((prev) => ({ ...prev, [biome]: true }));
+    setActions((prev) => [
+      {
+        id: `upgrade_${biome}_${Date.now()}`,
+        title: `Deployed ${upgrade.bayerUpgradeName}`,
+        type: 'bayer_agronomic_upgrade',
+        biome,
+        timestamp: new Date().toLocaleString(),
+        impactMetrics: `Solved ${upgrade.problemShort} on ${crop.name}; boosted harvest production from ${upgrade.baseYield}x to ${upgrade.upgradedYield}x.`,
+      },
+      ...prev,
+    ]);
+    setNotification(
+      `🔬 Applied ${upgrade.bayerUpgradeName}! Solved "${upgrade.problemShort}" — ${crop.name} production doubled to ${upgrade.upgradedYield}x per harvest!`
+    );
+    setTimeout(() => setNotification(null), 5000);
+    return true;
+  }, [ownedUpgrades, cropPlots, townMoney]);
+
   const plantCropSeed = useCallback((biome: FarmCropBiome): boolean => {
     if (cropPlots[biome]?.planted) return false;
     if (!ownedSeeds[biome]) {
@@ -1282,10 +1398,16 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setIsFarmerIntroOpenState(false);
     isFarmerConsultOpenRef.current = false;
     setIsFarmerConsultOpenState(false);
+    isBarnModalOpenRef.current = false;
+    setIsBarnModalOpenState(false);
+    setIsTestHarvestOpen(false);
+    setIsAdInfoOpen(false);
     setTownMoney(20);
     setCropInventory(defaultInventory);
     setTownFoodSupply(defaultTownFoodSupply);
     setOwnedSeeds({});
+    setOwnedUpgrades({});
+    setFarmSupplyTab('upgrades');
     setSpeedBoostUntil(null);
     setCharacterConfig(DEFAULT_CHARACTER_CONFIG);
     setHasPickedCharacter(false);
@@ -1362,7 +1484,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         isFarmerConsultOpen,
         openFarmerConsultModal,
         closeFarmerConsultModal,
+        isTestHarvestOpen,
+        setIsTestHarvestOpen,
+        isAdInfoOpen,
+        setIsAdInfoOpen,
         isAnyPopupOpen,
+        isNonShopPopupOpen,
         notification,
         setNotification,
         resetGame,
@@ -1396,10 +1523,16 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         openTownBuilding,
         closeTownBuilding,
         ownedSeeds,
+        ownedUpgrades,
         canCropGrow,
         isBiomePathUnlocked,
         buyCropSeed,
+        buyCropUpgrade,
+        getCropHarvestYield,
         plantCropSeed,
+        farmSupplyTab,
+        setFarmSupplyTab,
+        openFarmSupply,
         characterConfig,
         customCharacterDataUrl,
         customCharacterBlinkDataUrl,

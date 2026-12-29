@@ -3,6 +3,8 @@ import { ANIMALS } from '@/data/animals';
 import { AnimalId } from '@/types/game';
 import { generateAnimalResponse } from '@/utils/geminiFallback';
 
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   try {
     const { animalId, message, userApiKey, history, flourishLevel } = await req.json();

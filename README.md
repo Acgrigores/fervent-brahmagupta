@@ -76,9 +76,17 @@ Visit `http://localhost:3000` in your browser.
 
 ### Configuring Google Gemini 1.5 Flash (Optional)
 The game includes a built-in intelligent dynamic persona engine that works out of the box with zero configuration. To connect to live Google Gemini 1.5 Flash streaming:
-1. Click the **Settings (⚙️)** icon in the top HUD.
+1. Click the **Settings (⚙️)** icon in the top HUD (or set `GEMINI_API_KEY` in `.env.local` / Vercel Environment Variables).
 2. Enter your `GEMINI_API_KEY`.
 3. Save settings to activate live model streaming!
+
+### Deploying on Vercel
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAcgrigores%2Ffervent-brahmagupta)
+
+1. Import [`Acgrigores/fervent-brahmagupta`](https://github.com/Acgrigores/fervent-brahmagupta) into [Vercel](https://vercel.com/new) (Framework Preset: **Next.js** — detected automatically via `vercel.json`).
+2. *(Optional)* Add `GEMINI_API_KEY` under **Project Settings → Environment Variables** to enable server-side Gemini dialogue out of the box.
+3. Click **Deploy**.
 
 ---
 

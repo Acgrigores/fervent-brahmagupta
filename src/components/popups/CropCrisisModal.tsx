@@ -22,11 +22,13 @@ export default function CropCrisisModal() {
     setCurrentBiome,
     cropPlots,
     ownedSeeds,
+    ownedUpgrades,
     canCropGrow,
     plantCropSeed,
     harvestCrop,
     forceGrowCrop,
     openQuestModal,
+    openFarmSupply,
     hasFarmerRetired,
   } = useGameState();
 
@@ -49,6 +51,9 @@ export default function CropCrisisModal() {
   const currentPlot = cropPlots[activeCropModal] || { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 };
   const isPlanted = Boolean(currentPlot.planted);
   const hasSeedsInBag = Boolean(ownedSeeds[activeCropModal]);
+  const hasUpgrade = Boolean(ownedUpgrades[activeCropModal]);
+  const harm = crop.agronomicHarm;
+  const currentYield = hasUpgrade ? harm.upgradedYield : harm.baseYield;
   const seedInfo = CROP_SEED_CATALOG.find((s) => s.biome === activeCropModal);
   const isPrecedingGrown = seedInfo ? canCropGrow(seedInfo.precedingBiome) : true;
   const isGrowing = isPlanted && currentPlot.status === 'growing';
@@ -199,20 +204,34 @@ export default function CropCrisisModal() {
                 </p>
               </div>
             </div>
+          ) : isFlourished && !hasUpgrade ? (
+            <div className="p-3 pixel-card bg-[#fefce8] border-[#ca8a04] flex items-center gap-3 text-[#713f12]">
+              <div className="w-8 h-8 bg-[#fef08a] border border-[#eab308] flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5 text-[#a16207]" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-[13px] text-[#a16207] uppercase flex flex-wrap items-center gap-1.5">
+                  <span>⚠ STATUS: GROWING, BUT SUBOPTIMAL PRODUCTION ({harm.baseYield}x YIELD)</span>
+                </div>
+                <p className="text-[10.5px] text-[#854d0e] mt-0.5">
+                  Ecosystem restored, but <strong>{harm.problemShort}</strong> is capping harvest output at {harm.baseYield}x! Buy <strong>{harm.shortUpgradeName}</strong> at Oakvale Farm Supply to double yield to {harm.upgradedYield}x.
+                </p>
+              </div>
+            </div>
           ) : isFlourished ? (
             <div className="p-3 pixel-card bg-[#f0fdf4] border-[#15803d] flex items-center gap-3 text-[#14532d]">
               <div className="w-8 h-8 bg-[#dcfce7] border border-[#16a34a] flex items-center justify-center flex-shrink-0">
                 <CheckCircle2 className="w-5 h-5 text-[#15803d]" />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-[14px] text-[#15803d] uppercase flex items-center gap-1.5">
-                  <span>✓ STATUS: GROWN VERSION - READY FOR HARVEST!</span>
+                <div className="font-bold text-[14px] text-[#15803d] uppercase flex flex-wrap items-center gap-1.5">
+                  <span>✓ STATUS: OPTIMAL BAYER HARVEST READY ({harm.upgradedYield}x YIELD)!</span>
                   <span className="text-[10px] px-1 bg-[#86efac] text-[#064e3b]">
-                    {currentRestoration}% RESTORED
+                    BOTH HARM FACTORS SOLVED
                   </span>
                 </div>
                 <p className="text-[10.5px] text-[#166534] mt-0.5">
-                  {crop.flourishDescription} Harvest to produce grown crop and re-plant baby sprouts!
+                  {crop.flourishDescription} Harvesting yields {harm.upgradedYield}x produce!
                 </p>
               </div>
             </div>
@@ -235,52 +254,89 @@ export default function CropCrisisModal() {
             </div>
           )}
 
-          {/* Core Explanation: WHY THE CROP IS DYING */}
-          <div className="p-3.5 pixel-card bg-[#fff0f0] border-2 border-[#dc2626] space-y-2">
-            <div className="flex items-center gap-2 border-b border-[#dc2626]/30 pb-1.5">
-              <ShieldAlert className="w-4 h-4 text-[#b91c1c]" />
-              <h4 className="font-bold text-[#7f1d1d] uppercase text-[14px]">
-                {isFlourished ? 'ECOLOGICAL HEALING ACHIEVED:' : 'WHY THIS CROP IS DYING:'}
-              </h4>
+          {/* HARM FACTOR #1: BIOME ECOLOGICAL CRISIS */}
+          <div className={`p-3.5 pixel-card border-2 space-y-2 ${isFlourished ? 'bg-[#f0fdf4] border-[#15803d]' : 'bg-[#fff0f0] border-[#dc2626]'}`}>
+            <div className={`flex items-center justify-between gap-2 border-b pb-1.5 ${isFlourished ? 'border-[#15803d]/30' : 'border-[#dc2626]/30'}`}>
+              <div className="flex items-center gap-2">
+                <ShieldAlert className={`w-4 h-4 ${isFlourished ? 'text-[#15803d]' : 'text-[#b91c1c]'}`} />
+                <h4 className={`font-bold uppercase text-[13px] ${isFlourished ? 'text-[#14532d]' : 'text-[#7f1d1d]'}`}>
+                  HARM FACTOR #1 — BIOME ECOSYSTEM CRISIS:
+                </h4>
+              </div>
+              <span className={`text-[9.5px] font-bold px-2 py-0.5 border ${isFlourished ? 'bg-[#bbf7d0] border-[#15803d] text-[#052e16]' : 'bg-[#fecaca] border-[#dc2626] text-[#7f1d1d]'}`}>
+                {isFlourished ? '✓ SOLVED' : '⚠ BLOCKING GROWTH'}
+              </span>
             </div>
 
             {crop.crisisHeadline && (
-              <div className="font-bold text-[#991b1b] text-[11.5px]">
-                {isFlourished ? '✓ Balanced Ecosystem & Regenerative Farmland' : crop.crisisHeadline}
+              <div className={`font-bold text-[11.5px] ${isFlourished ? 'text-[#166534]' : 'text-[#991b1b]'}`}>
+                {isFlourished ? `✓ ${biomeInfo.name} Restored` : crop.crisisHeadline}
               </div>
             )}
 
-            <p className="text-[#7f1d1d] leading-relaxed text-[11px]">
+            <p className={`leading-relaxed text-[11px] ${isFlourished ? 'text-[#14532d]' : 'text-[#7f1d1d]'}`}>
               {isFlourished ? crop.flourishDescription : (crop.detailedCrisisReason || crop.crisisDescription)}
             </p>
 
             {crop.threatFactors && crop.threatFactors.length > 0 && !isFlourished && (
               <div className="mt-2 space-y-1 bg-[#ffe4e4] p-2 border border-[#fca5a5]">
-                <div className="font-bold text-[#7f1d1d] text-[10px] uppercase">Direct Causes:</div>
+                <div className="font-bold text-[#7f1d1d] text-[10px] uppercase">Direct Ecosystem Causes:</div>
                 {crop.threatFactors.map((factor, idx) => (
-                  <div key={idx} className="flex items-start gap-1.5 text-[12px] text-[#7f1d1d]">
+                  <div key={idx} className="flex items-start gap-1.5 text-[11px] text-[#7f1d1d]">
                     <span className="text-[#b91c1c] font-bold">•</span>
                     <span>{factor}</span>
                   </div>
                 ))}
               </div>
             )}
+
+            {!isFlourished && (
+              <div className="p-2 bg-[#dcfce7] border border-[#15803d] text-[10.5px] text-[#14532d]">
+                <strong>Action Required:</strong>{' '}
+                {crop.restorationSolution ||
+                  `Travel to ${biomeInfo.name} and meet ${guardianAnimal?.name || 'the animal guardian'} to complete ecological restoration actions.`}
+              </div>
+            )}
           </div>
 
-          {/* HOW TO RESTORE IT / HARVEST GUIDE */}
-          <div className="p-3 pixel-card bg-[#dcfce7] border-2 border-[#15803d] space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[#14532d] font-bold text-[14px] uppercase">
-              <Sprout className="w-3.5 h-3.5" />
-              <span>{isFlourished ? 'HARVEST & MARKET SALES:' : 'HOW TO SAVE THIS CROP:'}</span>
+          {/* HARM FACTOR #2: REAL-WORLD FARMING CHALLENGE & BAYER SOLUTION */}
+          <div className={`p-3.5 pixel-card border-2 space-y-2 ${hasUpgrade ? 'bg-[#f0fdf4] border-[#15803d]' : 'bg-[#fffbeb] border-[#d97706]'}`}>
+            <div className={`flex items-center justify-between gap-2 border-b pb-1.5 ${hasUpgrade ? 'border-[#15803d]/30' : 'border-[#d97706]/30'}`}>
+              <div className="flex items-center gap-2">
+                <Sprout className={`w-4 h-4 ${hasUpgrade ? 'text-[#15803d]' : 'text-[#b45309]'}`} />
+                <h4 className={`font-bold uppercase text-[13px] ${hasUpgrade ? 'text-[#14532d]' : 'text-[#78350f]'}`}>
+                  HARM FACTOR #2 — ON-FARM AGRONOMIC ISSUE:
+                </h4>
+              </div>
+              <span className={`text-[9.5px] font-bold px-2 py-0.5 border ${hasUpgrade ? 'bg-[#bbf7d0] border-[#15803d] text-[#052e16]' : 'bg-[#fef08a] border-[#b45309] text-[#78350f]'}`}>
+                {hasUpgrade ? `✓ SOLVED (${harm.upgradedYield}x YIELD)` : `⚠ SUBOPTIMAL (${harm.baseYield}x YIELD)`}
+              </span>
             </div>
-            <p className="text-[11px] text-[#14532d] leading-relaxed">
-              {isFlourished ? (
-                'Harvesting yields grown produce into your inventory and automatically re-plants baby sprouts taking 20 minutes to grow. Sell your harvested crops in Oakvale Town or at the farm barn to earn cash!'
-              ) : (
-                crop.restorationSolution ||
-                `Travel to ${biomeInfo.name} and meet ${guardianAnimal?.name || 'the animal guardian'} to complete ecological restoration actions.`
-              )}
+
+            <div className={`font-bold text-[11.5px] ${hasUpgrade ? 'text-[#166534]' : 'text-[#92400e]'}`}>
+              {harm.problemTitle}
+            </div>
+
+            <p className={`leading-relaxed text-[11px] ${hasUpgrade ? 'text-[#14532d]' : 'text-[#78350f]'}`}>
+              {harm.problemExplanation}
             </p>
+
+            <div className="p-2.5 bg-[#f0f9ff] border border-[#0284c7] space-y-1 text-[#0c4a6e]">
+              <div className="font-bold text-[10.5px] text-[#0369a1] uppercase flex flex-wrap items-center justify-between gap-1">
+                <span>🔬 How Bayer Helps: {harm.bayerUpgradeName}</span>
+                <span className="px-1.5 py-0.5 bg-[#0284c7] text-white text-[8.5px]">
+                  {hasUpgrade ? 'INSTALLED' : `$${harm.cost} AT FARM STORE`}
+                </span>
+              </div>
+              <p className="text-[10.5px] leading-relaxed">
+                {harm.bayerSolutionExplanation}
+              </p>
+              <div className="text-[10px] font-bold text-[#15803d] pt-0.5">
+                {hasUpgrade
+                  ? `✓ Upgrade active! Harvest production boosted from ${harm.baseYield}x to ${harm.upgradedYield}x produce.`
+                  : `💡 Ask Farmer Barnaby by the Oakvale Town pool or buy ${harm.shortUpgradeName} ($${harm.cost}) at Oakvale Farm Supply to boost production from ${harm.baseYield}x → ${harm.upgradedYield}x!`}
+              </div>
+            </div>
           </div>
             </>
           )}
@@ -315,7 +371,7 @@ export default function CropCrisisModal() {
                   onClick={() => {
                     sounds.playClick();
                     closeCropModal();
-                    setCurrentBiome('town');
+                    openFarmSupply('seeds');
                   }}
                   className="pixel-btn px-4 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1.5"
                 >
@@ -323,52 +379,67 @@ export default function CropCrisisModal() {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )
-            ) : !isFlourished ? (
-              <button
-                onClick={handleTravelToBiome}
-                className="pixel-btn px-4 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1.5"
-              >
-                <span>TRAVEL TO {biomeInfo.name.toUpperCase()}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            ) : isGrowing ? (
-              <>
-                <button
-                  onClick={() => forceGrowCrop(activeCropModal)}
-                  className="pixel-btn px-3.5 py-2 text-[13px] font-bold text-[#fde68a] flex items-center gap-1"
-                  title="Skip remaining time for demo"
-                >
-                  <span>⚡ SKIP 20M (DEMO)</span>
-                </button>
-
-                <button
-                  onClick={handleTravelToBiome}
-                  className="pixel-btn-green px-4 py-2 text-[12px] font-bold flex items-center gap-1.5"
-                >
-                  <span>VISIT {biomeInfo.name.toUpperCase()}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </>
-            ) : isWheatBlockedByDeadGrass ? (
-              <button
-                onClick={() => {
-                  sounds.playClick();
-                  closeCropModal();
-                  openQuestModal('wildfire_quench');
-                }}
-                className="pixel-btn px-5 py-2.5 text-[12px] font-bold text-[#fde68a] flex items-center gap-2 shadow-lg"
-              >
-                <span>💧 RESTORE FARM GRASS FIRST</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
             ) : (
-              <button
-                onClick={handleHarvest}
-                className="pixel-btn-green px-6 py-2.5 text-[13px] font-bold flex items-center gap-2 shadow-lg"
-              >
-                <span>🌾 HARVEST CROP</span>
-                <ArrowRight className="w-4 h-4 text-[#86efac]" />
-              </button>
+              <>
+                {!hasUpgrade && (
+                  <button
+                    onClick={() => {
+                      closeCropModal();
+                      openFarmSupply('upgrades');
+                    }}
+                    className="pixel-btn px-3.5 py-2 text-[11.5px] font-bold text-[#fde68a] flex items-center gap-1.5"
+                  >
+                    <span>🔬 BUY BAYER UPGRADE (${harm.cost})</span>
+                  </button>
+                )}
+                {!isFlourished ? (
+                  <button
+                    onClick={handleTravelToBiome}
+                    className="pixel-btn px-4 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1.5"
+                  >
+                    <span>TRAVEL TO {biomeInfo.name.toUpperCase()}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                ) : isGrowing ? (
+                  <>
+                    <button
+                      onClick={() => forceGrowCrop(activeCropModal)}
+                      className="pixel-btn px-3.5 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1"
+                      title="Skip remaining time for demo"
+                    >
+                      <span>⚡ SKIP 20M (DEMO)</span>
+                    </button>
+
+                    <button
+                      onClick={handleTravelToBiome}
+                      className="pixel-btn-green px-4 py-2 text-[12px] font-bold flex items-center gap-1.5"
+                    >
+                      <span>VISIT {biomeInfo.name.toUpperCase()}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                ) : isWheatBlockedByDeadGrass ? (
+                  <button
+                    onClick={() => {
+                      sounds.playClick();
+                      closeCropModal();
+                      openQuestModal('wildfire_quench');
+                    }}
+                    className="pixel-btn px-5 py-2.5 text-[12px] font-bold text-[#fde68a] flex items-center gap-2 shadow-lg"
+                  >
+                    <span>💧 RESTORE FARM GRASS FIRST</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleHarvest}
+                    className="pixel-btn-green px-5 py-2.5 text-[12.5px] font-bold flex items-center gap-2 shadow-lg"
+                  >
+                    <span>🌾 HARVEST ({currentYield}x)</span>
+                    <ArrowRight className="w-4 h-4 text-[#86efac]" />
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

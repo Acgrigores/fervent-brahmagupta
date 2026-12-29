@@ -4,6 +4,7 @@ import { ANIMALS } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
 import { Hotspot, PhaserWorldBridge } from '@/game/types';
 import {
+  WalkableRect,
   isPointOnWalkablePath,
   getClosestPointOnWalkablePath,
   hasDirectLineOfSight,
@@ -37,6 +38,7 @@ export function createGardenscapesWorldScene(
   private footstepToggle: boolean = false;
   private readonly FOOTSTEP_DISTANCE: number = 16;
   private pathPolygons: Phaser.Geom.Rectangle[] = [];
+  private walkablePolygons: WalkableRect[] = [];
   private currentHotspots: Hotspot[] = [];
   private nearbyHotspot: Hotspot | null = null;
   private isTransitioning: boolean = false;
@@ -149,34 +151,39 @@ export function createGardenscapesWorldScene(
       };
     }
 
-    // Click-to-move along paths (supports multi-turn navigation & path-snapping)
+    // Click-to-move along paths (supports multi-turn navigation, obstacle avoidance & path-snapping)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       sounds.initCtx();
       if (this.isTransitioning) return;
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
+      if (this.isMovementBlockedByPopup()) return;
       if (this.time.now < this.ignorePathClickUntil) return;
 
-      // Use camera-transformed world coordinates for accurate click-to-move while zoomed/panned
-      const clickX = pointer.worldX;
-      const clickY = pointer.worldY;
+      // Always compute live camera-transformed world coordinates for accurate click-to-move while zoomed/panned
+      const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      const clickX = worldPt.x;
+      const clickY = worldPt.y;
 
       const target = this.getClosestPointOnWalkablePath(clickX, clickY);
       const clickDistFromPath = Phaser.Math.Distance.Between(clickX, clickY, target.x, target.y);
 
-      // Allow clicks directly on path or within 90px (e.g. clicking animals, signs, or path edges)
-      if (clickDistFromPath <= 90) {
-        this.walkPlayerTo(pointer.x, pointer.y);
+      // Allow clicks directly on path or within 95px (e.g. clicking animals, signs, or path edges)
+      if (clickDistFromPath <= 95) {
+        this.walkPlayerTo(clickX, clickY);
       }
     });
 
-    // Smooth mouse wheel / pinch zooming with bounds clamping
+    // Smooth mouse wheel / pinch zooming with bounds clamping (paused when any popup is open)
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _gameObjects: any, _deltaX: number, deltaY: number) => {
+      if (bridge.stateRef.current.isAnyPopupOpen) return;
       const targetZoom = Phaser.Math.Clamp(this.cameras.main.zoom - deltaY * 0.0012, 1.0, 2.2);
       this.applyZoom(targetZoom);
     });
 
-    // Create Farmer Avatar Sprite at central farm plaza
-    this.createFarmerPlayer(this.canvasW / 2, 420);
+    // Create Farmer Avatar Sprite
+    const initialBiome = bridge.stateRef.current.currentBiome;
+    const initialX = initialBiome === 'town' ? 632 : this.canvasW / 2;
+    const initialY = initialBiome === 'town' ? 428 : 420;
+    this.createFarmerPlayer(initialX, initialY);
 
     // Initial Room Build & Biome Background Music
     this.currentRoomId = bridge.stateRef.current.currentBiome;
@@ -305,7 +312,20 @@ export function createGardenscapesWorldScene(
     }
   }
 
+  private isMovementBlockedByPopup(): boolean {
+    return Boolean(
+      bridge.stateRef.current.isAnyPopupOpen ||
+      (this.currentSpeechBubble && this.currentSpeechBubble.scene)
+    );
+  }
+
+  private getActiveWalkablePolygons(): WalkableRect[] {
+    return this.walkablePolygons.length > 0 ? this.walkablePolygons : this.pathPolygons;
+  }
+
   private walkPlayerTo(targetX: number, targetY: number) {
+    if (this.isMovementBlockedByPopup()) return;
+
     const target = this.getClosestPointOnWalkablePath(targetX, targetY);
     const playerStart = this.isPointOnWalkablePath(this.player.x, this.player.y, 0)
       ? { x: this.player.x, y: this.player.y }
@@ -313,9 +333,10 @@ export function createGardenscapesWorldScene(
 
     const waypoints = this.findPath(playerStart.x, playerStart.y, target.x, target.y);
 
+    // Only skip a nearly identical first waypoint (< 2px) so corner waypoints around obstacles are never dropped
     if (
       waypoints.length > 0 &&
-      Phaser.Math.Distance.Between(this.player.x, this.player.y, waypoints[0].x, waypoints[0].y) < 14
+      Phaser.Math.Distance.Between(this.player.x, this.player.y, waypoints[0].x, waypoints[0].y) < 2
     ) {
       waypoints.shift();
     }
@@ -470,11 +491,11 @@ export function createGardenscapesWorldScene(
   }
 
   private isPointOnWalkablePath(x: number, y: number, margin: number = 0): boolean {
-    return isPointOnWalkablePath(this.pathPolygons, x, y, margin);
+    return isPointOnWalkablePath(this.getActiveWalkablePolygons(), x, y, margin);
   }
 
   private getClosestPointOnWalkablePath(x: number, y: number): { x: number; y: number } {
-    return getClosestPointOnWalkablePath(this.pathPolygons, x, y);
+    return getClosestPointOnWalkablePath(this.getActiveWalkablePolygons(), x, y);
   }
 
   private hasDirectLineOfSight(
@@ -484,7 +505,7 @@ export function createGardenscapesWorldScene(
     y2: number,
     margin: number = 0
   ): boolean {
-    return hasDirectLineOfSight(this.pathPolygons, x1, y1, x2, y2, margin);
+    return hasDirectLineOfSight(this.getActiveWalkablePolygons(), x1, y1, x2, y2, margin);
   }
 
   private findPath(
@@ -493,7 +514,16 @@ export function createGardenscapesWorldScene(
     targetX: number,
     targetY: number
   ): { x: number; y: number }[] {
-    return findPath(this.pathPolygons, this.canvasW, this.canvasH, this.TILE_SIZE, startX, startY, targetX, targetY);
+    return findPath(
+      this.getActiveWalkablePolygons(),
+      this.canvasW,
+      this.canvasH,
+      this.TILE_SIZE,
+      startX,
+      startY,
+      targetX,
+      targetY
+    );
   }
 
   private buildRoom(biome: BiomeId) {
@@ -504,6 +534,7 @@ export function createGardenscapesWorldScene(
     this.roomTimers.forEach((t) => t.destroy());
     this.roomTimers = [];
     this.pathPolygons = [];
+    this.walkablePolygons = [];
     this.currentHotspots = [];
     this.nearbyHotspot = null;
     bridge.stateRef.current.activeHotspotId = null;
@@ -643,10 +674,11 @@ export function createGardenscapesWorldScene(
     });
 
     if (onClick) {
-      target.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      target.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+        event?.stopPropagation?.();
         pointer.event?.stopPropagation?.();
         this.ignorePathClickUntil = this.time.now + 250;
-        if (bridge.stateRef.current.isAnyPopupOpen) return;
+        if (this.isMovementBlockedByPopup()) return;
         onClick(pointer);
       });
     }
@@ -741,16 +773,20 @@ export function createGardenscapesWorldScene(
     if (onClick) {
       this.makeClickableAndGlow(signImg, onClick, { parentContainer: container, glowRadius: width * 1.15 });
       titleText.setInteractive({ useHandCursor: true });
-      titleText.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      titleText.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+        event?.stopPropagation?.();
         pointer.event?.stopPropagation?.();
         this.ignorePathClickUntil = this.time.now + 250;
+        if (this.isMovementBlockedByPopup()) return;
         onClick();
       });
       if (subText) {
         subText.setInteractive({ useHandCursor: true });
-        subText.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        subText.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+          event?.stopPropagation?.();
           pointer.event?.stopPropagation?.();
           this.ignorePathClickUntil = this.time.now + 250;
+          if (this.isMovementBlockedByPopup()) return;
           onClick();
         });
       }
@@ -894,11 +930,12 @@ export function createGardenscapesWorldScene(
     this.pathPolygons = [
       // Dead-End Fountain Cul-de-Sac on the West end of the road (stops at x = 136, NO left path!)
       new Phaser.Geom.Rectangle(136, 368, 132, 128),
-      // Single Smooth Horizontal Main Street running East to the Farm
-      new Phaser.Geom.Rectangle(268, 396, w - 208, 72),
+      // Single Smooth Horizontal Main Street running from beneath the Fountain East to the Farm
+      new Phaser.Geom.Rectangle(200, 396, w - 140, 72),
       // Short Path South to the Oakvale Town Pool
       new Phaser.Geom.Rectangle(1096, 468, 56, 136),
     ];
+    this.walkablePolygons = [...this.pathPolygons];
 
     // Render Seamless Pebble Texture on the Road & Cul-de-Sac
     this.renderBiomePaths('path_town');
@@ -1335,13 +1372,15 @@ export function createGardenscapesWorldScene(
     };
 
     const farmRoadContainer = this.add.container(w - 65, 430);
-    const roadTile = this.add.image(15, 0, 'path_straight');
-    roadTile.setScale(0.45).setCrop(368, 0, 288, 242);
-    roadTile.setAlpha(0.0, 1.0, 0.0, 1.0);
-    farmRoadContainer.add(roadTile);
     farmRoadContainer.setSize(115, 68);
     farmRoadContainer.setInteractive({ useHandCursor: true });
-    farmRoadContainer.on('pointerdown', triggerFarm);
+    farmRoadContainer.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerFarm();
+    });
     this.worldContainer.add(farmRoadContainer);
 
     const farmArrowSign = this.add.image(w - 78, 395, 'farm_arrow_sign');
@@ -1418,6 +1457,11 @@ export function createGardenscapesWorldScene(
     if (isPlanted('desert')) {
       // South-East Lane extending offscreen South to Desert
       this.pathPolygons.push(new Phaser.Geom.Rectangle(w - 200, 450, 60, 360));
+    }
+    this.walkablePolygons = [...this.pathPolygons];
+    if (isPlanted('desert')) {
+      // Overlap horizontal avenue cleanly for corner pathfinding without altering path rendering
+      this.walkablePolygons.push({ x: w - 200, y: 390, width: 60, height: 420 });
     }
 
     // Render Packed Dirt Paths
@@ -1531,24 +1575,29 @@ export function createGardenscapesWorldScene(
   private renderBiomePaths(textureKey?: string) {
     const isDockPath = textureKey === 'path_lake' || textureKey === 'path_reefs';
     const isTundraIcePath = textureKey === 'path_tundra_ice' || textureKey === 'path_tundra_melted';
-    const isCustomStraightPath = isDockPath || isTundraIcePath;
+    const isTownPath = textureKey === 'path_town';
+    const isCustomStraightPath = isDockPath || isTundraIcePath || isTownPath;
     const straightKey = isCustomStraightPath ? textureKey! : 'path_straight';
     const straightHeight =
       textureKey === 'path_tundra_ice'
         ? 355
         : textureKey === 'path_tundra_melted'
           ? 532
-          : isDockPath
-            ? 409
-            : 242;
+          : isTownPath
+            ? 356
+            : isDockPath
+              ? 409
+              : 242;
     const CORE_STROKE_PX =
       textureKey === 'path_tundra_ice'
         ? 310
         : textureKey === 'path_tundra_melted'
           ? 400
-          : isDockPath
-            ? 250
-            : 145;
+          : isTownPath
+            ? 356
+            : isDockPath
+              ? 250
+              : 145;
     const TURN_ARM_PX = 220;
 
     type Span = {
@@ -1623,8 +1672,9 @@ export function createGardenscapesWorldScene(
       if (len <= 2) return;
       const scale = thickness / CORE_STROKE_PX;
       const fullSegLen = 1024 * scale;
-      // Slight overlap on custom/bridge segments eliminates 1px semi-transparent edge gaps
-      const overlap = isCustomStraightPath ? 8 * scale : 0;
+      // Slight overlap on custom/bridge segments eliminates 1px semi-transparent edge gaps,
+      // while path_town tiles edge-to-edge so half-cobblestones join seamlessly at seams.
+      const overlap = isTownPath ? 0.5 : isCustomStraightPath ? 8 * scale : 0;
       const stepLen = Math.max(1, fullSegLen - overlap);
 
       let cursor = a;
@@ -1647,8 +1697,8 @@ export function createGardenscapesWorldScene(
       const rem = b - cursor;
       if (rem > 2) {
         const cropW = Math.min(1024, Math.max(2, Math.round(rem / scale)));
-        const cropX = Math.round((1024 - cropW) / 2);
-        const mid = cursor + rem * 0.5;
+        const cropX = isTownPath ? 0 : Math.round((1024 - cropW) / 2);
+        const mid = isTownPath ? cursor + fullSegLen * 0.5 : cursor + rem * 0.5;
         const img = this.add.image(
           isHoriz ? mid : center,
           isHoriz ? center : mid,
@@ -1851,6 +1901,7 @@ export function createGardenscapesWorldScene(
     const currentPlot = bridge.stateRef.current.cropPlots?.[biome];
     const isPlanted = Boolean(currentPlot?.planted);
     const hasSeedsInBag = Boolean(bridge.stateRef.current.ownedSeeds?.[biome]);
+    const hasUpgrade = Boolean(bridge.stateRef.current.ownedUpgrades?.[biome]);
     const isBaby = isPlanted && currentPlot?.status === 'growing';
     const isReadyToHarvest = isPlanted && isRestored && !isBaby && !isWheatBlockedByDeadGrass;
 
@@ -1983,6 +2034,33 @@ export function createGardenscapesWorldScene(
 
     container.add(cropImage);
 
+    // Clickable Harm Factors & Yield Status badge above planted plot so players can inspect both harm factors anytime
+    const statusBadgeText = !isRestored
+      ? 'ⓘ 2 Harm Factors'
+      : hasUpgrade
+      ? '✨ 2x Optimal Yield'
+      : '⚠ 1x Suboptimal (ⓘ)';
+    const statusBadgeBg = !isRestored ? '#7f1d1d' : hasUpgrade ? '#14532d' : '#78350f';
+    const statusBadgeColor = !isRestored ? '#fecaca' : hasUpgrade ? '#86efac' : '#fde047';
+    const harmBadge = this.add
+      .text(0, cropOffsetY - 46, statusBadgeText, {
+        fontFamily: '"Silkscreen", monospace',
+        fontSize: '7.5px',
+        color: statusBadgeColor,
+        backgroundColor: statusBadgeBg,
+        padding: { x: 5, y: 2 },
+      })
+      .setOrigin(0.5);
+    container.add(harmBadge);
+    this.makeClickableAndGlow(
+      harmBadge,
+      () => {
+        sounds.playClick();
+        bridge.stateRef.current.openCropModal(biome);
+      },
+      { parentContainer: container, glowRadius: 55 }
+    );
+
     // Clickable & glows on hover!
     this.makeClickableAndGlow(cropImage, () => {
       if (isReadyToHarvest) {
@@ -2039,8 +2117,8 @@ export function createGardenscapesWorldScene(
       subLabel = `🌱 Baby Sprouts (${mins}m left)`;
       subColor = '#fef08a';
     } else if (isReadyToHarvest) {
-      subLabel = '🌾 Click to Harvest!';
-      subColor = '#86efac';
+      subLabel = hasUpgrade ? '✨ Harvest (2x Optimal!)' : '🌾 Harvest (1x Suboptimal)';
+      subColor = hasUpgrade ? '#86efac' : '#fde047';
     } else if (isWheatBlockedByDeadGrass && isRestored) {
       subLabel = '🌿 Restore Farm Grass First';
       subColor = '#fde047';
@@ -2125,9 +2203,19 @@ export function createGardenscapesWorldScene(
       bridge.stateRef.current.setCurrentBiome('town');
     };
 
+    const bindPortalClick = (obj: Phaser.GameObjects.GameObject, action: () => void) => {
+      obj.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+        event?.stopPropagation?.();
+        pointer.event?.stopPropagation?.();
+        this.ignorePathClickUntil = this.time.now + 250;
+        if (this.isMovementBlockedByPopup()) return;
+        action();
+      });
+    };
+
     container.setSize(120, 75);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerTown);
+    bindPortalClick(container, triggerTown);
 
     const townArrowSign = this.add.image(x + 18, y - 28, 'town_arrow_sign');
     townArrowSign.setDisplaySize(88, 73).setOrigin(0.5, 1.0);
@@ -2228,9 +2316,21 @@ export function createGardenscapesWorldScene(
 
     container.setSize(100, 70);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerLake);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerLake();
+    });
     fish.setInteractive({ useHandCursor: true });
-    fish.on('pointerdown', triggerLake);
+    fish.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerLake();
+    });
 
     this.worldContainer.add(container);
 
@@ -2296,7 +2396,13 @@ export function createGardenscapesWorldScene(
 
     container.setSize(100, 70);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerForest);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerForest();
+    });
 
     this.worldContainer.add(container);
 
@@ -2344,7 +2450,13 @@ export function createGardenscapesWorldScene(
 
     container.setSize(76, 50);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerTundra);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerTundra();
+    });
 
     this.worldContainer.add(container);
 
@@ -2389,7 +2501,13 @@ export function createGardenscapesWorldScene(
 
     container.setSize(80, 60);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerGrasslands);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerGrasslands();
+    });
 
     this.worldContainer.add(container);
 
@@ -2437,7 +2555,13 @@ export function createGardenscapesWorldScene(
 
     container.setSize(85, 60);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerDesert);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerDesert();
+    });
 
     this.worldContainer.add(container);
 
@@ -2494,7 +2618,13 @@ export function createGardenscapesWorldScene(
 
     container.setSize(86, 52);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerReefs);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerReefs();
+    });
 
     this.worldContainer.add(container);
 
@@ -2565,7 +2695,13 @@ export function createGardenscapesWorldScene(
 
     container.setSize(100, 56);
     container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', triggerReturn);
+    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
+      pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
+      triggerReturn();
+    });
 
     this.worldContainer.add(container);
 
@@ -2642,6 +2778,7 @@ export function createGardenscapesWorldScene(
     }
 
     this.renderBiomePaths(pathKey);
+    this.walkablePolygons = [...this.pathPolygons];
 
     // 3. Animal Friend at Center (w / 2, 330)
     const animalId = this.getAnimalForBiome(biome);
@@ -3816,9 +3953,11 @@ export function createGardenscapesWorldScene(
     };
     this.nemoObj = reefFishData as any;
 
-    const onReefFishClick = (pointer: Phaser.Input.Pointer) => {
+    const onReefFishClick = (pointer: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
+      event?.stopPropagation?.();
       pointer.event?.stopPropagation?.();
-      this.ignorePathClickUntil = this.time.now + 200;
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (bridge.stateRef.current.isAnyPopupOpen) return;
 
       if (bridge.stateRef.current.isNemoGuidedHome) {
         // Reunited loop-de-loop spin!
@@ -3897,9 +4036,11 @@ export function createGardenscapesWorldScene(
     this.marlinHoverPrompt = hoverContainer;
 
     hoverBg.setInteractive({ useHandCursor: true });
-    hoverBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    hoverBg.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
       pointer.event?.stopPropagation?.();
-      this.ignorePathClickUntil = this.time.now + 200;
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (bridge.stateRef.current.isAnyPopupOpen) return;
       this.triggerMarlinInteract();
     });
 
@@ -3959,9 +4100,11 @@ export function createGardenscapesWorldScene(
       nemoContainer.add(nemoSprite);
       this.easterEggsContainer.add(nemoContainer);
 
-      const onNemoInteract = (pointer?: Phaser.Input.Pointer) => {
+      const onNemoInteract = (pointer?: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
+        event?.stopPropagation?.();
         pointer?.event?.stopPropagation?.();
-        this.ignorePathClickUntil = this.time.now + 200;
+        this.ignorePathClickUntil = this.time.now + 250;
+        if (bridge.stateRef.current.isAnyPopupOpen) return;
         sounds.playBubble();
         this.growNemo(nemoSprite);
 
@@ -4202,9 +4345,11 @@ export function createGardenscapesWorldScene(
     }).setOrigin(0.5);
 
     const hit = this.add.rectangle(0, -12, 44, 28, 0x000000, 0).setInteractive({ useHandCursor: true });
-    hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    hit.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
       pointer.event?.stopPropagation?.();
-      this.ignorePathClickUntil = this.time.now + 200;
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (this.isMovementBlockedByPopup()) return;
       onClick();
     });
 
@@ -4313,10 +4458,12 @@ export function createGardenscapesWorldScene(
       }
     });
 
-    // Click bubble to dismiss early
+    // Click bubble to dismiss early without triggering ground click-to-move
     bg.setInteractive({ useHandCursor: true });
-    bg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    bg.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
+      event?.stopPropagation?.();
       pointer.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
       if (this.currentSpeechBubble === bubble) {
         this.currentSpeechBubble = null;
       }
@@ -4483,11 +4630,54 @@ export function createGardenscapesWorldScene(
   update(time: number, delta: number) {
     if (this.isTransitioning) return;
 
+    // Freeze all player movement whenever any modal, overlay, or speech bubble pop-up is open
+    if (this.isMovementBlockedByPopup()) {
+      this.currentPathWaypoints = [];
+      this.moveTarget = null;
+      if (this.playerBody) {
+        this.playerBody.setVelocity(0, 0);
+      }
+      if (this.playerSprite && !this.mushroomJumpTween && !this.isShivering) {
+        this.playerSprite.angle = 0;
+      }
+      if (this.currentSpeechBubble && this.speechBubbleFollowTarget) {
+        this.currentSpeechBubble.x = this.speechBubbleFollowTarget.x;
+        this.currentSpeechBubble.y = this.speechBubbleFollowTarget.y + this.speechBubbleFollowOffsetY;
+      }
+      if (this.retiringFarmerBubble && this.retiringFarmerSprite) {
+        this.retiringFarmerBubble.x = this.retiringFarmerSprite.x;
+        this.retiringFarmerBubble.y = this.retiringFarmerSprite.y - 72;
+        this.retiringFarmerBubble.setVisible(!bridge.stateRef.current.isFarmerIntroOpen);
+      }
+      if (this.retiredFarmerBubble && this.retiredFarmerSprite) {
+        this.retiredFarmerBubble.x = this.retiredFarmerSprite.x;
+        this.retiredFarmerBubble.y = this.retiredFarmerSprite.y - 84;
+        this.retiredFarmerBubble.setVisible(
+          !bridge.stateRef.current.isFarmerConsultOpen && !this.isFarmerVisitingGrandma
+        );
+      }
+      if (this.grandmaBubble && this.grandmaPersonSprite) {
+        this.grandmaBubble.x = this.grandmaPersonSprite.x;
+        this.grandmaBubble.y = this.grandmaPersonSprite.y - 82;
+        this.grandmaBubble.setVisible(
+          bridge.stateRef.current.activeTownBuilding !== 'grandma' && !this.isFarmerVisitingGrandma
+        );
+      }
+      this.broadcastNpcScreenPositions(false);
+      return;
+    }
+
+    const activeTag =
+      typeof document !== 'undefined' ? (document.activeElement?.tagName || '').toLowerCase() : '';
+    const isTypingInInput =
+      activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+
     let vx = 0;
     let vy = 0;
 
-    // 1. Navigation uses ARROW KEYS ONLY
+    // 1. Navigation uses ARROW KEYS ONLY (disabled while typing in inputs)
     const isArrowDown =
+      !isTypingInInput &&
       this.cursors &&
       (this.cursors.left?.isDown ||
         this.cursors.right?.isDown ||
@@ -4503,36 +4693,9 @@ export function createGardenscapesWorldScene(
       if (this.cursors.right?.isDown) vx += 1;
       if (this.cursors.up?.isDown) vy -= 1;
       if (this.cursors.down?.isDown) vy += 1;
-    } else if (this.currentPathWaypoints.length > 0) {
-      // 2. Multi-turn Waypoint navigation
-      const target = this.currentPathWaypoints[0];
-      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, target.x, target.y);
-
-      if (dist <= 12) {
-        this.currentPathWaypoints.shift();
-        if (this.currentPathWaypoints.length > 0) {
-          const nextTarget = this.currentPathWaypoints[0];
-          const angle = Phaser.Math.Angle.Between(this.player.x, this.player.y, nextTarget.x, nextTarget.y);
-          vx = Math.cos(angle);
-          vy = Math.sin(angle);
-        } else {
-          this.moveTarget = null;
-        }
-      } else {
-        const angle = Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y);
-        vx = Math.cos(angle);
-        vy = Math.sin(angle);
-      }
     }
 
-    const dt = delta ? Math.min(delta / 1000, 0.04) : 0.016;
-    const closestNow = this.getClosestPointOnWalkablePath(this.player.x, this.player.y);
-    const currentDistFromPath = Phaser.Math.Distance.Between(
-      this.player.x,
-      this.player.y,
-      closestNow.x,
-      closestNow.y
-    );
+    const dt = delta ? Math.min(delta / 1000, 0.05) : 0.016;
 
     // Check if sprite is on Tundra Glacial Ice Patch
     const isOnIce =
@@ -4544,60 +4707,124 @@ export function createGardenscapesWorldScene(
     const isCoffeeBoosted = Boolean(
       bridge.stateRef.current.speedBoostUntil && Date.now() < bridge.stateRef.current.speedBoostUntil
     );
-    const baseSpeed = isCoffeeBoosted ? this.speed * 2 : this.speed;
-    const currentSpeed = isOnIce ? (isCoffeeBoosted ? 480 * 2 : 480) : baseSpeed;
+    // Actual movement multiplier is 1.5x (UI displays 2x speed)
+    const speedMultiplier = isCoffeeBoosted ? 1.5 : 1;
+    const currentSpeed = (isOnIce ? 480 : this.speed) * speedMultiplier;
 
-    // Path constraint check & Anti-stuck recovery
-    if (vx !== 0 || vy !== 0) {
-      // Mirror farmer icon so it always faces forward into motion
-      if (vx > 0.05) {
-        if (this.playerSprite) this.playerSprite.setFlipX(true);
-      } else if (vx < -0.05) {
-        if (this.playerSprite) this.playerSprite.setFlipX(false);
-      }
+    const prevX = this.player.x;
+    const prevY = this.player.y;
+    let newX = prevX;
+    let newY = prevY;
+    let moveDirX = 0;
 
-      const len = Math.sqrt(vx * vx + vy * vy);
+    const minBoundX = 14;
+    const maxBoundX = this.canvasW - 14;
+    const minBoundY = 20;
+    const maxBoundY = this.canvasH - 8;
+
+    if (isArrowDown && (vx !== 0 || vy !== 0)) {
+      moveDirX = vx;
+      const len = Math.hypot(vx, vy);
       const nvx = vx / len;
       const nvy = vy / len;
-      const step = currentSpeed * dt;
+      const totalStep = currentSpeed * dt;
+      const subSteps = Math.max(1, Math.ceil(totalStep / 4));
+      const step = totalStep / subSteps;
 
-      const nextX = this.player.x + nvx * step;
-      const nextY = this.player.y + nvy * step;
+      for (let i = 0; i < subSteps; i++) {
+        const candX = Phaser.Math.Clamp(newX + nvx * step, minBoundX, maxBoundX);
+        const candY = Phaser.Math.Clamp(newY + nvy * step, minBoundY, maxBoundY);
 
-      const canMoveBoth = this.isPointOnWalkablePath(nextX, nextY, 4);
-      const canMoveX = this.isPointOnWalkablePath(nextX, this.player.y, 4);
-      const canMoveY = this.isPointOnWalkablePath(this.player.x, nextY, 4);
+        const canMoveBoth = this.isPointOnWalkablePath(candX, candY, 3);
+        const canMoveX = nvx !== 0 && this.isPointOnWalkablePath(candX, newY, 3);
+        const canMoveY = nvy !== 0 && this.isPointOnWalkablePath(newX, candY, 3);
 
-      if (canMoveBoth) {
-        this.playerBody.setVelocity(nvx * currentSpeed, nvy * currentSpeed);
-      } else if (canMoveX && !canMoveY) {
-        this.playerBody.setVelocity(nvx * currentSpeed, 0);
-      } else if (canMoveY && !canMoveX) {
-        this.playerBody.setVelocity(0, nvy * currentSpeed);
-      } else {
-        // If moving toward path when slightly off-path, allow movement that decreases distance
-        const nextClosest = this.getClosestPointOnWalkablePath(nextX, nextY);
-        const nextDist = Phaser.Math.Distance.Between(
-          nextX,
-          nextY,
-          nextClosest.x,
-          nextClosest.y
-        );
-
-        if (nextDist < currentDistFromPath) {
-          this.playerBody.setVelocity(nvx * currentSpeed, nvy * currentSpeed);
+        if (canMoveBoth) {
+          newX = candX;
+          newY = candY;
+        } else if (canMoveX && !canMoveY) {
+          newX = candX;
+        } else if (canMoveY && !canMoveX) {
+          newY = candY;
         } else {
-          this.playerBody.setVelocity(0, 0);
-          if (this.currentPathWaypoints.length > 0) {
-            this.currentPathWaypoints.shift();
+          // Recovery if slightly off-path: allow movement strictly back toward the nearest walkable point
+          const curClosest = this.getClosestPointOnWalkablePath(newX, newY);
+          const curDist = Phaser.Math.Distance.Between(newX, newY, curClosest.x, curClosest.y);
+          const nextClosest = this.getClosestPointOnWalkablePath(candX, candY);
+          const nextDist = Phaser.Math.Distance.Between(candX, candY, nextClosest.x, nextClosest.y);
+          if (curDist > 0.5 && nextDist < curDist) {
+            newX = candX;
+            newY = candY;
+          } else {
+            break;
           }
         }
+      }
+    } else if (this.currentPathWaypoints.length > 0) {
+      // 2. Exact frame-rate-independent polyline stepping (prevents overshooting at high speed)
+      let remainingStep = currentSpeed * dt;
+
+      while (remainingStep > 0 && this.currentPathWaypoints.length > 0) {
+        const target = this.currentPathWaypoints[0];
+        const dx = target.x - newX;
+        const dy = target.y - newY;
+        const dist = Math.hypot(dx, dy);
+
+        if (Math.abs(dx) > 0.05) {
+          moveDirX = dx;
+        }
+
+        if (dist <= remainingStep) {
+          newX = Phaser.Math.Clamp(target.x, minBoundX, maxBoundX);
+          newY = Phaser.Math.Clamp(target.y, minBoundY, maxBoundY);
+          remainingStep -= dist;
+          this.currentPathWaypoints.shift();
+          if (this.currentPathWaypoints.length === 0) {
+            this.moveTarget = null;
+          }
+        } else {
+          const candX = Phaser.Math.Clamp(newX + (dx / dist) * remainingStep, minBoundX, maxBoundX);
+          const candY = Phaser.Math.Clamp(newY + (dy / dist) * remainingStep, minBoundY, maxBoundY);
+          if (this.isPointOnWalkablePath(candX, candY, 4)) {
+            newX = candX;
+            newY = candY;
+          } else {
+            // Re-route cleanly around obstacles if needed instead of bumping or skipping destination
+            const finalGoal = this.currentPathWaypoints[this.currentPathWaypoints.length - 1];
+            const safeStart = this.getClosestPointOnWalkablePath(newX, newY);
+            const rerouted = this.findPath(safeStart.x, safeStart.y, finalGoal.x, finalGoal.y);
+            this.currentPathWaypoints = rerouted;
+            if (rerouted.length === 0) {
+              this.moveTarget = null;
+            }
+          }
+          remainingStep = 0;
+        }
+      }
+    }
+
+    const movedThisFrame = Phaser.Math.Distance.Between(prevX, prevY, newX, newY);
+    const isMoving = movedThisFrame > 0.2;
+
+    if (newX !== prevX || newY !== prevY) {
+      this.player.setPosition(newX, newY);
+    }
+    if (this.playerBody) {
+      this.playerBody.reset(newX, newY);
+      this.playerBody.setVelocity(0, 0);
+    }
+
+    if (isMoving) {
+      if (moveDirX > 0.05) {
+        if (this.playerSprite) this.playerSprite.setFlipX(true);
+      } else if (moveDirX < -0.05) {
+        if (this.playerSprite) this.playerSprite.setFlipX(false);
       }
 
       if (isOnIce) {
         // Ice skating posture: tilt slightly and spray frost sparks
         if (this.playerSprite && !this.isShivering) {
-          this.playerSprite.angle = nvx >= 0 ? 8 : -8;
+          this.playerSprite.angle = moveDirX >= 0 ? 8 : -8;
         }
         this.spawnIceGliderParticles(this.player.x, this.player.y);
         if (time >= this.lastIceSlideSoundTime) {
@@ -4621,21 +4848,17 @@ export function createGardenscapesWorldScene(
         }
       }
     } else {
-      this.playerBody.setVelocity(0, 0);
       if (this.playerSprite && !this.mushroomJumpTween && !this.isShivering) {
         this.playerSprite.angle = 0;
       }
     }
 
     // Step sounds for when avatar is moving around on the map (suppressed while sliding on ice)
-    const isMoving =
-      this.playerBody &&
-      (Math.abs(this.playerBody.velocity.x) > 10 || Math.abs(this.playerBody.velocity.y) > 10);
-
     if (isMoving) {
+      const effectiveStepInterval = isCoffeeBoosted ? Math.round(this.stepInterval / 1.35) : this.stepInterval;
       if (!isOnIce && time >= this.nextStepTime) {
         sounds.playStep(this.currentRoomId);
-        this.nextStepTime = time + this.stepInterval;
+        this.nextStepTime = time + effectiveStepInterval;
       }
     } else {
       // Reset so footsteps trigger promptly when walking starts again
@@ -4873,8 +5096,20 @@ export function createGardenscapesWorldScene(
     // Only push to React state when the rounded-pixel position actually changes (avoids 60fps re-renders).
     if (nearest) {
       const cam = this.cameras.main;
-      const screenX = Math.round((nearest.x - cam.worldView.x) * cam.zoom);
-      const screenY = Math.round((nearest.y - cam.worldView.y) * cam.zoom);
+      const canvasEl = this.game?.canvas;
+      const containerEl = bridge.getContainerElement();
+      let screenX = Math.round((nearest.x - cam.worldView.x) * cam.zoom);
+      let screenY = Math.round((nearest.y - cam.worldView.y) * cam.zoom);
+      if (canvasEl && containerEl) {
+        const cRect = canvasEl.getBoundingClientRect();
+        const pRect = containerEl.getBoundingClientRect();
+        screenX = Math.round(
+          cRect.left - pRect.left + (nearest.x - cam.worldView.x) * cam.zoom * (cRect.width / this.canvasW)
+        );
+        screenY = Math.round(
+          cRect.top - pRect.top + (nearest.y - cam.worldView.y) * cam.zoom * (cRect.height / this.canvasH)
+        );
+      }
       const prev = (this as any)._lastHotspotScreenPos as { x: number; y: number } | null;
       if (!prev || prev.x !== screenX || prev.y !== screenY) {
         (this as any)._lastHotspotScreenPos = { x: screenX, y: screenY };

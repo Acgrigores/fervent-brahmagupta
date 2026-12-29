@@ -41,6 +41,9 @@ export default function GrandmaDialogueOverlay({
   return (
     <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
       <div
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         style={{ left: clampedLeft, top: clampedTop, transform: 'translate(-50%, -100%)' }}
         className="pointer-events-auto fixed w-[340px] sm:w-[355px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
       >

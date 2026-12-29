@@ -59,6 +59,7 @@ export interface PhaserWorldState {
   openTownBuilding: (buildingId: TownBuildingId | null) => void;
   setIsBarnModalOpen: (open: boolean) => void;
   ownedSeeds: Partial<Record<FarmCropBiome, boolean>>;
+  ownedUpgrades: Partial<Record<FarmCropBiome, boolean>>;
   plantCropSeed: (biome: FarmCropBiome) => boolean;
   isBiomePathUnlocked: (biome: BiomeId) => boolean;
   speedBoostUntil: number | null;

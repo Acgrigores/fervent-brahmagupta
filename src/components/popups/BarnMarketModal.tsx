@@ -26,7 +26,12 @@ export default function BarnMarketModal() {
   if (!isBarnModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-sm animate-in fade-in duration-150 font-pixel">
+    <div
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-sm animate-in fade-in duration-150 font-pixel"
+    >
       <div className="relative w-full max-w-lg pixel-panel overflow-hidden text-[#2e1005] shadow-2xl">
         <div className="flex items-center justify-between p-4 border-b-4 border-[#2e1005] bg-[#78350f] text-[#fffbeb]">
           <div>

@@ -104,11 +104,31 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     biomeDisplayName: 'Crystal Marsh & Lake',
     produceIcon: '/assets/crops/produce_corn.png',
     produceName: 'Golden Sweet Corn',
+    agronomicHarm: {
+      id: 'upgrade_lake_corn',
+      biome: 'lake',
+      cropKey: 'corn',
+      problemTitle: 'Wind-Exposed Plot Location & Tall-Stalk Lodging ("Greensnap")',
+      problemShort: 'Wind Lodging in Exposed Location',
+      problemCategory: 'Crop Location & Wind Exposure',
+      problemExplanation:
+        'Because the Lake corn plot sits in an open, wind-swept valley corridor, traditional 10-foot corn stalks suffer root lodging and "greensnap" during gusts—flattening plants before ears finish filling and limiting planting density.',
+      bayerUpgradeName: 'Bayer Preceon™ Short-Stature Smart Corn System',
+      shortUpgradeName: 'Bayer Preceon™ Smart Corn',
+      bayerPillar: 'Seeds & Traits Innovation',
+      bayerSolutionExplanation:
+        'Bayer’s Preceon™ Smart Corn hybrids grow under 7 feet tall with thicker stalks and deeper root anchors, resisting high-wind lodging in exposed field locations while supporting higher planting density and late-season care.',
+      farmerSuboptimalAdvice:
+        'Your Sweet Corn is only yielding 1x cob per harvest because that open lakeside plot catches heavy valley gusts—tall traditional stalks keep snapping and lodging in the wind! Head to Oakvale Farm Supply and buy the Bayer Preceon™ Short-Stature Smart Corn System ($30) to anchor deep roots, stop wind snap, and double production to 2x!',
+      cost: 30,
+      baseYield: 1,
+      upgradedYield: 2,
+    },
   },
   forest: {
     biome: 'forest',
     name: 'Canopy Shade Coffee Grove',
-    icon: '/assets/crops/crop_flourish.png',
+    icon: '/assets/crops/crop_forest_flourish.png',
     deadIcon: '/assets/crops/crop_forest_dead.png',
     crisisDescription: 'Wildfire smoke and toxic ash clouds blanket the mountain coffee grove, charring the tender plants and suffocating blossom bees.',
     flourishDescription: 'Wildfires prevented! Rich crimson coffee cherries and fragrant shade-grown arabica beans hang from lush branches buzzing with honeybees!',
@@ -125,6 +145,26 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     biomeDisplayName: 'Old-Growth Canopy Forest',
     produceIcon: '/assets/crops/produce_coffee.png',
     produceName: 'Canopy Coffee Beans',
+    agronomicHarm: {
+      id: 'upgrade_forest_coffee',
+      biome: 'forest',
+      cropKey: 'coffee_beans',
+      problemTitle: 'Uneven Slope Microclimates & Nutrient-Leached Field Zones',
+      problemShort: 'Uneven Slope & Fertility Zones',
+      problemCategory: 'Crop Location & Zone Precision',
+      problemExplanation:
+        'Mountain coffee rows span steep micro-locations with uneven canopy shade and rainfall runoff that leaches nutrients from upper slopes while over-saturating lower pockets, causing erratic cherry ripening and wasted inputs.',
+      bayerUpgradeName: 'Climate FieldView™ Precision Zone & Fertility Mapper',
+      shortUpgradeName: 'Climate FieldView™ Mapper',
+      bayerPillar: 'Digital Farming (Climate FieldView™)',
+      bayerSolutionExplanation:
+        'Bayer’s Climate FieldView™ digital platform uses satellite and field-sensor imagery to map micro-location stress zones and generate variable-rate nutrient prescriptions so every coffee bush ripens uniformly.',
+      farmerSuboptimalAdvice:
+        'Canopy Coffee production is suboptimal (1x bag) because sloped forest plots have uneven shade and nutrient-leached zones—half your bushes are hungry while others get over-fertilized! Visit Oakvale Farm Supply and buy the Climate FieldView™ Precision Zone & Fertility Mapper ($45) to balance every row and boost yield to 2x!',
+      cost: 45,
+      baseYield: 1,
+      upgradedYield: 2,
+    },
   },
   tundra: {
     biome: 'tundra',
@@ -146,6 +186,26 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     biomeDisplayName: 'Glacial Tundra & Permafrost',
     produceIcon: '/assets/crops/produce_sunflower.png',
     produceName: 'Tundra Flowers',
+    agronomicHarm: {
+      id: 'upgrade_tundra_sunflower',
+      biome: 'tundra',
+      cropKey: 'sunflower',
+      problemTitle: 'Cold-Soil Seedling Damping-Off & Early Root Pest Pressure',
+      problemShort: 'Cold-Soil Seedling Damping-Off',
+      problemCategory: 'Cold-Soil Seed Establishment',
+      problemExplanation:
+        'In chilly, short-season northern soils, sunflower seeds germinate slowly, leaving tender emerging roots vulnerable to soilborne Pythium/Fusarium damping-off fungi and early root-chewing beetles that thin out stands.',
+      bayerUpgradeName: 'Bayer Acceleron® Bio-Enhanced Seed Protection',
+      shortUpgradeName: 'Bayer Acceleron® Seed Coating',
+      bayerPillar: 'Seed Applied Solutions & Biologicals',
+      bayerSolutionExplanation:
+        'Bayer Acceleron® coats seeds with targeted crop protection and root-colonizing biologicals that shield germinating seedlings from cold-soil fungi and early pests while stimulating vigorous root establishment.',
+      farmerSuboptimalAdvice:
+        'Your Tundra Flowers are producing suboptimally (1x harvest) because chilly northern soil slows germination, letting damping-off fungi and root beetles thin out young sprouts! Buy Bayer Acceleron® Bio-Enhanced Seed Protection ($65) at Oakvale Farm Supply to protect emerging roots and double harvest yield to 2x!',
+      cost: 65,
+      baseYield: 1,
+      upgradedYield: 2,
+    },
   },
   grasslands: {
     biome: 'grasslands',
@@ -167,11 +227,31 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     biomeDisplayName: 'Smart Farmlands & Prairie',
     produceIcon: '/assets/crops/produce_wheat.png',
     produceName: 'Prairie Wheat',
+    agronomicHarm: {
+      id: 'upgrade_grasslands_wheat',
+      biome: 'grasslands',
+      cropKey: 'wheat',
+      problemTitle: 'Continuous Monoculture & Soil Nitrogen Depletion (No Soil Cycling)',
+      problemShort: 'Uncycled Soil Nutrient Depletion',
+      problemCategory: 'Soil Cycling & Regenerative Health',
+      problemExplanation:
+        'Growing wheat repeatedly in the same plot without cycling rotational cover crops exhausts plant-available soil nitrogen, compacts root zones, and starves beneficial soil microbes, leaving grain heads half-filled.',
+      bayerUpgradeName: 'Bayer CoverCrops™ & Carbon-Smart Soil Cycling Kit',
+      shortUpgradeName: 'Bayer CoverCrops™ Soil Kit',
+      bayerPillar: 'Soil Health & Regenerative Agriculture',
+      bayerSolutionExplanation:
+        'Bayer’s regenerative cover-cropping and rotation programs cycle nitrogen-fixing legumes and winter cover crops (like CoverCress™) with minimum tillage to naturally replenish nitrogen, sequester carbon, and rebuild topsoil.',
+      farmerSuboptimalAdvice:
+        'Your Prairie Wheat yield is suboptimal (only 1x sheaf) because planting wheat back-to-back without cycling the soil has drained the plot’s nitrogen and organic matter! Head to Oakvale Farm Supply and buy the Bayer CoverCrops™ & Carbon-Smart Soil Cycling Kit ($25) to cycle nitrogen-fixing cover crops and double production to 2x!',
+      cost: 25,
+      baseYield: 1,
+      upgradedYield: 2,
+    },
   },
   desert: {
     biome: 'desert',
     name: 'Sunfire Oasis Apples',
-    icon: '/assets/crops/crop_flourish.png',
+    icon: '/assets/crops/crop_desert_flourish.png',
     deadIcon: '/assets/crops/crop_desert_dead.png',
     crisisDescription: 'Severe drought and dried groundwater have parched the oasis beds into cracked dust bowls, shriveling the desert apple trees.',
     flourishDescription: 'Solar artesian wellspring running! Precision drip irrigation feeds crisp, sweet oasis apples under shaded acacia belts!',
@@ -188,6 +268,26 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     biomeDisplayName: 'Sunfire Savanna Oasis',
     produceIcon: '/assets/crops/produce_apple.png',
     produceName: 'Sunfire Oasis Apples',
+    agronomicHarm: {
+      id: 'upgrade_desert_apple',
+      biome: 'desert',
+      cropKey: 'apple',
+      problemTitle: 'Fungal Blossom Blight, Scab & Abiotic Root Heat Stress',
+      problemShort: 'Blossom Fungal Blight & Heat Stress',
+      problemCategory: 'Biological Crop Protection',
+      problemExplanation:
+        'When warm oasis irrigation humidity meets intense daytime desert heat, fungal pathogens (apple scab, powdery mildew, and blossom blight) attack fruit set while heat stress weakens fine feeder roots, causing premature fruit drop.',
+      bayerUpgradeName: 'Bayer Serenade® Biological Crop Protection',
+      shortUpgradeName: 'Bayer Serenade® Biologicals',
+      bayerPillar: 'Biological Crop Protection',
+      bayerSolutionExplanation:
+        'Powered by beneficial Bacillus subtilis (QST 713) microbes, Bayer Serenade® colonizes blossoms and root zones to naturally block fungal pathogens, activate plant heat-stress defenses, and protect beneficial pollinators.',
+      farmerSuboptimalAdvice:
+        'Your Oasis Apples are stuck at suboptimal 1x yield because oasis humidity plus desert heat is sparking fungal blossom blight and stressing the tree roots! Go to Oakvale Farm Supply and buy Bayer Serenade® Biological Crop Protection ($40) to shield blossoms naturally and double your apple harvest to 2x!',
+      cost: 40,
+      baseYield: 1,
+      upgradedYield: 2,
+    },
   },
   reefs: {
     biome: 'reefs',
@@ -209,6 +309,26 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     biomeDisplayName: 'Hawksbill Coral Barrier',
     produceIcon: '/assets/crops/produce_rice.png',
     produceName: 'Coastal Tidal Rice',
+    agronomicHarm: {
+      id: 'upgrade_reefs_rice',
+      biome: 'reefs',
+      cropKey: 'rice',
+      problemTitle: 'Waterlogged Puddled Transplanting, Root Hypoxia & Weed Competition',
+      problemShort: 'Flooded Paddy Stress & Weeds',
+      problemCategory: 'Water-Smart Seeding & Weed Control',
+      problemExplanation:
+        'Traditional continuously flooded puddled rice wastes scarce freshwater, traps roots in low-oxygen methane-producing mud, and suffers fierce early competition from aggressive paddy weeds when water levels fluctuate.',
+      bayerUpgradeName: 'Bayer DirectAcres™ Direct-Seeded Rice (DSR) System',
+      shortUpgradeName: 'Bayer DirectAcres™ Rice Kit',
+      bayerPillar: 'Regenerative Rice & Crop Protection',
+      bayerSolutionExplanation:
+        'Bayer’s DirectAcres™ program replaces flooded puddled transplanting with precision Direct-Seeded Rice hybrids and targeted weed management—cutting water use by up to 40%, slashing methane, and growing stronger tillers.',
+      farmerSuboptimalAdvice:
+        'Tidal Rice production is suboptimal (1x harvest) because old-fashioned flooded puddling suffocates roots in stagnant mud and lets paddy weeds steal nutrients! Visit Oakvale Farm Supply and buy the Bayer DirectAcres™ Direct-Seeded Rice System ($55) to aerate roots, stop weeds, and double rice production to 2x!',
+      cost: 55,
+      baseYield: 1,
+      upgradedYield: 2,
+    },
   },
 };
 

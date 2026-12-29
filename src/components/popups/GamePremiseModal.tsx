@@ -212,7 +212,7 @@ export default function GamePremiseModal() {
                 <strong>3. TALK WITH ANIMALS:</strong> Consult with endangered wildlife guardians to discover actionable solutions.
               </div>
               <div className="p-2 bg-[#fefce8] border border-[#fde68a]">
-                <strong>4. BLOOM THE PLANET:</strong> Quench fires, sort waste, petition coal plants, and deploy smart farming to revive crops!
+                <strong>4. SOLVE BOTH HARM FACTORS:</strong> Restore biomes to revive crops, then ask Farmer Barnaby why yield is suboptimal and buy Bayer upgrades at Farm Supply to double production!
               </div>
             </div>
           </div>
