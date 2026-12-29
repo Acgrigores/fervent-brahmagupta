@@ -2,11 +2,11 @@
 
 import React from 'react';
 import { X } from 'lucide-react';
-import { GRANDMA_DIALOGUES, GRANDMA_FARMER_CRUSH_DIALOGUES } from '@/data/dialogues';
+import { getGrandmaDialogues } from '@/data/dialogues';
 import { sounds } from '@/utils/soundEffects';
 
 interface GrandmaDialogueOverlayProps {
-  hasFarmerRetired: boolean;
+  isBarnabyMode: boolean;
   grandmaDialogStep: number;
   onNextStep: (totalLines: number) => void;
   grandmaScreenPos: { x: number; y: number };
@@ -16,7 +16,7 @@ interface GrandmaDialogueOverlayProps {
 }
 
 export default function GrandmaDialogueOverlay({
-  hasFarmerRetired,
+  isBarnabyMode,
   grandmaDialogStep,
   onNextStep,
   grandmaScreenPos,
@@ -24,17 +24,10 @@ export default function GrandmaDialogueOverlay({
   onTakeCookie,
   onClose,
 }: GrandmaDialogueOverlayProps) {
-  const grandmaDialogues = hasFarmerRetired
-    ? [
-        GRANDMA_DIALOGUES[0],
-        GRANDMA_FARMER_CRUSH_DIALOGUES[0],
-        GRANDMA_DIALOGUES[1],
-        GRANDMA_FARMER_CRUSH_DIALOGUES[1],
-        ...GRANDMA_DIALOGUES.slice(2),
-      ]
-    : GRANDMA_DIALOGUES;
-
-  const currentGrandmaLine = grandmaDialogues[grandmaDialogStep % grandmaDialogues.length];
+  const grandmaDialogues = getGrandmaDialogues(isBarnabyMode);
+  const clampedStep = Math.min(grandmaDialogStep, grandmaDialogues.length - 1);
+  const isLastStep = clampedStep >= grandmaDialogues.length - 1;
+  const currentGrandmaLine = grandmaDialogues[clampedStep];
   const clampedLeft = `clamp(185px, ${grandmaScreenPos.x}px, calc(100vw - 185px))`;
   const clampedTop = `clamp(240px, calc(${grandmaScreenPos.y}px - 8px), calc(100vh - 24px))`;
 
@@ -67,16 +60,25 @@ export default function GrandmaDialogueOverlay({
             &ldquo;{currentGrandmaLine}&rdquo;
           </p>
 
-          <div className="mt-2 flex justify-end">
+          <div className="mt-2.5 flex items-center justify-between">
+            <span className="text-[8.5px] font-bold text-[#78350f]/70">
+              {clampedStep + 1} / {grandmaDialogues.length}
+            </span>
             <button
               onClick={() => {
                 sounds.playClick();
-                onNextStep(grandmaDialogues.length);
+                if (isLastStep) {
+                  onClose();
+                } else {
+                  onNextStep(grandmaDialogues.length);
+                }
               }}
-              className="text-[9.5px] font-bold text-[#7e22ce] hover:text-[#581c87] flex items-center gap-1 cursor-pointer animate-pulse"
+              className={`text-[9.5px] font-bold text-[#7e22ce] hover:text-[#581c87] flex items-center gap-1 cursor-pointer ${
+                !isLastStep ? 'animate-pulse' : ''
+              }`}
             >
-              <span>Next</span>
-              <span>▸</span>
+              <span>{isLastStep ? 'Close' : 'Next'}</span>
+              <span>{isLastStep ? '✕' : '▸'}</span>
             </button>
           </div>
 
@@ -98,15 +100,12 @@ export default function GrandmaDialogueOverlay({
           />
         </div>
 
-        {!cookieGiven && grandmaDialogStep >= 1 && (
+        {!isBarnabyMode && !cookieGiven && isLastStep && (
           <button
-            onClick={() => {
-              sounds.playCoin();
-              onTakeCookie();
-            }}
+            onClick={onTakeCookie}
             className="mt-5 px-4 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 animate-bounce cursor-pointer"
           >
-            <span>Take Cookie (+$15)</span>
+            <span>Pick Up Money (+$15)</span>
           </button>
         )}
       </div>

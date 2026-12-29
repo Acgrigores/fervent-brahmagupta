@@ -25,6 +25,8 @@ export default function FarmerModal() {
     closeFarmerIntroModal,
     hasCompletedFarmerIntro,
     completeFarmerIntro,
+    farmerIntroStep: introStep,
+    setFarmerIntroStep: setIntroStep,
     retireFarmerToTown,
     isFarmerConsultOpen,
     closeFarmerConsultModal,
@@ -41,7 +43,6 @@ export default function FarmerModal() {
     quests,
   } = useGameState();
 
-  const [introStep, setIntroStep] = useState(0);
   const [selectedTopic, setSelectedTopic] = useState<ConsultTopic>('grasslands');
   const [now, setNow] = useState(Date.now());
   const [introScreenPos, setIntroScreenPos] = useState<{ x: number; y: number }>(() => ({
@@ -123,7 +124,7 @@ export default function FarmerModal() {
         completeFarmerIntro();
       }
     }
-  }, [isFarmerIntroOpen, completeFarmerIntro]);
+  }, [isFarmerIntroOpen, completeFarmerIntro, setIntroStep]);
 
   useEffect(() => {
     if (isFarmerConsultOpen && !availableOptions.includes(selectedTopic)) {
@@ -178,7 +179,11 @@ export default function FarmerModal() {
               <button
                 onClick={() => {
                   sounds.playClick();
-                  const nextStep = (introStep + 1) % FARMER_INTRO_DIALOGUES.length;
+                  if (isLastIntroStep) {
+                    closeFarmerIntroModal();
+                    return;
+                  }
+                  const nextStep = introStep + 1;
                   setIntroStep(nextStep);
                   if (nextStep >= FARMER_INTRO_DIALOGUES.length - 1) {
                     completeFarmerIntro();
@@ -188,8 +193,8 @@ export default function FarmerModal() {
                   !isLastIntroStep ? 'animate-pulse' : ''
                 }`}
               >
-                <span>{isLastIntroStep ? 'Replay' : 'Next'}</span>
-                <span>{isLastIntroStep ? '↺' : '▸'}</span>
+                <span>{isLastIntroStep ? 'Close' : 'Next'}</span>
+                <span>{isLastIntroStep ? '✕' : '▸'}</span>
               </button>
             </div>
 

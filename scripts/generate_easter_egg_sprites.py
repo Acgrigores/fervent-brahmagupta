@@ -84,7 +84,7 @@ class Sprite:
         big.save(path, "PNG", optimize=True)
         print(f"Generated {name}.png ({self.size * SCALE}x{self.size * SCALE})")
 
-# 1. 🍄 MUSHROOM
+# 1. MUSHROOM
 def generate_mushroom():
     s = Sprite()
     cream = (245, 235, 215)
@@ -110,7 +110,7 @@ def generate_mushroom():
     s.px(25, 28, (245, 140, 150))
     s.finish("mushroom", shadow_box=(11, 34, 29, 38))
 
-# 2. 🐟 PIP (Young Royal Violet & Gold Reef Fish)
+# 2. PIP (Young Royal Violet & Gold Reef Fish)
 def generate_pip():
     s = Sprite()
     violet = (147, 72, 235)
@@ -144,20 +144,20 @@ def generate_pip():
     s.line([(15, 26), (13, 28)], trim, width=1)
     # Eye & Smile
     s.eye(7, 16)
-    s.line([(4, 22), (6, 23)], trim)
+    s.line([(5, 22), (7, 23)], trim)
     s.px(8, 20, (244, 144, 182))
     s.finish("pip", add_shadow=False)
 
-# 2b. 🐟 KOA (Adult Indigo-Violet & Amber-Gold Reef Fish, Pip's Father)
+# 2b. KOA (Adult Indigo-Violet & Amber-Gold Reef Fish, Pip's Father)
 def generate_koa():
     s = Sprite()
     deep_indigo = (98, 44, 196)
     amber_gold = (245, 176, 24)
     trim = (28, 16, 46)
     # Caudal Tail fin - broader adult fin
-    s.poly([(30, 16), (39, 10), (37, 20), (39, 30), (30, 24)], amber_gold, edge=-35)
-    s.line([(37, 11), (35, 20), (37, 29)], trim, width=1)
-    s.poly([(36, 13), (38, 11), (36, 20), (38, 29), (36, 27)], (255, 236, 153), edge=None, shading=False)
+    s.poly([(29, 16), (38, 10), (36, 20), (38, 30), (29, 24)], amber_gold, edge=-35)
+    s.line([(36, 11), (34, 20), (36, 29)], trim, width=1)
+    s.poly([(35, 13), (37, 11), (35, 20), (37, 29), (35, 27)], (255, 236, 153), edge=None, shading=False)
     # Majestic Dorsal fin
     s.poly([(13, 7), (21, 4), (28, 6), (30, 13), (15, 12)], amber_gold, edge=-30)
     s.line([(15, 6), (28, 5)], trim, width=1)
@@ -187,7 +187,7 @@ def generate_koa():
     s.px(7, 19, (236, 130, 172))
     s.finish("koa", add_shadow=False)
 
-# 2c. 🐟 GENERIC FRESHWATER FISH (Lake Dock)
+# 2c. GENERIC FRESHWATER FISH (Lake Dock)
 def generate_fish():
     s = Sprite()
     teal = (38, 166, 188)
@@ -223,7 +223,7 @@ def generate_fish():
     s.px(9, 20, (245, 150, 165))
     s.finish("fish", add_shadow=False)
 
-# 3. 🌵 WAVING CACTUS (Trunk + stationary left arm, and waving right arm)
+# 3. WAVING CACTUS (Trunk + stationary left arm, and waving right arm)
 def generate_cactus():
     # Full cactus with two arms
     s = Sprite()
@@ -277,7 +277,7 @@ def generate_cactus():
     s_arm.px(16, 16, (240, 240, 220))
     s_arm.finish("cactus_arm", add_shadow=False)
 
-# 4. 🌾 TALL GRASS PATCH (Grasslands)
+# 4. TALL GRASS PATCH (Grasslands)
 def generate_tall_grass():
     s = Sprite()
     dark_green = (34, 120, 48)
@@ -307,7 +307,7 @@ def generate_tall_grass():
     s.ellipse((19, 21, 23, 25), (236, 72, 153), edge=-10)  # pink blossom
     s.finish("tall_grass", shadow_box=(5, 31, 35, 38))
 
-# 5. ❄️ ICE PATCH (Tundra Glacial Pack Ice)
+# 5. ICE PATCH (Tundra Glacial Pack Ice)
 def generate_ice_patch():
     s = Sprite()
     deep_ice = (85, 165, 210)

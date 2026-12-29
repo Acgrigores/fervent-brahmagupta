@@ -111,7 +111,7 @@ def generate_baby_crop():
         # Dewdrop sparkle on leaf tip
         draw.ellipse((lx2 - 2, ly2 - 7, lx2 + 3, ly2 - 2), fill=(255, 255, 255, 230))
 
-    # Add a cute little wooden garden plant stake with "🌱 BABY" marker
+    # Add a cute little wooden garden plant stake with "BABY" marker
     sx, sy = int(w * 0.35), int(h * 0.48)
     draw.line([(sx, sy), (sx, sy + 55)], fill=(120, 75, 40, 255), width=5)
     draw.rectangle((sx - 28, sy - 24, sx + 28, sy), fill=(254, 240, 138, 255), outline=(113, 63, 18, 255), width=2)

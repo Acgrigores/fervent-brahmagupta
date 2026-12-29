@@ -20,6 +20,7 @@ import {
   CharacterConfig,
 } from '@/types/game';
 import { ANIMALS, INITIAL_BADGES, INITIAL_QUESTS, FARM_CROPS } from '@/data/animals';
+import { FARMER_INTRO_DIALOGUES, GRANDMA_DIALOGUES, getGrandmaDialogues } from '@/data/dialogues';
 import { sounds } from '@/utils/soundEffects';
 import { DEFAULT_CHARACTER_CONFIG, composeCharacterDataUrl } from '@/utils/characterSprite';
 
@@ -87,8 +88,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [hasInteractedWithKoa, setHasInteractedWithKoa] = useState(false);
   const [hasFarmerRetired, setHasFarmerRetired] = useState(false);
   const [hasCompletedFarmerIntro, setHasCompletedFarmerIntro] = useState(false);
+  const [farmerIntroStep, setFarmerIntroStep] = useState<number>(0);
   const [isFarmerIntroOpen, setIsFarmerIntroOpenState] = useState(false);
   const [isFarmerConsultOpen, setIsFarmerConsultOpenState] = useState(false);
+  const [grandmaDialogStep, setGrandmaDialogStep] = useState<number>(0);
+  const [grandmaCookieGiven, setGrandmaCookieGiven] = useState<boolean>(false);
+  const [hasTalkedToGrandma, setHasTalkedToGrandma] = useState<boolean>(false);
+  const [isGrandmaBarnabyMode, setIsGrandmaBarnabyMode] = useState<boolean>(false);
   const [characterConfig, setCharacterConfig] = useState<CharacterConfig>(DEFAULT_CHARACTER_CONFIG);
   const [customCharacterDataUrl, setCustomCharacterDataUrl] = useState<string | null>(null);
   const [customCharacterBlinkDataUrl, setCustomCharacterBlinkDataUrl] = useState<string | null>(null);
@@ -106,9 +112,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const isHelpOpenRef = useRef(false);
   const isPremiseOpenRef = useRef(false);
   const isPipModalOpenRef = useRef(false);
+  const hasFarmerRetiredRef = useRef(false);
   const hasCompletedFarmerIntroRef = useRef(false);
+  const farmerIntroStepRef = useRef(0);
   const isFarmerIntroOpenRef = useRef(false);
   const isFarmerConsultOpenRef = useRef(false);
+  const grandmaDialogStepRef = useRef(0);
+  const grandmaCookieGivenRef = useRef(false);
+  const hasTalkedToGrandmaRef = useRef(false);
+  const isGrandmaBarnabyModeRef = useRef(false);
   const isInventoryOpenRef = useRef(false);
   const isCharacterPickerOpenRef = useRef(false);
   const isTestHarvestOpenRef = useRef(false);
@@ -124,34 +136,77 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   isHelpOpenRef.current = isHelpOpen;
   isPremiseOpenRef.current = isPremiseOpen;
   isPipModalOpenRef.current = isPipModalOpen;
+  hasFarmerRetiredRef.current = hasFarmerRetired;
   hasCompletedFarmerIntroRef.current = hasCompletedFarmerIntro;
+  farmerIntroStepRef.current = farmerIntroStep;
   isFarmerIntroOpenRef.current = isFarmerIntroOpen;
   isFarmerConsultOpenRef.current = isFarmerConsultOpen;
+  grandmaDialogStepRef.current = grandmaDialogStep;
+  grandmaCookieGivenRef.current = grandmaCookieGiven;
+  hasTalkedToGrandmaRef.current = hasTalkedToGrandma;
+  isGrandmaBarnabyModeRef.current = isGrandmaBarnabyMode;
   isInventoryOpenRef.current = isInventoryOpen;
   isCharacterPickerOpenRef.current = isCharacterPickerOpen;
   isTestHarvestOpenRef.current = isTestHarvestOpen;
   isAdInfoOpenRef.current = isAdInfoOpen;
+
+  const checkIsFarmerIntroBlocking = useCallback(() => {
+    if (!isFarmerIntroOpenRef.current) return false;
+    const hasButtons = hasCompletedFarmerIntroRef.current;
+    const isAtEnd = farmerIntroStepRef.current >= FARMER_INTRO_DIALOGUES.length - 1;
+    return hasButtons || !isAtEnd;
+  }, []);
+
+  const checkIsGrandmaBlocking = useCallback(() => {
+    if (activeTownBuildingRef.current !== 'grandma') return false;
+    const totalLines = getGrandmaDialogues(isGrandmaBarnabyModeRef.current).length;
+    const isAtEnd = grandmaDialogStepRef.current >= totalLines - 1;
+    const hasMoneyButton = !isGrandmaBarnabyModeRef.current && !grandmaCookieGivenRef.current && isAtEnd;
+    return hasMoneyButton || !isAtEnd;
+  }, []);
 
   const checkIsAnyPopupOpen = useCallback(() => {
     return Boolean(
       activeDialogueAnimalRef.current ||
       activeQuestModalRef.current ||
       activeCropModalRef.current ||
-      activeTownBuildingRef.current ||
+      (activeTownBuildingRef.current && activeTownBuildingRef.current !== 'grandma') ||
+      checkIsGrandmaBlocking() ||
       isProfileOpenRef.current ||
       isQuestsOpenRef.current ||
       isSettingsOpenRef.current ||
       isHelpOpenRef.current ||
       isPremiseOpenRef.current ||
       isPipModalOpenRef.current ||
-      isFarmerIntroOpenRef.current ||
+      checkIsFarmerIntroBlocking() ||
       isFarmerConsultOpenRef.current ||
       isInventoryOpenRef.current ||
       isCharacterPickerOpenRef.current ||
       isTestHarvestOpenRef.current ||
       isAdInfoOpenRef.current
     );
-  }, []);
+  }, [checkIsFarmerIntroBlocking, checkIsGrandmaBlocking]);
+
+  const dismissNonBlockingPopups = useCallback(() => {
+    if (activeTownBuildingRef.current === 'grandma' && !checkIsGrandmaBlocking()) {
+      activeTownBuildingRef.current = null;
+      setActiveTownBuildingState(null);
+    }
+    if (isFarmerIntroOpenRef.current && !checkIsFarmerIntroBlocking()) {
+      isFarmerIntroOpenRef.current = false;
+      setIsFarmerIntroOpenState(false);
+    }
+  }, [checkIsFarmerIntroBlocking, checkIsGrandmaBlocking]);
+
+  const grandmaTotalLines = getGrandmaDialogues(isGrandmaBarnabyMode).length;
+  const isGrandmaBlocking =
+    activeTownBuilding === 'grandma' &&
+    ((!isGrandmaBarnabyMode && !grandmaCookieGiven && grandmaDialogStep >= grandmaTotalLines - 1) ||
+      grandmaDialogStep < grandmaTotalLines - 1);
+
+  const isFarmerIntroBlocking =
+    isFarmerIntroOpen &&
+    (hasCompletedFarmerIntro || farmerIntroStep < FARMER_INTRO_DIALOGUES.length - 1);
 
   const isNonShopPopupOpen = Boolean(
     activeDialogueAnimal ||
@@ -172,17 +227,62 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     isAdInfoOpen
   );
 
+  const isBlockingNonShopPopupOpen = Boolean(
+    activeDialogueAnimal ||
+    activeQuestModal ||
+    activeCropModal ||
+    isGrandmaBlocking ||
+    isProfileOpen ||
+    isQuestsOpen ||
+    isSettingsOpen ||
+    isHelpOpen ||
+    isPremiseOpen ||
+    isPipModalOpen ||
+    isFarmerIntroBlocking ||
+    isFarmerConsultOpen ||
+    isInventoryOpen ||
+    isCharacterPickerOpen ||
+    isTestHarvestOpen ||
+    isAdInfoOpen
+  );
+
   const isAnyPopupOpen = Boolean(
     isNonShopPopupOpen ||
     activeTownBuilding
   );
 
+  const isMovementBlocked = Boolean(
+    isBlockingNonShopPopupOpen ||
+    (activeTownBuilding && activeTownBuilding !== 'grandma')
+  );
+
+  const completeGrandmaIntro = useCallback(() => {
+    if (hasTalkedToGrandmaRef.current) return;
+    hasTalkedToGrandmaRef.current = true;
+    setHasTalkedToGrandma(true);
+    sounds.playBloom();
+    setNotification('Central Farm unlocked! Head east down Main Street to visit the farm.');
+    setTimeout(() => setNotification(null), 4500);
+  }, []);
+
   const openTownBuilding = useCallback((building: TownBuildingId) => {
     if (checkIsAnyPopupOpen()) return;
+    if (building === 'grandma' && activeTownBuildingRef.current === 'grandma') return;
+    dismissNonBlockingPopups();
     sounds.playClick();
+    if (building === 'grandma') {
+      const barnabyMode = hasTalkedToGrandmaRef.current;
+      isGrandmaBarnabyModeRef.current = barnabyMode;
+      setIsGrandmaBarnabyMode(barnabyMode);
+      grandmaDialogStepRef.current = 0;
+      setGrandmaDialogStep(0);
+      if (!barnabyMode && GRANDMA_DIALOGUES.length <= 1) {
+        completeGrandmaIntro();
+      }
+    }
     activeTownBuildingRef.current = building;
     setActiveTownBuildingState(building);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups, completeGrandmaIntro]);
 
   const openFarmSupply = useCallback((tab: FarmSupplyTab = 'upgrades') => {
     sounds.playClick();
@@ -207,10 +307,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const openCropModal = useCallback((biome: FarmCropBiome) => {
     if (checkIsAnyPopupOpen()) return;
+    dismissNonBlockingPopups();
     sounds.playClick();
     activeCropModalRef.current = biome;
     setActiveCropModalState(biome);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const closeCropModal = useCallback(() => {
     activeCropModalRef.current = null;
@@ -220,6 +321,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const setIsPremiseOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playClick();
       isPremiseOpenRef.current = true;
       setIsPremiseOpenState(true);
@@ -227,7 +329,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isPremiseOpenRef.current = false;
       setIsPremiseOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const openPremiseModal = useCallback(() => {
     setIsPremiseOpen(true);
@@ -240,6 +342,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const setIsProfileOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playClick();
       setProfileInitialTab('coins');
       isProfileOpenRef.current = true;
@@ -248,19 +351,21 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isProfileOpenRef.current = false;
       setIsProfileOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const openProfileOnDonations = useCallback(() => {
     if (checkIsAnyPopupOpen()) return;
+    dismissNonBlockingPopups();
     sounds.playClick();
     setProfileInitialTab('donations');
     isProfileOpenRef.current = true;
     setIsProfileOpenState(true);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const setIsQuestsOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playClick();
       isQuestsOpenRef.current = true;
       setIsQuestsOpenState(true);
@@ -268,11 +373,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isQuestsOpenRef.current = false;
       setIsQuestsOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const setIsSettingsOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playClick();
       isSettingsOpenRef.current = true;
       setIsSettingsOpenState(true);
@@ -280,11 +386,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isSettingsOpenRef.current = false;
       setIsSettingsOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const setIsInventoryOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playClick();
       isInventoryOpenRef.current = true;
       setIsInventoryOpenState(true);
@@ -292,11 +399,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isInventoryOpenRef.current = false;
       setIsInventoryOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const setIsHelpOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playClick();
       isHelpOpenRef.current = true;
       setIsHelpOpenState(true);
@@ -304,14 +412,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isHelpOpenRef.current = false;
       setIsHelpOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const openPipModal = useCallback(() => {
     if (checkIsAnyPopupOpen()) return;
+    dismissNonBlockingPopups();
     sounds.playBubble();
     isPipModalOpenRef.current = true;
     setIsPipModalOpenState(true);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const closePipModal = useCallback(() => {
     isPipModalOpenRef.current = false;
@@ -320,10 +429,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const openFarmerIntroModal = useCallback(() => {
     if (checkIsAnyPopupOpen()) return;
+    if (isFarmerIntroOpenRef.current) return;
+    dismissNonBlockingPopups();
     sounds.playClick();
+    farmerIntroStepRef.current = 0;
+    setFarmerIntroStep(0);
     isFarmerIntroOpenRef.current = true;
     setIsFarmerIntroOpenState(true);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const closeFarmerIntroModal = useCallback(() => {
     isFarmerIntroOpenRef.current = false;
@@ -347,19 +460,29 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const openFarmerConsultModal = useCallback(() => {
     if (checkIsAnyPopupOpen()) return;
+    dismissNonBlockingPopups();
     sounds.playClick();
     isFarmerConsultOpenRef.current = true;
     setIsFarmerConsultOpenState(true);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const closeFarmerConsultModal = useCallback(() => {
     isFarmerConsultOpenRef.current = false;
     setIsFarmerConsultOpenState(false);
   }, []);
 
+  const takeGrandmaCookie = useCallback(() => {
+    if (grandmaCookieGivenRef.current) return;
+    grandmaCookieGivenRef.current = true;
+    setGrandmaCookieGiven(true);
+    sounds.playCoin();
+    setTownMoney((prev) => prev + 15);
+  }, []);
+
   const setIsPipModalOpen = useCallback((open: boolean) => {
     if (open) {
       if (checkIsAnyPopupOpen()) return;
+      dismissNonBlockingPopups();
       sounds.playBubble();
       isPipModalOpenRef.current = true;
       setIsPipModalOpenState(true);
@@ -367,7 +490,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       isPipModalOpenRef.current = false;
       setIsPipModalOpenState(false);
     }
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const guidePipHome = useCallback((travelToReef: boolean = false) => {
     sounds.playBloom();
@@ -426,6 +549,17 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           hasCompletedFarmerIntroRef.current = completedIntro;
           setHasCompletedFarmerIntro(completedIntro);
         }
+        if (parsed.grandmaCookieGiven !== undefined) {
+          const cookieTaken = Boolean(parsed.grandmaCookieGiven);
+          grandmaCookieGivenRef.current = cookieTaken;
+          setGrandmaCookieGiven(cookieTaken);
+        }
+        const talkedToGrandma =
+          parsed.hasTalkedToGrandma !== undefined
+            ? Boolean(parsed.hasTalkedToGrandma)
+            : Boolean(parsed.grandmaCookieGiven || parsed.hasFarmerRetired);
+        hasTalkedToGrandmaRef.current = talkedToGrandma;
+        setHasTalkedToGrandma(talkedToGrandma);
         if (parsed.townMoney !== undefined) setTownMoney(parsed.townMoney);
         if (parsed.cropInventory) setCropInventory({ ...defaultInventory, ...parsed.cropInventory });
         if (parsed.townFoodSupply) setTownFoodSupply({ ...defaultTownFoodSupply, ...parsed.townFoodSupply });
@@ -505,6 +639,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           isPipGuidedHome,
           hasFarmerRetired,
           hasCompletedFarmerIntro,
+          hasTalkedToGrandma,
+          grandmaCookieGiven,
           townMoney,
           cropInventory,
           townFoodSupply,
@@ -514,12 +650,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           settings,
           characterConfig,
           hasPickedCharacter,
-        })
-      );
-    } catch (e) {
-      console.warn('Could not persist game state:', e);
-    }
-  }, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isPipGuidedHome, hasFarmerRetired, hasCompletedFarmerIntro, townMoney, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
+      })
+    );
+  } catch (e) {
+    console.warn('Could not persist game state:', e);
+  }
+}, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isPipGuidedHome, hasFarmerRetired, hasCompletedFarmerIntro, hasTalkedToGrandma, grandmaCookieGiven, townMoney, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
 
   useEffect(() => {
     saveState();
@@ -527,6 +663,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   // Biome change handler — close room-specific character speech bubbles when leaving a room
   const setCurrentBiome = (biome: BiomeId) => {
+    if (biome !== 'town' && !hasTalkedToGrandmaRef.current) {
+      sounds.playBuzzer();
+      setNotification('Talk to Grandma Evelyn in town before heading to the Central Farm!');
+      setTimeout(() => setNotification(null), 4000);
+      return;
+    }
     if (
       biome === 'grasslands' &&
       (!hasFarmerRetired || (restoration['clearing'] || 0) < RESTORED_LEVEL)
@@ -691,10 +833,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   // Open & Close Dialogue
   const openDialogue = useCallback((animalId: AnimalId) => {
     if (checkIsAnyPopupOpen()) return;
+    dismissNonBlockingPopups();
     sounds.playClick();
     activeDialogueAnimalRef.current = animalId;
     setActiveDialogueAnimal(animalId);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const closeDialogue = useCallback(() => {
     activeDialogueAnimalRef.current = null;
@@ -704,10 +847,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   // Quest Modals
   const openQuestModal = useCallback((actionType: Quest['actionType']) => {
     if (checkIsAnyPopupOpen()) return;
+    dismissNonBlockingPopups();
     sounds.playClick();
     activeQuestModalRef.current = actionType;
     setActiveQuestModal(actionType);
-  }, [checkIsAnyPopupOpen]);
+  }, [checkIsAnyPopupOpen, dismissNonBlockingPopups]);
 
   const closeQuestModal = useCallback(() => {
     activeQuestModalRef.current = null;
@@ -1009,6 +1153,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   const testUnlockAllCropsAndPaths = useCallback(() => {
     sounds.playFanfare();
+    hasTalkedToGrandmaRef.current = true;
+    setHasTalkedToGrandma(true);
     setHasFarmerRetired(true);
     setOwnedSeeds({
       lake: true,
@@ -1200,9 +1346,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, [cropPlots, restoration, hasFarmerRetired]);
 
   // The path to a biome exists only if that biome's seed is planted on the farm.
+  // Central Farm (clearing) remains locked until the player talks to Grandma Evelyn in town.
   // Prairie (grasslands) also remains closed off until the farmer has retired and the farm grass is restored.
   const isBiomePathUnlocked = useCallback((biome: BiomeId): boolean => {
-    if (biome === 'town' || biome === 'clearing') return true;
+    if (biome === 'town') return true;
+    if (biome === 'clearing') return hasTalkedToGrandma;
+    if (!hasTalkedToGrandma) return false;
     if (biome === 'grasslands') {
       return (
         hasFarmerRetired &&
@@ -1211,7 +1360,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       );
     }
     return Boolean(cropPlots[biome as FarmCropBiome]?.planted);
-  }, [cropPlots, hasFarmerRetired, restoration]);
+  }, [cropPlots, hasFarmerRetired, hasTalkedToGrandma, restoration]);
 
   const buyCropSeed = useCallback((biome: FarmCropBiome): boolean => {
     const seed = CROP_SEED_CATALOG.find((s) => s.biome === biome);
@@ -1334,10 +1483,22 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setHasFarmerRetired(false);
     hasCompletedFarmerIntroRef.current = false;
     setHasCompletedFarmerIntro(false);
+    farmerIntroStepRef.current = 0;
+    setFarmerIntroStep(0);
     isFarmerIntroOpenRef.current = false;
     setIsFarmerIntroOpenState(false);
     isFarmerConsultOpenRef.current = false;
     setIsFarmerConsultOpenState(false);
+    grandmaDialogStepRef.current = 0;
+    setGrandmaDialogStep(0);
+    grandmaCookieGivenRef.current = false;
+    setGrandmaCookieGiven(false);
+    hasTalkedToGrandmaRef.current = false;
+    setHasTalkedToGrandma(false);
+    isGrandmaBarnabyModeRef.current = false;
+    setIsGrandmaBarnabyMode(false);
+    activeTownBuildingRef.current = null;
+    setActiveTownBuildingState(null);
     setIsTestHarvestOpen(false);
     setIsAdInfoOpen(false);
     setTownMoney(0);
@@ -1417,6 +1578,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         hasFarmerRetired,
         hasCompletedFarmerIntro,
         completeFarmerIntro,
+        farmerIntroStep,
+        setFarmerIntroStep,
         isFarmerIntroOpen,
         openFarmerIntroModal,
         closeFarmerIntroModal,
@@ -1424,12 +1587,21 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         isFarmerConsultOpen,
         openFarmerConsultModal,
         closeFarmerConsultModal,
+        hasTalkedToGrandma,
+        isGrandmaBarnabyMode,
+        completeGrandmaIntro,
+        grandmaDialogStep,
+        setGrandmaDialogStep,
+        grandmaCookieGiven,
+        takeGrandmaCookie,
         isTestHarvestOpen,
         setIsTestHarvestOpen,
         isAdInfoOpen,
         setIsAdInfoOpen,
         isAnyPopupOpen,
         isNonShopPopupOpen,
+        isMovementBlocked,
+        isBlockingNonShopPopupOpen,
         notification,
         setNotification,
         resetGame,

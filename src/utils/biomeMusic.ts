@@ -323,7 +323,7 @@ class BiomeTrackInstance {
   }
 
   // ===============================================================
-  // 🌿 1. CORE HARMONIC DRONE / PAD
+  // 1. CORE HARMONIC DRONE / PAD
   // ===============================================================
   private startDrone() {
     try {
@@ -350,7 +350,7 @@ class BiomeTrackInstance {
   }
 
   // ===============================================================
-  // 🌊 2. SIGNATURE ENVIRONMENTAL FOLEY SOUNDSCAPES
+  // 2. SIGNATURE ENVIRONMENTAL FOLEY SOUNDSCAPES
   // Distinct natural acoustics (ocean surf, blizzards, cicadas, dunes)
   // ===============================================================
   private startFoleyAmbience() {
@@ -359,7 +359,7 @@ class BiomeTrackInstance {
       const noiseBuffer = this.getNoiseBuffer();
 
       switch (this.config.foleyType) {
-        // 🌊 Reefs: Rolling oceanic surf breakers swelling every 4.5 seconds
+        // Reefs: Rolling oceanic surf breakers swelling every 4.5 seconds
         case 'reefs_ocean': {
           const noiseSrc = this.ctx.createBufferSource();
           noiseSrc.buffer = noiseBuffer;
@@ -396,7 +396,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // ❄️ Tundra: Howling polar blizzard wind sweeping over ice floes
+        // Tundra: Howling polar blizzard wind sweeping over ice floes
         case 'tundra_blizzard': {
           const noiseSrc = this.ctx.createBufferSource();
           noiseSrc.buffer = noiseBuffer;
@@ -429,7 +429,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🌾 Grasslands: Summer cicadas buzzing in golden wheat
+        // Grasslands: Summer cicadas buzzing in golden wheat
         case 'grasslands_meadow': {
           const noiseSrc = this.ctx.createBufferSource();
           noiseSrc.buffer = noiseBuffer;
@@ -462,7 +462,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🏜️ Desert: Whistling warm dune wind & sand friction
+        // Desert: Whistling warm dune wind & sand friction
         case 'desert_oasis': {
           const noiseSrc = this.ctx.createBufferSource();
           noiseSrc.buffer = noiseBuffer;
@@ -485,7 +485,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🌲 Forest: Canopy leaf murmur & woodland mist
+        // Forest: Canopy leaf murmur & woodland mist
         case 'forest_canopy': {
           const noiseSrc = this.ctx.createBufferSource();
           noiseSrc.buffer = noiseBuffer;
@@ -508,7 +508,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 💧 Lake: Gentle shoreline water lapping
+        // Lake: Gentle shoreline water lapping
         case 'lake_shores': {
           const noiseSrc = this.ctx.createBufferSource();
           noiseSrc.buffer = noiseBuffer;
@@ -530,7 +530,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🏡 Central Farm: Sunny morning homestead warmth
+        // Central Farm: Sunny morning homestead warmth
         case 'farm_morning':
         default: {
           const noiseSrc = this.ctx.createBufferSource();
@@ -560,7 +560,7 @@ class BiomeTrackInstance {
   }
 
   // ===============================================================
-  // 🥁 3. MUSIC & PERCUSSION SCHEDULER
+  // 3. MUSIC & PERCUSSION SCHEDULER
   // ===============================================================
   private startScheduler() {
     const stepDuration = 60 / this.config.bpm / 2; // eighth-note step duration
@@ -607,14 +607,14 @@ class BiomeTrackInstance {
   }
 
   // ===============================================================
-  // 🪘 4. PROCEDURAL BIOME PERCUSSION & RHYTHMIC GROOVES
+  // 4. PROCEDURAL BIOME PERCUSSION & RHYTHMIC GROOVES
   // ===============================================================
   private schedulePercussion(step: number, time: number) {
     if (this.isStopping) return;
 
     try {
       switch (this.config.percussionStyle) {
-        // 🏜️ Desert: Caravan Doumbek groove (Dum on 1, Tek on 2.5)
+        // Desert: Caravan Doumbek groove (Dum on 1, Tek on 2.5)
         case 'caravan_doumbek': {
           if (step % 4 === 0) {
             // Low resonant Doumbek "Dum"
@@ -629,14 +629,14 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🌾 Grasslands: Crisp acoustic 16th-note prairie shaker
+        // Grasslands: Crisp acoustic 16th-note prairie shaker
         case 'prairie_shaker': {
           const isAccent = step % 4 === 2;
           this.playShakerTick(time, isAccent ? 0.06 : 0.035, isAccent ? 4800 : 5400);
           break;
         }
 
-        // 🌊 Reefs: Island calypso offbeat clave & buoyant bubble pop
+        // Reefs: Island calypso offbeat clave & buoyant bubble pop
         case 'island_calypso': {
           if (step % 2 === 1) {
             // Reggae / Calypso offbeat woodblock
@@ -649,7 +649,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🌲 Forest: Hollow bamboo log drum & soft branch tap
+        // Forest: Hollow bamboo log drum & soft branch tap
         case 'bamboo_log': {
           if (step % 4 === 0) {
             this.playDrumThump(time, 210, 105, 0.08, 0.075);
@@ -659,7 +659,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 💧 Lake: Freshwater bubbles & droplet pings
+        // Lake: Freshwater bubbles & droplet pings
         case 'water_bubble': {
           if (step % 4 === 1 || step % 4 === 3) {
             this.playBubblePop(time, 480, 840, 0.045);
@@ -667,7 +667,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // 🏡 Farm: Warm acoustic folk wire brush tap on backbeats
+        // Farm: Warm acoustic folk wire brush tap on backbeats
         case 'folk_brush': {
           if (step % 4 === 2) {
             this.playShakerTick(time, 0.05, 3400);
@@ -675,7 +675,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // ❄️ Tundra: NO DRUMS (spacious glacial breathing stillness)
+        // Tundra: NO DRUMS (spacious glacial breathing stillness)
         case 'glacial_none':
         default:
           break;
@@ -784,7 +784,7 @@ class BiomeTrackInstance {
   }
 
   // ===============================================================
-  // 🎹 5. INSTRUMENT TIMBRE SYNTHESIZER
+  // 5. INSTRUMENT TIMBRE SYNTHESIZER
   // ===============================================================
   private playSynthNote(
     midi: number,

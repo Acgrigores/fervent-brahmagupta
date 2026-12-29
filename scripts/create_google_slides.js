@@ -86,7 +86,7 @@ function createBloomHackathonPresentation() {
     const badge = s.insertShape(SlidesApp.ShapeType.ROUND_RECTANGLE, 65, 60, 320, 24);
     badge.getFill().setSolidFill("#143828");
     badge.getBorder().setSolidFill(EMERALD).setWeight(1);
-    badge.getText().setText("🌾 BAYER TRACK: SOW GOOD (AGRICULTURE & SUSTAINABILITY)");
+    badge.getText().setText("BAYER TRACK: SOW GOOD (AGRICULTURE & SUSTAINABILITY)");
     badge.getText().getTextStyle().setFontSize(7.5).setBold(true).setForegroundColor(EMERALD);
 
     // Title
@@ -106,10 +106,10 @@ function createBloomHackathonPresentation() {
 
     // 4 Highlight Cards
     const cards = [
-      { t: "🎮 Phaser 3 Engine", d: "Real-time Ash to Eden WebGL shader bloom" },
-      { t: "🌱 Bayer Smart Ag", d: "100% Yield + 100% Biodiversity balance" },
-      { t: "🤖 Gemini 1.5 Flash", d: "Streaming animal personas & science facts" },
-      { t: "💰 Impact Treasury", d: "Sponsored grants funded by gameplay" }
+      { t: "Phaser 3 Engine", d: "Real-time Ash to Eden WebGL shader bloom" },
+      { t: "Bayer Smart Ag", d: "100% Yield + 100% Biodiversity balance" },
+      { t: "Gemini 1.5 Flash", d: "Streaming animal personas & science facts" },
+      { t: "Impact Treasury", d: "Sponsored grants funded by gameplay" }
     ];
 
     cards.forEach((c, idx) => {
@@ -407,7 +407,7 @@ function createBloomHackathonPresentation() {
     b2.getFill().setSolidFill("#0F2D3D");
     b2.getBorder().setSolidFill(CYAN).setWeight(1);
 
-    const b2name = s.insertTextBox("🦊 Paku (Red Panda) via Gemini 1.5 Flash:", 392, 204, 266, 18);
+    const b2name = s.insertTextBox("Paku (Red Panda) via Gemini 1.5 Flash:", 392, 204, 266, 18);
     b2name.getText().getTextStyle().setFontSize(8).setBold(true).setForegroundColor("#7DD3FC");
 
     const b2text = s.insertTextBox(
@@ -420,7 +420,7 @@ function createBloomHackathonPresentation() {
     const statBox = s.insertShape(SlidesApp.ShapeType.ROUND_RECTANGLE, 385, 325, 280, 36);
     statBox.getFill().setSolidFill("#163322");
     statBox.getBorder().setSolidFill(EMERALD).setWeight(1);
-    const statText = s.insertTextBox("⚡ Sub-300ms Time-to-First-Token | Streaming LLM Dialogues", 385, 332, 280, 22);
+    const statText = s.insertTextBox("Sub-300ms Time-to-First-Token | Streaming LLM Dialogues", 385, 332, 280, 22);
     statText.getText().getTextStyle().setFontSize(7.5).setBold(true).setForegroundColor(EMERALD);
 
     setNotes(s,
@@ -570,10 +570,10 @@ function createBloomHackathonPresentation() {
     addHeader(s, "Action Beyond Screen", "Bridging Pixels to Real-World Civic Action", "Turning player empathy into tangible legislative, petition, and social advocacy");
 
     const actions = [
-      { t: "✉️ Pre-Drafted Legislative Emails", d: "Cloud Forest completion drafts a formal email to congressional representatives advocating for funding for native forest buffers and farm wildfire defense." },
-      { t: "✍️ Change.org Arctic Action", d: "Tundra quest allows players to sign an active petition reducing black soot emissions, with a live calculator showing 1.42M tons of CO₂ mitigated." },
-      { t: "📱 One-Click Social Impact Cards", d: "Generates viral Instagram Stories and Twitter/X graphic summaries showing which biome they revived, empowering peer-to-peer mobilization." },
-      { t: "🌾 Regenerative Farmer Subsidies", d: "Prairie quest unlocks a petition urging state departments of agriculture to subsidize no-till equipment and cover crop transitions for family farmers." }
+      { t: "Pre-Drafted Legislative Emails", d: "Cloud Forest completion drafts a formal email to congressional representatives advocating for funding for native forest buffers and farm wildfire defense." },
+      { t: "Change.org Arctic Action", d: "Tundra quest allows players to sign an active petition reducing black soot emissions, with a live calculator showing 1.42M tons of CO₂ mitigated." },
+      { t: "One-Click Social Impact Cards", d: "Generates viral Instagram Stories and Twitter/X graphic summaries showing which biome they revived, empowering peer-to-peer mobilization." },
+      { t: "Regenerative Farmer Subsidies", d: "Prairie quest unlocks a petition urging state departments of agriculture to subsidize no-till equipment and cover crop transitions for family farmers." }
     ];
 
     actions.forEach((a, idx) => {
@@ -740,7 +740,7 @@ function createBloomHackathonPresentation() {
     demoCard.getFill().setSolidFill(CARD_BG);
     demoCard.getBorder().setSolidFill(EMERALD).setWeight(1.5);
 
-    const demoTitle = s.insertTextBox("🚀 READY FOR LIVE DEMONSTRATION & JUDGE Q&A", 140, 235, 440, 25);
+    const demoTitle = s.insertTextBox("READY FOR LIVE DEMONSTRATION & JUDGE Q&A", 140, 235, 440, 25);
     demoTitle.getText().getTextStyle().setFontSize(11).setBold(true).setForegroundColor(EMERALD);
 
     const demoSub = s.insertTextBox(
@@ -755,6 +755,6 @@ function createBloomHackathonPresentation() {
     );
   }
 
-  Logger.log("✅ Successfully created Google Slides presentation: " + deck.getUrl());
+  Logger.log("Successfully created Google Slides presentation: " + deck.getUrl());
   return deck.getUrl();
 }

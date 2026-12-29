@@ -36,19 +36,25 @@ export default function PhaserWorld() {
     isSettingsOpen,
     isHelpOpen,
     isAnyPopupOpen,
+    isMovementBlocked,
     openPipModal,
     isPipGuidedHome,
     hasInteractedWithKoa,
     setHasInteractedWithKoa,
+    hasTalkedToGrandma,
     hasFarmerRetired,
     isFarmerIntroOpen,
     openFarmerIntroModal,
+    closeFarmerIntroModal,
     isFarmerConsultOpen,
     openFarmerConsultModal,
     setNotification,
     openProfileOnDonations,
     activeTownBuilding,
+    isGrandmaBarnabyMode,
+    grandmaDialogStep,
     openTownBuilding,
+    closeTownBuilding,
     ownedSeeds,
     ownedUpgrades,
     plantCropSeed,
@@ -118,19 +124,25 @@ export default function PhaserWorld() {
     isSettingsOpen,
     isHelpOpen,
     isAnyPopupOpen,
+    isMovementBlocked,
     openPipModal,
     isPipGuidedHome,
     hasInteractedWithKoa,
     setHasInteractedWithKoa,
+    hasTalkedToGrandma,
     hasFarmerRetired,
     isFarmerIntroOpen,
     openFarmerIntroModal,
+    closeFarmerIntroModal,
     isFarmerConsultOpen,
     openFarmerConsultModal,
     setNotification,
     openProfileOnDonations,
     activeTownBuilding,
+    isGrandmaBarnabyMode,
+    grandmaDialogStep,
     openTownBuilding,
+    closeTownBuilding,
     ownedSeeds,
     ownedUpgrades,
     plantCropSeed,
@@ -166,8 +178,12 @@ export default function PhaserWorld() {
   stateRef.current.isSettingsOpen = isSettingsOpen;
   stateRef.current.isHelpOpen = isHelpOpen;
   stateRef.current.isAnyPopupOpen = isAnyPopupOpen;
+  stateRef.current.isMovementBlocked = isMovementBlocked;
   stateRef.current.activeTownBuilding = activeTownBuilding;
+  stateRef.current.isGrandmaBarnabyMode = isGrandmaBarnabyMode;
+  stateRef.current.grandmaDialogStep = grandmaDialogStep;
   stateRef.current.openTownBuilding = openTownBuilding;
+  stateRef.current.closeTownBuilding = closeTownBuilding;
   stateRef.current.ownedSeeds = ownedSeeds;
   stateRef.current.ownedUpgrades = ownedUpgrades;
   stateRef.current.plantCropSeed = plantCropSeed;
@@ -195,8 +211,8 @@ export default function PhaserWorld() {
 
       const s = stateRef.current;
 
-      // In mini-games & modals/popups of any kind, revert strictly to normal behavior
-      if (s.isAnyPopupOpen) {
+      // In mini-games & blocking modals/popups, revert strictly to normal behavior
+      if (s.isMovementBlocked) {
         return;
       }
 
@@ -248,6 +264,9 @@ export default function PhaserWorld() {
           } else if (isBaby) {
             s.setNotification('Not ripe yet!');
             setTimeout(() => s.setNotification(null), 4000);
+          } else {
+            s.setNotification('2 harm factors: ask Farmer Barnaby in town!');
+            setTimeout(() => s.setNotification(null), 4000);
           }
         } else if (targetHotspot.type === 'quest' && targetHotspot.questAction) {
           s.openQuestModal(targetHotspot.questAction);
@@ -262,9 +281,11 @@ export default function PhaserWorld() {
   stateRef.current.isPipGuidedHome = isPipGuidedHome;
   stateRef.current.hasInteractedWithKoa = hasInteractedWithKoa;
   stateRef.current.setHasInteractedWithKoa = setHasInteractedWithKoa;
+  stateRef.current.hasTalkedToGrandma = hasTalkedToGrandma;
   stateRef.current.hasFarmerRetired = hasFarmerRetired;
   stateRef.current.isFarmerIntroOpen = isFarmerIntroOpen;
   stateRef.current.openFarmerIntroModal = openFarmerIntroModal;
+  stateRef.current.closeFarmerIntroModal = closeFarmerIntroModal;
   stateRef.current.isFarmerConsultOpen = isFarmerConsultOpen;
   stateRef.current.openFarmerConsultModal = openFarmerConsultModal;
   stateRef.current.setNotification = setNotification;
@@ -288,7 +309,7 @@ export default function PhaserWorld() {
         scene.rebuildCurrentRoom(restoration);
       }
     }
-  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, isPipGuidedHome, hasInteractedWithKoa, hasFarmerRetired]);
+  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, isPipGuidedHome, hasInteractedWithKoa, hasTalkedToGrandma, hasFarmerRetired]);
 
   useEffect(() => {
     let isMounted = true;
@@ -494,6 +515,9 @@ export default function PhaserWorld() {
                 } else if (isBaby) {
                   setNotification('Not ripe yet!');
                   setTimeout(() => setNotification(null), 4000);
+                } else {
+                  setNotification('2 harm factors: ask Farmer Barnaby in town!');
+                  setTimeout(() => setNotification(null), 4000);
                 }
               } else if (activeNearbyHotspot.type === 'quest' && activeNearbyHotspot.questAction) {
                 openQuestModal(activeNearbyHotspot.questAction);
@@ -509,7 +533,12 @@ export default function PhaserWorld() {
               />
             ) : activeNearbyHotspot.iconSprite ? (
               <img
-                src={`/assets/sprites/${activeNearbyHotspot.iconSprite}.png`}
+                src={
+                  activeNearbyHotspot.iconSprite.startsWith('crop_') ||
+                  activeNearbyHotspot.iconSprite.startsWith('produce_')
+                    ? `/assets/crops/${activeNearbyHotspot.iconSprite}.png`
+                    : `/assets/sprites/${activeNearbyHotspot.iconSprite}.png`
+                }
                 alt={activeNearbyHotspot.name}
                 className="w-9 h-9 object-contain p-0.5 border-2 border-[#5c2c16] rounded-sm bg-[#fef3c7]"
               />

@@ -1,11 +1,11 @@
-# 🌾 Sow Good: Bloom (From Ashes to Eden)
+# Sow Good: Bloom (From Ashes to Eden)
 
 > **Track:** Sow Good (Agriculture & Sustainability)  
 > *Help the world flourish. Focus on environmental solutions, smart farming, food security, climate tech, or resource conservation. (Sponsored by Bayer)*
 
 ---
 
-## 🌟 Overview & Core Concept
+## Overview & Core Concept
 
 **Sow Good: Bloom** is an eco-restoration RPG and conservation impact platform. 
 
@@ -15,7 +15,7 @@ Every action in the game earns biome-specific conservation coins that translate 
 
 ---
 
-## 🎮 Game Architecture & Tech Stack
+## Game Architecture & Tech Stack
 
 ```
 [ Frontend: React / Next.js 14 + Tailwind CSS ]
@@ -30,21 +30,21 @@ Every action in the game earns biome-specific conservation coins that translate 
 
 ---
 
-## 🗺️ Biomes, Animals & Real-World Actions
+## Biomes, Animals & Real-World Actions
 
 | Biome | Endangered Animal | Crisis & Threat | Real-World Interactive Solution |
 | :--- | :--- | :--- | :--- |
 | **Charred Ash Clearing** | *Pioneer Sprouts* | Wildfire ground zero, active ember flare-ups | Quench 6 ember hotspots & sow nitrogen-fixing pioneer seedlings |
-| **Bamboo Canopy Forest** | **Paku the Red Panda** (`🦊`) | Deforestation, agricultural fires, lost canopies | **Social Campaign Hub:** Viral Instagram Story card + formal lawmaker petition email |
-| **Crystal Marsh & Lake** | **Mo the Manatee** (`🦭`) | Plastic ingestion, fertilizer runoff, algae blooms | **Watershed Recycling Sorter:** 5-point circular waste sorting & quiz challenge |
-| **Glacial Tundra** | **Nanuk the Polar Bear** (`🐻‍❄️`) | Thinning sea ice, coal plant soot emissions | **Change.org Arctic Action:** Real-time petition signer & 1.42M ton CO₂ reduction calculator |
-| **Smart Farmlands & Prairie** | **Aura the Monarch Butterfly** (`🦋`) | Monoculture degradation, loss of milkweed | **Bayer Smart Farming Simulator:** Precision drip irrigation, no-till cover crops & pollinator corridors |
-| **Sunfire Savanna Oasis** | **Zuri the Cheetah** (`🐆`) | Severe drought, desertification, lost prey | Solar artesian wellsprings & agroforestry green shelterbelts |
-| **Hawksbill Coral Barrier** | **Coralia the Sea Turtle** (`🐢`) | Propeller strikes, boat noise, coral bleaching | **Marine Radar Diverter:** Redirect vessel GPS routes around nursery reefs + NGO coral pledge |
+| **Bamboo Canopy Forest** | **Paku the Red Panda** | Deforestation, agricultural fires, lost canopies | **Social Campaign Hub:** Viral Instagram Story card + formal lawmaker petition email |
+| **Crystal Marsh & Lake** | **Mo the Manatee** | Plastic ingestion, fertilizer runoff, algae blooms | **Watershed Recycling Sorter:** 5-point circular waste sorting & quiz challenge |
+| **Glacial Tundra** | **Nanuk the Polar Bear** | Thinning sea ice, coal plant soot emissions | **Change.org Arctic Action:** Real-time petition signer & 1.42M ton CO₂ reduction calculator |
+| **Smart Farmlands & Prairie** | **Aura the Monarch Butterfly** | Monoculture degradation, loss of milkweed | **Bayer Smart Farming Simulator:** Precision drip irrigation, no-till cover crops & pollinator corridors |
+| **Sunfire Savanna Oasis** | **Zuri the Cheetah** | Severe drought, desertification, lost prey | Solar artesian wellsprings & agroforestry green shelterbelts |
+| **Hawksbill Coral Barrier** | **Coralia the Sea Turtle** | Propeller strikes, boat noise, coral bleaching | **Marine Radar Diverter:** Redirect vessel GPS routes around nursery reefs + NGO coral pledge |
 
 ---
 
-## 💰 The Impact Treasury & Ad Model
+## The Impact Treasury & Ad Model
 
 - **Biome Coins:** Each habitat awards its own unique coin (*Amber Bamboo, Azure Ripple, Frost Auric, Golden Pollen, Sunfire Dune, Coral Pearl*).
 - **Time & Presence Economy:** The more time spent exploring a biome or talking with an animal, the more coins accumulate.
@@ -53,7 +53,7 @@ Every action in the game earns biome-specific conservation coins that translate 
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 - Node.js 18+ (tested on Node v22)
@@ -76,7 +76,7 @@ Visit `http://localhost:3000` in your browser.
 
 ### Configuring Google Gemini 1.5 Flash (Optional)
 The game includes a built-in intelligent dynamic persona engine that works out of the box with zero configuration. To connect to live Google Gemini 1.5 Flash streaming:
-1. Click the **Settings (⚙️)** icon in the top HUD (or set `GEMINI_API_KEY` in `.env.local` / Vercel Environment Variables).
+1. Click the **Settings** icon in the top HUD (or set `GEMINI_API_KEY` in `.env.local` / Vercel Environment Variables).
 2. Enter your `GEMINI_API_KEY`.
 3. Save settings to activate live model streaming!
 
@@ -90,7 +90,7 @@ The game includes a built-in intelligent dynamic persona engine that works out o
 
 ---
 
-## 🏆 Key Features for Sow Good Judges
+## Key Features for Sow Good Judges
 
 1. **Bayer Smart Farming Integration:** Hands-on simulator showing how precision agriculture balances crop yields for global food security while safeguarding biodiversity.
 2. **Dynamic World Transformation:** Direct visual feedback where player choices physically clean the world from smoldering wildfire ruins to flourishing green ecosystems.

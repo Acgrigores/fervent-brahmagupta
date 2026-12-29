@@ -41,7 +41,7 @@ export default function TopNavHUD() {
     isTestHarvestOpen,
     setIsTestHarvestOpen,
     resetGame,
-    isAnyPopupOpen,
+    isMovementBlocked,
     speedBoostUntil,
   } = useGameState();
 
@@ -122,7 +122,7 @@ export default function TopNavHUD() {
               className="flex items-center gap-1 px-2 py-1 bg-[#fef08a] border-2 border-[#ca8a04] text-[#451a03] text-[9.5px] font-bold shadow-inner animate-pulse"
               title="Coffee Rush: 2x movement speed active!"
             >
-              <span>☕ 2x SPEED</span>
+              <span>2x SPEED</span>
               <span>{speedMin}:{speedSec.toString().padStart(2, '0')}</span>
             </div>
           )}
@@ -194,7 +194,7 @@ export default function TopNavHUD() {
           {/* Farmer Inventory Button */}
           <button
             onClick={() => {
-              if (isAnyPopupOpen) return;
+              if (isMovementBlocked) return;
               sounds.playClick();
               setIsInventoryOpen(true);
             }}
@@ -211,7 +211,7 @@ export default function TopNavHUD() {
           {/* Farm Treasury & Impact Button */}
           <button
             onClick={() => {
-              if (isAnyPopupOpen) return;
+              if (isMovementBlocked) return;
               sounds.playClick();
               setIsProfileOpen(true);
             }}
@@ -250,7 +250,7 @@ export default function TopNavHUD() {
           {/* Settings Button */}
           <button
             onClick={() => {
-              if (isAnyPopupOpen) return;
+              if (isMovementBlocked) return;
               sounds.playClick();
               setIsSettingsOpen(true);
             }}

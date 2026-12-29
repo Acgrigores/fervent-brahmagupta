@@ -28,6 +28,21 @@ export const GRANDMA_FARMER_CRUSH_DIALOGUES: string[] = [
   "Can you keep a secret? I saved an extra tray of oatmeal cookies for Barnaby just in case he comes to visit from the pool... Oh, look at me blushing like a schoolgirl!",
 ];
 
+export function getGrandmaDialogues(isFarmUnlocked: boolean): string[] {
+  return isFarmUnlocked ? GRANDMA_FARMER_CRUSH_DIALOGUES : GRANDMA_DIALOGUES;
+}
+
+export function isGrandmaTalkingAboutBarnaby(
+  isBarnabyMode: boolean,
+  step: number
+): boolean {
+  const lines = getGrandmaDialogues(isBarnabyMode);
+  if (lines.length === 0) return false;
+  const clamped = Math.max(0, Math.min(step, lines.length - 1));
+  const line = lines[clamped];
+  return GRANDMA_FARMER_CRUSH_DIALOGUES.includes(line) || /\bbarnaby\b/i.test(line);
+}
+
 export const FARMER_INTRO_DIALOGUES: string[] = [
     "Hey there, neighbor! I've been running this farm for forty years, but lately the crops won’t flourish anymore. Something has gone wrong in all the biomes.",
     "I've decided to retire and relax by the pool in Honeybrook, and I'm giving the whole farm to you! Restore the biomes to save the crops, sell harvest in town, and buy new seeds at the Farm Supply shop. The town of Honeybrook is counting on you!",

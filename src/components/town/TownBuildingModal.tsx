@@ -120,11 +120,15 @@ export default function TownBuildingModal() {
     farmSupplyTab,
     setFarmSupplyTab,
     testHarvestCrop,
-    addTownMoney,
-    hasFarmerRetired,
+    isGrandmaBarnabyMode,
+    completeGrandmaIntro,
+    grandmaDialogStep,
+    setGrandmaDialogStep,
+    grandmaCookieGiven,
+    takeGrandmaCookie,
     drinkCoffee,
     speedBoostUntil,
-    isNonShopPopupOpen,
+    isBlockingNonShopPopupOpen,
     customCharacterDataUrl,
     customCharacterBlinkDataUrl,
   } = useGameState();
@@ -146,8 +150,6 @@ export default function TownBuildingModal() {
   }, [activeTownBuilding, customCharacterBlinkDataUrl]);
 
   const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | null>(null);
-  const [grandmaDialogStep, setGrandmaDialogStep] = useState<number>(0);
-  const [cookieGiven, setCookieGiven] = useState(false);
   const [grandmaScreenPos, setGrandmaScreenPos] = useState<{ x: number; y: number }>({
     x: 980,
     y: 250,
@@ -169,7 +171,50 @@ export default function TownBuildingModal() {
   const speedBoostUntilRef = useRef<number | null>(speedBoostUntil);
   speedBoostUntilRef.current = speedBoostUntil;
 
-  const isShopPopupOpen = activeSpeaker !== null || isNonShopPopupOpen;
+  const isShop = Boolean(activeTownBuilding && activeTownBuilding !== 'grandma');
+  const shopId = (isShop ? activeTownBuilding : 'bakery') as ShopBuildingId;
+
+  // All shopkeeper overlays either display the interactive store catalog (farm_supply)
+  // or render action/sell/buy buttons beneath the speech bubble.
+  const hasShopkeeperActionButtons = (() => {
+    if (!isShop) return false;
+    switch (shopId) {
+      case 'farm_supply':
+      case 'coffee_shop':
+        return true;
+      case 'bakery':
+        return cropInventory.wheat >= 1 || cropInventory.wheat === 0;
+      case 'grocer':
+        return (
+          cropInventory.corn >= 1 ||
+          cropInventory.apple >= 1 ||
+          cropInventory.rice >= 1 ||
+          cropInventory.sunflower >= 1 ||
+          (cropInventory.corn === 0 &&
+            cropInventory.apple === 0 &&
+            cropInventory.rice === 0 &&
+            cropInventory.sunflower === 0)
+        );
+      case 'diner':
+        return (
+          cropInventory.wheat >= 1 ||
+          cropInventory.corn >= 1 ||
+          cropInventory.apple >= 1 ||
+          cropInventory.rice >= 1 ||
+          cropInventory.sunflower >= 1 ||
+          (cropInventory.corn === 0 &&
+            cropInventory.apple === 0 &&
+            cropInventory.rice === 0 &&
+            cropInventory.sunflower === 0 &&
+            cropInventory.wheat === 0)
+        );
+      case 'florist':
+        return cropInventory.sunflower >= 1 || cropInventory.sunflower === 0;
+    }
+  })();
+
+  const isShopPopupOpen =
+    isBlockingNonShopPopupOpen || (activeSpeaker !== null && hasShopkeeperActionButtons);
   const isShopPopupOpenRef = useRef<boolean>(isShopPopupOpen);
   isShopPopupOpenRef.current = isShopPopupOpen;
 
@@ -206,9 +251,6 @@ export default function TownBuildingModal() {
       setActiveSpeaker(activeTownBuilding === 'farm_supply' ? 'shopkeeper' : null);
     }
   }, [activeTownBuilding]);
-
-  const isShop = Boolean(activeTownBuilding && activeTownBuilding !== 'grandma');
-  const shopId = (isShop ? activeTownBuilding : 'bakery') as ShopBuildingId;
 
   // Build shop theme & fixtures (memoized per render from live inventory/supply)
   const buildShopTheme = useCallback(
@@ -676,6 +718,15 @@ export default function TownBuildingModal() {
             lastStepSoundRef.current = now;
             sounds.playStep('town');
           }
+
+          if (
+            actuallyMoved &&
+            activeSpeaker !== null &&
+            !isShopPopupOpenRef.current &&
+            Math.hypot(finalX - 50, finalY - 48) > 22
+          ) {
+            setActiveSpeaker(null);
+          }
         }
 
         // Auto-exit when walking into the front exit door
@@ -711,15 +762,22 @@ export default function TownBuildingModal() {
   if (activeTownBuilding === 'grandma') {
     return (
       <GrandmaDialogueOverlay
-        hasFarmerRetired={hasFarmerRetired}
+        isBarnabyMode={isGrandmaBarnabyMode}
         grandmaDialogStep={grandmaDialogStep}
-        onNextStep={(totalLines) => setGrandmaDialogStep((prev) => (prev + 1) % totalLines)}
-        grandmaScreenPos={grandmaScreenPos}
-        cookieGiven={cookieGiven}
-        onTakeCookie={() => {
-          setCookieGiven(true);
-          addTownMoney(15);
+        onNextStep={(totalLines) => {
+          if (grandmaDialogStep >= totalLines - 1) {
+            closeTownBuilding();
+          } else {
+            const nextStep = Math.min(grandmaDialogStep + 1, totalLines - 1);
+            setGrandmaDialogStep(nextStep);
+            if (!isGrandmaBarnabyMode && nextStep >= totalLines - 1) {
+              completeGrandmaIntro();
+            }
+          }
         }}
+        grandmaScreenPos={grandmaScreenPos}
+        cookieGiven={grandmaCookieGiven}
+        onTakeCookie={takeGrandmaCookie}
         onClose={closeTownBuilding}
       />
     );
@@ -946,7 +1004,7 @@ export default function TownBuildingModal() {
               key={fixture.id}
               onClick={(e) => {
                 e.stopPropagation();
-                if (isNonShopPopupOpen) return;
+                if (isBlockingNonShopPopupOpen) return;
                 if (shopId === 'farm_supply') {
                   sounds.playClick();
                   if (fixture.id === 'right_table') setFarmSupplyTab('upgrades');
@@ -1010,7 +1068,7 @@ export default function TownBuildingModal() {
         <div
           onClick={(e) => {
             e.stopPropagation();
-            if (isNonShopPopupOpen) return;
+            if (isBlockingNonShopPopupOpen) return;
             sounds.playClick();
             setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
           }}

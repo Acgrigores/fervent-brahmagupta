@@ -24,12 +24,6 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('old_farmer_lounge', '/assets/sprites/old_farmer_lounge.png');
   scene.load.image('trees', '/assets/sprites/trees.png');
   scene.load.image('trees_blossom', '/assets/sprites/trees_blossom.png');
-  scene.load.image('crop_dead', '/assets/crops/crop_dead.png');
-  scene.load.image('crop_lake_dead', '/assets/crops/crop_lake_dead.png');
-  scene.load.image('crop_forest_dead', '/assets/crops/crop_forest_dead.png');
-  scene.load.image('crop_tundra_dead', '/assets/crops/crop_grasslands_dead.png');
-  scene.load.image('crop_grasslands_dead', '/assets/crops/crop_tundra_dead.png');
-  scene.load.image('crop_desert_dead', '/assets/crops/crop_desert_dead.png');
   scene.load.image('crop_flourish', '/assets/crops/crop_flourish.png');
   scene.load.image('crop_grasslands_flourish', '/assets/crops/crop_grasslands_flourish.png');
   scene.load.image('crop_forest_flourish', '/assets/crops/crop_forest_flourish.png');
@@ -65,6 +59,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
     scene.load.image(`${key}_dark`, `/assets/sprites/${key}_dark.png`);
   });
   scene.load.image('person_grandma', '/assets/sprites/person_grandma.png');
+  scene.load.image('person_grandma_blush', '/assets/sprites/person_grandma_blush.png');
   scene.load.image('person_baker', '/assets/sprites/person_baker.png');
   scene.load.image('person_barista', '/assets/sprites/person_barista.png');
   scene.load.image('person_grocer', '/assets/sprites/person_grocer.png');
@@ -98,6 +93,11 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('path_t', '/assets/paths/path_t.png');
   scene.load.image('path_cross', '/assets/paths/path_cross.png');
   scene.load.image('path_farm', '/assets/paths/path_farm.png');
+  scene.load.image('path_farm_dead', '/assets/paths/path_farm_dead.png');
+  scene.load.image('path_farm_dead_turn', '/assets/paths/path_farm_dead_turn.png');
+  scene.load.image('path_farm_dead_t', '/assets/paths/path_farm_dead_t.png');
+  scene.load.image('path_farm_dead_cross', '/assets/paths/path_farm_dead_cross.png');
+  scene.load.image('path_farm_dead_cap', '/assets/paths/path_farm_dead_cap.png');
   scene.load.image('path_lake', '/assets/paths/path_lake.png');
   scene.load.image('path_forest', '/assets/paths/path_forest.png');
   scene.load.image('path_tundra', '/assets/paths/path_tundra.png');

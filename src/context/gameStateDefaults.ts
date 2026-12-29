@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   BiomeId,
   AnimalId,
@@ -165,6 +166,8 @@ export interface GameStateContextType {
   hasFarmerRetired: boolean;
   hasCompletedFarmerIntro: boolean;
   completeFarmerIntro: () => void;
+  farmerIntroStep: number;
+  setFarmerIntroStep: React.Dispatch<React.SetStateAction<number>>;
   isFarmerIntroOpen: boolean;
   openFarmerIntroModal: () => void;
   closeFarmerIntroModal: () => void;
@@ -172,12 +175,21 @@ export interface GameStateContextType {
   isFarmerConsultOpen: boolean;
   openFarmerConsultModal: () => void;
   closeFarmerConsultModal: () => void;
+  hasTalkedToGrandma: boolean;
+  isGrandmaBarnabyMode: boolean;
+  completeGrandmaIntro: () => void;
+  grandmaDialogStep: number;
+  setGrandmaDialogStep: React.Dispatch<React.SetStateAction<number>>;
+  grandmaCookieGiven: boolean;
+  takeGrandmaCookie: () => void;
   isTestHarvestOpen: boolean;
   setIsTestHarvestOpen: (open: boolean) => void;
   isAdInfoOpen: boolean;
   setIsAdInfoOpen: (open: boolean) => void;
   isAnyPopupOpen: boolean;
   isNonShopPopupOpen: boolean;
+  isMovementBlocked: boolean;
+  isBlockingNonShopPopupOpen: boolean;
   notification: string | null;
   setNotification: (msg: string | null) => void;
   resetGame: () => void;

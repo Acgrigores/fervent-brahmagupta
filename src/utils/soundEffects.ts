@@ -81,7 +81,7 @@ class SoundEngine {
   }
 
   // ===============================================================
-  // 👣 PROCEDURAL DYNAMIC FOOTSTEPS FOR AVATAR MOVEMENT
+  // PROCEDURAL DYNAMIC FOOTSTEPS FOR AVATAR MOVEMENT
   // Natural alternating left/right cadence with surface-specific acoustic textures
   // ===============================================================
   public playStep(biome: BiomeId = 'clearing') {
@@ -406,7 +406,7 @@ class SoundEngine {
     osc.stop(t + 0.04);
   }
 
-  // 🍄 Spring boing sound for mushroom jumping
+  // Spring boing sound for mushroom jumping
   public playBoing() {
     if (!this.enabled) return;
     this.initCtx();
@@ -431,7 +431,7 @@ class SoundEngine {
     osc.stop(t + 0.32);
   }
 
-  // ❄️ Crisp swoosh ice slide sound for tundra ice patch
+  // Crisp swoosh ice slide sound for tundra ice patch
   public playIceSlide() {
     if (!this.enabled) return;
     this.initCtx();
@@ -462,7 +462,7 @@ class SoundEngine {
     src.stop(t + 0.3);
   }
 
-  // 🦋 Butterfly flutter flutter sound
+  // Butterfly flutter flutter sound
   public playFlutter() {
     if (!this.enabled) return;
     this.initCtx();
@@ -489,7 +489,7 @@ class SoundEngine {
     });
   }
 
-  // 🍂 Rustling leaves & wind chime for seasonal tree transition
+  // Rustling leaves & wind chime for seasonal tree transition
   public playRustle() {
     if (!this.enabled) return;
     this.initCtx();
@@ -534,7 +534,7 @@ class SoundEngine {
     osc.stop(t + 0.45);
   }
 
-  // 🫧 Bubble pop sound for water & fish
+  // Bubble pop sound for water & fish
   public playBubble() {
     if (!this.enabled) return;
     this.initCtx();
@@ -558,7 +558,7 @@ class SoundEngine {
     osc.stop(t + 0.1);
   }
 
-  // 🥶 Farmer cold shiver teeth-chatter sound
+  // Farmer cold shiver teeth-chatter sound
   public playShiver() {
     if (!this.enabled) return;
     this.initCtx();
