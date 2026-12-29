@@ -39,7 +39,6 @@ export function createGardenscapesWorldScene(
   private readonly FOOTSTEP_DISTANCE: number = 16;
   private pathPolygons: Phaser.Geom.Rectangle[] = [];
   private walkablePolygons: WalkableRect[] = [];
-  private obstacleRects: WalkableRect[] = [];
   private currentHotspots: Hotspot[] = [];
   private nearbyHotspot: Hotspot | null = null;
   private isTransitioning: boolean = false;
@@ -180,15 +179,10 @@ export function createGardenscapesWorldScene(
       this.applyZoom(targetZoom);
     });
 
-    // Create Farmer Avatar Sprite (offset from retiring Farmer Barnaby if starting on the farm)
+    // Create Farmer Avatar Sprite
     const initialBiome = bridge.stateRef.current.currentBiome;
-    const initialX =
-      initialBiome === 'clearing' && !bridge.stateRef.current.hasFarmerRetired
-        ? this.canvasW / 2 - 44
-        : initialBiome === 'town'
-          ? 632
-          : this.canvasW / 2;
-    const initialY = initialBiome === 'town' ? 428 : 425;
+    const initialX = initialBiome === 'town' ? 632 : this.canvasW / 2;
+    const initialY = initialBiome === 'town' ? 428 : 420;
     this.createFarmerPlayer(initialX, initialY);
 
     // Initial Room Build & Biome Background Music
@@ -434,8 +428,7 @@ export function createGardenscapesWorldScene(
           // Desert is South-East -> entered farm at South-East lane, spawn close to entrance at y = 680
           this.teleportPlayer(w - 170, 680);
         } else {
-          const spawnX = !bridge.stateRef.current.hasFarmerRetired ? w / 2 - 44 : w / 2;
-          this.teleportPlayer(spawnX, 425);
+          this.teleportPlayer(w / 2, 420);
         }
       } else {
         // Entering a specific Biome from Central Farm:
@@ -498,25 +491,11 @@ export function createGardenscapesWorldScene(
   }
 
   private isPointOnWalkablePath(x: number, y: number, margin: number = 0): boolean {
-    return isPointOnWalkablePath(
-      this.getActiveWalkablePolygons(),
-      x,
-      y,
-      margin,
-      this.obstacleRects,
-      2
-    );
+    return isPointOnWalkablePath(this.getActiveWalkablePolygons(), x, y, margin);
   }
 
   private getClosestPointOnWalkablePath(x: number, y: number): { x: number; y: number } {
-    return getClosestPointOnWalkablePath(
-      this.getActiveWalkablePolygons(),
-      x,
-      y,
-      this.obstacleRects,
-      4,
-      3
-    );
+    return getClosestPointOnWalkablePath(this.getActiveWalkablePolygons(), x, y);
   }
 
   private hasDirectLineOfSight(
@@ -526,16 +505,7 @@ export function createGardenscapesWorldScene(
     y2: number,
     margin: number = 0
   ): boolean {
-    return hasDirectLineOfSight(
-      this.getActiveWalkablePolygons(),
-      x1,
-      y1,
-      x2,
-      y2,
-      margin,
-      this.obstacleRects,
-      2
-    );
+    return hasDirectLineOfSight(this.getActiveWalkablePolygons(), x1, y1, x2, y2, margin);
   }
 
   private findPath(
@@ -552,9 +522,7 @@ export function createGardenscapesWorldScene(
       startX,
       startY,
       targetX,
-      targetY,
-      this.obstacleRects,
-      2
+      targetY
     );
   }
 
@@ -567,7 +535,6 @@ export function createGardenscapesWorldScene(
     this.roomTimers = [];
     this.pathPolygons = [];
     this.walkablePolygons = [];
-    this.obstacleRects = [];
     this.currentHotspots = [];
     this.nearbyHotspot = null;
     bridge.stateRef.current.activeHotspotId = null;
@@ -969,11 +936,6 @@ export function createGardenscapesWorldScene(
       new Phaser.Geom.Rectangle(1096, 468, 56, 136),
     ];
     this.walkablePolygons = [...this.pathPolygons];
-    // Solid obstacles in Town so the player walks around the stone fountain basin and pool water
-    this.obstacleRects = [
-      { x: 166, y: 400, width: 64, height: 54 },
-      { x: 1138, y: 532, width: 150, height: 108 },
-    ];
 
     // Render Seamless Pebble Texture on the Road & Cul-de-Sac
     this.renderBiomePaths('path_town');
@@ -1500,11 +1462,6 @@ export function createGardenscapesWorldScene(
     if (isPlanted('desert')) {
       // Overlap horizontal avenue cleanly for corner pathfinding without altering path rendering
       this.walkablePolygons.push({ x: w - 200, y: 390, width: 60, height: 420 });
-    }
-    this.obstacleRects = [];
-    if (!bridge.stateRef.current.hasFarmerRetired) {
-      // Solid footprint for Farmer Barnaby on the central plaza so the player walks around him
-      this.obstacleRects.push({ x: w / 2 - 18, y: 400, width: 36, height: 24 });
     }
 
     // Render Packed Dirt Paths
@@ -2821,22 +2778,7 @@ export function createGardenscapesWorldScene(
     }
 
     this.renderBiomePaths(pathKey);
-
     this.walkablePolygons = [...this.pathPolygons];
-    if (biome === 'lake') {
-      // Prevent bumping into Mo the Manatee perched right along the northern pier edge
-      this.obstacleRects = [{ x: w / 2 - 22, y: 314, width: 44, height: 32 }];
-    } else {
-      // Allow smooth pass-around space beside the central animal guardian and wooden quest sign post
-      this.walkablePolygons.push(
-        { x: w / 2 - 58, y: 294, width: 116, height: 84 },
-        { x: w / 2 - 48, y: 156, width: 96, height: 56 }
-      );
-      this.obstacleRects = [
-        { x: w / 2 - 22, y: 314, width: 44, height: 34 },
-        { x: w / 2 - 15, y: 174, width: 30, height: 22 },
-      ];
-    }
 
     // 3. Animal Friend at Center (w / 2, 330)
     const animalId = this.getAnimalForBiome(biome);
