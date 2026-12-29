@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/context/GameStateContext';
 import { sounds } from '@/utils/soundEffects';
 import { X, Download, Copy, Check, Sparkles, Image as ImageIcon, MessageSquare } from 'lucide-react';
+import InstagramCooldownOverlay, { INSTAGRAM_URL, InstagramThanksPopup, useInstagramCooldown } from './InstagramCooldown';
 
 interface StoryTheme {
   id: string;
@@ -104,11 +105,20 @@ function wrapCanvasText(
 }
 
 export default function GrasslandsFarmingModal() {
-  const { activeQuestModal, closeQuestModal, completeQuest, quests, restoration } = useGameState();
+  const {
+    activeQuestModal,
+    closeQuestModal,
+    completeQuest,
+    quests,
+    restoration,
+    currentBiome,
+    setCurrentBiome,
+  } = useGameState();
   const [selectedThemeId, setSelectedThemeId] = useState<string>(STORY_THEMES[0].id);
   const [selectedCaptionId, setSelectedCaptionId] = useState<string>(STORY_CAPTIONS[0].id);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const { isCoolingDown, secondsLeft, startCooldown, showThanks, dismissThanks } = useInstagramCooldown();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const theme = STORY_THEMES.find((t) => t.id === selectedThemeId) || STORY_THEMES[0];
@@ -240,14 +250,29 @@ export default function GrasslandsFarmingModal() {
     };
   }, [activeQuestModal, theme, caption]);
 
-  if (activeQuestModal !== 'grasslands_farming') return null;
+  const cooldownOverlay = isCoolingDown ? (
+    <InstagramCooldownOverlay secondsLeft={secondsLeft} />
+  ) : showThanks ? (
+    <InstagramThanksPopup
+      onClose={() => {
+        sounds.playClick();
+        dismissThanks();
+        // Reveal the healed prairie, travelling there if a refresh put them back in town
+        closeQuestModal();
+        if (currentBiome !== 'grasslands') setCurrentBiome('grasslands');
+      }}
+    />
+  ) : null;
+
+  // The cooldown outlives this modal (e.g. after a page refresh)
+  if (activeQuestModal !== 'grasslands_farming') return cooldownOverlay;
 
   const quest = quests.find((q) => q.id === 'quest_grasslands');
   const completed = !!quest?.completed && (restoration.grasslands || 0) >= 80;
 
   const handleDownloadStory = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || isCoolingDown) return;
     sounds.playCoin();
 
     const dataUrl = canvas.toDataURL('image/png');
@@ -257,6 +282,11 @@ export default function GrasslandsFarmingModal() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+
+    // Must run directly in the click handler or popup blockers will stop it.
+    // If it is blocked anyway, the cooldown screen has its own Instagram link.
+    window.open(INSTAGRAM_URL, '_blank', 'noopener,noreferrer');
+    startCooldown();
 
     setDownloaded(true);
     if (!completed) {
@@ -279,6 +309,7 @@ export default function GrasslandsFarmingModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
+      {cooldownOverlay}
       <div className="relative w-full max-w-3xl pixel-panel overflow-hidden text-[#2e1005] shadow-2xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-3.5 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb]">
@@ -386,7 +417,7 @@ export default function GrasslandsFarmingModal() {
               className="w-full pixel-btn-green py-3 text-[11.5px] font-bold flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
-              <span>DOWNLOAD STORY IMAGE (.PNG)</span>
+              <span>DOWNLOAD & POST TO INSTAGRAM</span>
             </button>
 
             {(downloaded || completed) && (
