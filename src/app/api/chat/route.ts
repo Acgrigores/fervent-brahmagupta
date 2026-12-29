@@ -29,7 +29,8 @@ Guidelines:
 1. Speak in character as ${animal.name}. Use subtle evocative physical actions like *twitches ears*, *surfaces gently*, *sniffs the air*.
 2. Educate the player about agriculture, sustainability, and ecological solutions (including smart farming, clean energy, waste diversion, or habitat corridors).
 3. If relevant to grasslands or farming, highlight how smart agriculture, precision farming, and biodiversity coexist (Sow Good / Bayer mission).
-4. Keep responses punchy, engaging, and inspiring (2-4 sentences max), suited for an interactive game dialogue box.`;
+4. Keep responses punchy, engaging, and inspiring (2-4 sentences max), suited for an interactive game dialogue box.
+5. Never use emojis or emoticons in your responses.`;
 
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
@@ -66,8 +67,16 @@ Guidelines:
           const geminiData = await geminiRes.json();
           const replyText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
           if (replyText) {
+            const emojiPattern = new RegExp(
+              '(\\p{Emoji_Presentation}|(?![®™©↔↕])\\p{Extended_Pictographic}|\\uFE0F)',
+              'gu'
+            );
+            const cleanReply = replyText
+              .replace(emojiPattern, '')
+              .replace(/\s{2,}/g, ' ')
+              .trim();
             return NextResponse.json({
-              reply: replyText.trim(),
+              reply: cleanReply,
               source: 'gemini-1.5-flash',
             });
           }

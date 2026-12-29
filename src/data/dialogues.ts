@@ -1,4 +1,5 @@
 import { TownBuildingId } from '@/types/game';
+import { CROP_SELL_PRICES, COFFEE_BEAN_PRICE, COFFEE_CUP_PRICE } from '@/context/gameStateDefaults';
 
 /**
  * ============================================================================
@@ -27,6 +28,21 @@ export const GRANDMA_FARMER_CRUSH_DIALOGUES: string[] = [
   "Can you keep a secret? I saved an extra tray of oatmeal cookies for Barnaby just in case he comes to visit from the pool... Oh, look at me blushing like a schoolgirl!",
 ];
 
+export function getGrandmaDialogues(isFarmUnlocked: boolean): string[] {
+  return isFarmUnlocked ? GRANDMA_FARMER_CRUSH_DIALOGUES : GRANDMA_DIALOGUES;
+}
+
+export function isGrandmaTalkingAboutBarnaby(
+  isBarnabyMode: boolean,
+  step: number
+): boolean {
+  const lines = getGrandmaDialogues(isBarnabyMode);
+  if (lines.length === 0) return false;
+  const clamped = Math.max(0, Math.min(step, lines.length - 1));
+  const line = lines[clamped];
+  return GRANDMA_FARMER_CRUSH_DIALOGUES.includes(line) || /\bbarnaby\b/i.test(line);
+}
+
 export const FARMER_INTRO_DIALOGUES: string[] = [
     "Hey there, neighbor! I've been running this farm for forty years, but lately the crops won’t flourish anymore. Something has gone wrong in all the biomes.",
     "I've decided to retire and relax by the pool in Honeybrook, and I'm giving the whole farm to you! Restore the biomes to save the crops, sell harvest in town, and buy new seeds at the Farm Supply shop. The town of Honeybrook is counting on you!",
@@ -50,7 +66,7 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Baker Pierre',
     shopkeeperRole: 'Master Boulanger',
     shopkeeperEmpty:
-      'Bonjour, mon ami! Look at my poor bakery. Every shelf is empty, and the townspeople are so hungry. Bring me Prairie Wheat and I’ll bake fresh bread for $15 a basket!',
+      `Bonjour, mon ami! Look at my poor bakery. Every shelf is empty, and the townspeople are so hungry. Bring me Prairie Wheat and I’ll bake fresh bread for $${CROP_SELL_PRICES.wheat} a basket!`,
     shopkeeperStocked:
       'Magnifique! We have {count} golden loaves on the shelves. Now I can feed the hungry townspeople! Merci, mon ami!',
   },
@@ -58,15 +74,15 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Barista Maya',
     shopkeeperRole: 'Head Roaster',
     shopkeeperEmpty:
-      'Hi, friend! I’m so glad to see you, and I really need your help. I’ve run out of espresso beans, and I only have a few cups of coffee left to give out! Supply Canopy Coffee Beans for $18 a bag or drink a fresh cup to get 2x walking speed for 2 minutes!',
+      `Hi, friend! I’m so glad to see you, and I really need your help. I’ve run out of espresso beans, and I only have a few cups of coffee left to give out! Supply Canopy Coffee Beans for $${COFFEE_BEAN_PRICE} a bag or buy a fresh cup of coffee for $${COFFEE_CUP_PRICE} to get 2x walking speed for 2 minutes!`,
     shopkeeperStocked:
-      'Wow, I can make so much coffee now! Thanks, friend! I knew I could count on you. We’ve brewed {count} cups for Honeybrook! Want to buy a cup for 2x speed for 2 minutes?',
+      `Wow, I can make so much coffee now! Thanks, friend! I knew I could count on you. We’ve brewed {count} cups for Honeybrook! Want to brew more beans (+$${COFFEE_BEAN_PRICE}) or buy a cup of coffee ($${COFFEE_CUP_PRICE}) for 2x speed for 2 minutes?`,
   },
   grocer: {
     shopkeeperName: 'Grocer Arthur',
     shopkeeperRole: 'Market Keeper',
     shopkeeperEmpty:
-      'Oh darling, thank goodness you’re here! I just sold the last of my produce, and I have none left to give out. This is a disaster! The townspeople are so hungry! Bring Sweet Corn, Oasis Apples, or Tundra Flowers to fill the bins!',
+      'Oh darling, thank goodness you’re here! I just sold the last of my produce, and I have none left to give out. This is a disaster! The townspeople are so hungry! Bring Sweet Corn, Oasis Apples, Tidal Rice, or Tundra Flowers to fill the bins!',
     shopkeeperStocked:
       'Wow darling, you’re the best! We’ve stocked {count} fresh produce crates! Have more harvest to share?',
   },
@@ -74,7 +90,7 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Chef Rosie',
     shopkeeperRole: 'Diner Cook',
     shopkeeperEmpty:
-      'Hi there, sweetie pie! I have had to turn so many hungry souls away because I’ve got no supplies left! Sell me Corn, Apples, Wheat, or Tundra Flowers so I can feed these hungry customers!',
+      'Hi there, sweetie pie! I have had to turn so many hungry souls away because I’ve got no supplies left! Sell me Wheat, Corn, Apples, Rice, or Tundra Flowers so I can feed these hungry customers!',
     shopkeeperStocked:
       'Ah, thank you for the supplies, sweetie pie! We’ve served {count} hot diner meals today! The customers are calling you a hero!',
   },
@@ -82,7 +98,7 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Florist Flora',
     shopkeeperRole: 'Master Florist',
     shopkeeperEmpty:
-      'Hey, buttercup! I could really use your help. All my vases are standing empty. I have no fresh flowers left! Bring me Tundra Flowers and I’ll pay you $16 per bouquet!',
+      `Hey, buttercup! I could really use your help. All my vases are standing empty. I have no fresh flowers left! Bring me Tundra Flowers and I’ll pay you $${CROP_SELL_PRICES.sunflower} per bouquet!`,
     shopkeeperStocked:
       'My shop is blossoming with color thanks to you! Look how bright the shop is with {count} bouquets arranged! You really are the best, buttercup!',
   },

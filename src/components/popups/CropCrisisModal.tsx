@@ -133,7 +133,7 @@ export default function CropCrisisModal() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-[14px] text-[#44403c] uppercase flex items-center gap-1.5">
-                    <span>🕳️ STATUS: EMPTY FARM PLOT</span>
+                    <span>STATUS: EMPTY FARM PLOT</span>
                   </div>
                   <p className="text-[10.5px] text-[#57534e] mt-0.5">
                     {hasSeedsInBag
@@ -145,7 +145,7 @@ export default function CropCrisisModal() {
 
               <div className="p-3.5 pixel-card bg-[#fef3c7] border-2 border-[#b45309] space-y-2">
                 <div className="font-bold text-[#78350f] uppercase text-[13px]">
-                  🌱 HOW TO PLANT {crop.name.toUpperCase()}:
+                  HOW TO PLANT {crop.name.toUpperCase()}:
                 </div>
                 {hasSeedsInBag ? (
                   <p className="text-[#451a03] text-[11px] leading-relaxed">
@@ -173,9 +173,9 @@ export default function CropCrisisModal() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="font-bold text-[14px] text-[#a16207] uppercase flex items-center gap-1.5 justify-between">
-                    <span>🌱 STATUS: BABY SPROUTS (GROWING)</span>
+                    <span>STATUS: BABY SPROUTS (GROWING)</span>
                     <span className="text-[10.5px] px-1.5 py-0.5 bg-[#fef08a] text-[#854d0e] font-mono font-bold border border-[#ca8a04]">
-                      ⏳ {formattedTime} LEFT
+                      {formattedTime} LEFT
                     </span>
                   </div>
                   <p className="text-[10.5px] text-[#854d0e] mt-0.5">
@@ -197,7 +197,7 @@ export default function CropCrisisModal() {
               </div>
               <div className="min-w-0">
                 <div className="font-bold text-[14px] text-[#a16207] uppercase flex items-center gap-1.5">
-                  <span>🌿 FARM GRASS MUST BE RESTORED FIRST</span>
+                  <span>FARM GRASS MUST BE RESTORED FIRST</span>
                 </div>
                 <p className="text-[10.5px] text-[#854d0e] mt-0.5">
                   The Prairie ecosystem is recovering, but Bayer Farm&apos;s grass is still parched. Complete the Water Usage Pledge to bring the grass back to normal before harvesting wheat!
@@ -211,7 +211,7 @@ export default function CropCrisisModal() {
               </div>
               <div className="min-w-0">
                 <div className="font-bold text-[13px] text-[#a16207] uppercase flex flex-wrap items-center gap-1.5">
-                  <span>⚠ STATUS: GROWING, BUT SUBOPTIMAL PRODUCTION ({harm.baseYield}x YIELD)</span>
+                  <span>STATUS: GROWING, BUT SUBOPTIMAL PRODUCTION ({harm.baseYield}x YIELD)</span>
                 </div>
                 <p className="text-[10.5px] text-[#854d0e] mt-0.5">
                   Ecosystem restored, but <strong>{harm.problemShort}</strong> is capping harvest output at {harm.baseYield}x! Buy <strong>{harm.shortUpgradeName}</strong> at Honeybrook Farm Supply to double yield to {harm.upgradedYield}x.
@@ -225,7 +225,7 @@ export default function CropCrisisModal() {
               </div>
               <div className="min-w-0">
                 <div className="font-bold text-[14px] text-[#15803d] uppercase flex flex-wrap items-center gap-1.5">
-                  <span>✓ STATUS: OPTIMAL BAYER HARVEST READY ({harm.upgradedYield}x YIELD)!</span>
+                  <span>STATUS: OPTIMAL BAYER HARVEST READY ({harm.upgradedYield}x YIELD)!</span>
                   <span className="text-[10px] px-1 bg-[#86efac] text-[#064e3b]">
                     BOTH HARM FACTORS SOLVED
                   </span>
@@ -242,7 +242,7 @@ export default function CropCrisisModal() {
               </div>
               <div className="min-w-0">
                 <div className="font-bold text-[14px] text-[#dc2626] uppercase flex items-center gap-1.5">
-                  <span>⚠ STATUS: CRITICAL - CROP IS DYING</span>
+                  <span>STATUS: CRITICAL - CROP IS DYING</span>
                   <span className="text-[10px] px-1 bg-[#fca5a5] text-[#7f1d1d]">
                     {currentRestoration}% HEALTH
                   </span>
@@ -264,13 +264,13 @@ export default function CropCrisisModal() {
                 </h4>
               </div>
               <span className={`text-[9.5px] font-bold px-2 py-0.5 border ${isFlourished ? 'bg-[#bbf7d0] border-[#15803d] text-[#052e16]' : 'bg-[#fecaca] border-[#dc2626] text-[#7f1d1d]'}`}>
-                {isFlourished ? '✓ SOLVED' : '⚠ BLOCKING GROWTH'}
+                {isFlourished ? 'SOLVED' : 'BLOCKING GROWTH'}
               </span>
             </div>
 
             {crop.crisisHeadline && (
               <div className={`font-bold text-[11.5px] ${isFlourished ? 'text-[#166534]' : 'text-[#991b1b]'}`}>
-                {isFlourished ? `✓ ${biomeInfo.name} Restored` : crop.crisisHeadline}
+                {isFlourished ? `${biomeInfo.name} Restored` : crop.crisisHeadline}
               </div>
             )}
 
@@ -309,7 +309,7 @@ export default function CropCrisisModal() {
                 </h4>
               </div>
               <span className={`text-[9.5px] font-bold px-2 py-0.5 border ${hasUpgrade ? 'bg-[#bbf7d0] border-[#15803d] text-[#052e16]' : 'bg-[#fef08a] border-[#b45309] text-[#78350f]'}`}>
-                {hasUpgrade ? `✓ SOLVED (${harm.upgradedYield}x YIELD)` : `⚠ SUBOPTIMAL (${harm.baseYield}x YIELD)`}
+                {hasUpgrade ? `SOLVED (${harm.upgradedYield}x YIELD)` : `SUBOPTIMAL (${harm.baseYield}x YIELD)`}
               </span>
             </div>
 
@@ -323,7 +323,7 @@ export default function CropCrisisModal() {
 
             <div className="p-2.5 bg-[#f0f9ff] border border-[#0284c7] space-y-1 text-[#0c4a6e]">
               <div className="font-bold text-[10.5px] text-[#0369a1] uppercase flex flex-wrap items-center justify-between gap-1">
-                <span>🔬 How Bayer Helps: {harm.bayerUpgradeName}</span>
+                <span>How Bayer Helps: {harm.bayerUpgradeName}</span>
                 <span className="px-1.5 py-0.5 bg-[#0284c7] text-white text-[8.5px]">
                   {hasUpgrade ? 'INSTALLED' : `$${harm.cost} AT FARM STORE`}
                 </span>
@@ -333,8 +333,8 @@ export default function CropCrisisModal() {
               </p>
               <div className="text-[10px] font-bold text-[#15803d] pt-0.5">
                 {hasUpgrade
-                  ? `✓ Upgrade active! Harvest boosted from ${harm.baseYield}x to ${harm.upgradedYield}x.`
-                  : `💡 Buy it at Honeybrook Farm Supply to boost your harvest from ${harm.baseYield}x to ${harm.upgradedYield}x!`}
+                  ? `Upgrade active! Harvest boosted from ${harm.baseYield}x to ${harm.upgradedYield}x.`
+                  : `Buy it at Honeybrook Farm Supply to boost your harvest from ${harm.baseYield}x to ${harm.upgradedYield}x!`}
               </div>
             </div>
           </div>
@@ -363,7 +363,7 @@ export default function CropCrisisModal() {
                   }}
                   className="pixel-btn-green px-5 py-2 text-[12px] font-bold flex items-center gap-1.5"
                 >
-                  <span>🌱 PLANT SEEDS NOW</span>
+                  <span>PLANT SEEDS NOW</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               ) : (
@@ -389,7 +389,7 @@ export default function CropCrisisModal() {
                     }}
                     className="pixel-btn px-3.5 py-2 text-[11.5px] font-bold text-[#fde68a] flex items-center gap-1.5"
                   >
-                    <span>🔬 BUY BAYER UPGRADE (${harm.cost})</span>
+                    <span>BUY BAYER UPGRADE (${harm.cost})</span>
                   </button>
                 )}
                 {!isFlourished ? (
@@ -407,7 +407,7 @@ export default function CropCrisisModal() {
                       className="pixel-btn px-3.5 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1"
                       title="Skip remaining time for demo"
                     >
-                      <span>⚡ SKIP 20M (DEMO)</span>
+                      <span>SKIP 20M (DEMO)</span>
                     </button>
 
                     <button
@@ -427,7 +427,7 @@ export default function CropCrisisModal() {
                     }}
                     className="pixel-btn px-5 py-2.5 text-[12px] font-bold text-[#fde68a] flex items-center gap-2 shadow-lg"
                   >
-                    <span>💧 RESTORE FARM GRASS FIRST</span>
+                    <span>RESTORE FARM GRASS FIRST</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 ) : (
@@ -435,7 +435,7 @@ export default function CropCrisisModal() {
                     onClick={handleHarvest}
                     className="pixel-btn-green px-5 py-2.5 text-[12.5px] font-bold flex items-center gap-2 shadow-lg"
                   >
-                    <span>🌾 HARVEST ({currentYield}x)</span>
+                    <span>HARVEST ({currentYield}x)</span>
                     <ArrowRight className="w-4 h-4 text-[#86efac]" />
                   </button>
                 )}

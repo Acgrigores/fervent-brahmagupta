@@ -1,7 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useGameState, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG } from '@/context/GameStateContext';
+import {
+  useGameState,
+  CROP_SELL_PRICES,
+  COFFEE_BEAN_PRICE,
+  COFFEE_CUP_PRICE,
+  CROP_SEED_CATALOG,
+  CROP_UPGRADE_CATALOG,
+} from '@/context/GameStateContext';
 import { FARM_CROPS } from '@/data/animals';
 import {
   SHOP_DIALOGUES,
@@ -113,11 +120,15 @@ export default function TownBuildingModal() {
     farmSupplyTab,
     setFarmSupplyTab,
     testHarvestCrop,
-    addTownMoney,
-    hasFarmerRetired,
+    isGrandmaBarnabyMode,
+    completeGrandmaIntro,
+    grandmaDialogStep,
+    setGrandmaDialogStep,
+    grandmaCookieGiven,
+    takeGrandmaCookie,
     drinkCoffee,
     speedBoostUntil,
-    isNonShopPopupOpen,
+    isBlockingNonShopPopupOpen,
     customCharacterDataUrl,
     customCharacterBlinkDataUrl,
   } = useGameState();
@@ -139,8 +150,6 @@ export default function TownBuildingModal() {
   }, [activeTownBuilding, customCharacterBlinkDataUrl]);
 
   const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | null>(null);
-  const [grandmaDialogStep, setGrandmaDialogStep] = useState<number>(0);
-  const [cookieGiven, setCookieGiven] = useState(false);
   const [grandmaScreenPos, setGrandmaScreenPos] = useState<{ x: number; y: number }>({
     x: 980,
     y: 250,
@@ -162,7 +171,50 @@ export default function TownBuildingModal() {
   const speedBoostUntilRef = useRef<number | null>(speedBoostUntil);
   speedBoostUntilRef.current = speedBoostUntil;
 
-  const isShopPopupOpen = activeSpeaker !== null || isNonShopPopupOpen;
+  const isShop = Boolean(activeTownBuilding && activeTownBuilding !== 'grandma');
+  const shopId = (isShop ? activeTownBuilding : 'bakery') as ShopBuildingId;
+
+  // All shopkeeper overlays either display the interactive store catalog (farm_supply)
+  // or render action/sell/buy buttons beneath the speech bubble.
+  const hasShopkeeperActionButtons = (() => {
+    if (!isShop) return false;
+    switch (shopId) {
+      case 'farm_supply':
+      case 'coffee_shop':
+        return true;
+      case 'bakery':
+        return cropInventory.wheat >= 1 || cropInventory.wheat === 0;
+      case 'grocer':
+        return (
+          cropInventory.corn >= 1 ||
+          cropInventory.apple >= 1 ||
+          cropInventory.rice >= 1 ||
+          cropInventory.sunflower >= 1 ||
+          (cropInventory.corn === 0 &&
+            cropInventory.apple === 0 &&
+            cropInventory.rice === 0 &&
+            cropInventory.sunflower === 0)
+        );
+      case 'diner':
+        return (
+          cropInventory.wheat >= 1 ||
+          cropInventory.corn >= 1 ||
+          cropInventory.apple >= 1 ||
+          cropInventory.rice >= 1 ||
+          cropInventory.sunflower >= 1 ||
+          (cropInventory.corn === 0 &&
+            cropInventory.apple === 0 &&
+            cropInventory.rice === 0 &&
+            cropInventory.sunflower === 0 &&
+            cropInventory.wheat === 0)
+        );
+      case 'florist':
+        return cropInventory.sunflower >= 1 || cropInventory.sunflower === 0;
+    }
+  })();
+
+  const isShopPopupOpen =
+    isBlockingNonShopPopupOpen || (activeSpeaker !== null && hasShopkeeperActionButtons);
   const isShopPopupOpenRef = useRef<boolean>(isShopPopupOpen);
   isShopPopupOpenRef.current = isShopPopupOpen;
 
@@ -199,9 +251,6 @@ export default function TownBuildingModal() {
       setActiveSpeaker(activeTownBuilding === 'farm_supply' ? 'shopkeeper' : null);
     }
   }, [activeTownBuilding]);
-
-  const isShop = Boolean(activeTownBuilding && activeTownBuilding !== 'grandma');
-  const shopId = (isShop ? activeTownBuilding : 'bakery') as ShopBuildingId;
 
   // Build shop theme & fixtures (memoized per render from live inventory/supply)
   const buildShopTheme = useCallback(
@@ -333,7 +382,7 @@ export default function TownBuildingModal() {
                 items: [
                   { src: '/assets/crops/produce_corn.png', alt: 'Sweet Corn', active: count > 0 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Oasis Apple', active: count > 0 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Flowers', active: count > 1 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Flowers', active: count > 1 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Fresh Apple', active: count > 1 },
                 ],
               },
@@ -351,7 +400,7 @@ export default function TownBuildingModal() {
                 label: 'Flower & Apple Crate',
                 box: { x1: 73, y1: 52, x2: 88, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Flowers', active: count > 0 || cropInventory.sunflower > 0 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Flowers', active: count > 0 || cropInventory.sunflower > 0 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Oasis Apples', active: count > 1 },
                 ],
               },
@@ -385,7 +434,7 @@ export default function TownBuildingModal() {
                   { src: '/assets/crops/produce_corn.png', alt: 'Corn Chowder', active: count > 0 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Apple Tart', active: count > 0 },
                   { src: '/assets/crops/produce_wheat.png', alt: 'Flapjacks', active: count > 1 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Flower Special', active: count > 2 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Flower Special', active: count > 2 },
                 ],
               },
               {
@@ -426,14 +475,14 @@ export default function TownBuildingModal() {
             personSprite: '/assets/sprites/person_florist.png',
             stockCount: count,
             unitLabel: 'Bouquets Arranged',
-            emblemSrc: '/assets/crops/produce_sunflower.png',
+            emblemSrc: '/assets/crops/produce_tundra_flower.png',
             fixtures: [
               {
                 id: 'main_counter',
                 label: 'Floral Wrapping Counter',
                 box: { x1: 31, y1: 34, x2: 69, y2: 44 },
                 items: Array.from({ length: 5 }).map((_, i) => ({
-                  src: '/assets/crops/produce_sunflower.png',
+                  src: '/assets/crops/produce_tundra_flower.png',
                   alt: 'Sunflower Bouquet',
                   active: i < count,
                 })),
@@ -443,8 +492,8 @@ export default function TownBuildingModal() {
                 label: 'Sunlit Flower Stand',
                 box: { x1: 12, y1: 52, x2: 27, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Giant Sunflower', active: count > 0 || cropInventory.sunflower > 0 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Vase Display', active: count > 1 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Giant Sunflower', active: count > 0 || cropInventory.sunflower > 0 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Vase Display', active: count > 1 },
                 ],
               },
               {
@@ -452,8 +501,8 @@ export default function TownBuildingModal() {
                 label: 'Conservatory Bench',
                 box: { x1: 73, y1: 52, x2: 88, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Bouquet', active: count > 0 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Bouquet', active: count > 2 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Bouquet', active: count > 0 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Bouquet', active: count > 2 },
                 ],
               },
             ],
@@ -490,7 +539,7 @@ export default function TownBuildingModal() {
                   { src: '/assets/crops/produce_wheat.png', alt: 'Wheat Seeds', active: true },
                   { src: '/assets/crops/produce_corn.png', alt: 'Corn Seeds', active: true },
                   { src: '/assets/crops/produce_coffee.png', alt: 'Coffee Seeds', active: true },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Sunflower Seeds', active: true },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Sunflower Seeds', active: true },
                 ],
               },
               {
@@ -565,7 +614,7 @@ export default function TownBuildingModal() {
     let lastTime = performance.now();
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.12, (now - lastTime) / 1000);
       lastTime = now;
 
       if (isShopPopupOpenRef.current) {
@@ -669,6 +718,15 @@ export default function TownBuildingModal() {
             lastStepSoundRef.current = now;
             sounds.playStep('town');
           }
+
+          if (
+            actuallyMoved &&
+            activeSpeaker !== null &&
+            !isShopPopupOpenRef.current &&
+            Math.hypot(finalX - 50, finalY - 48) > 22
+          ) {
+            setActiveSpeaker(null);
+          }
         }
 
         // Auto-exit when walking into the front exit door
@@ -704,15 +762,22 @@ export default function TownBuildingModal() {
   if (activeTownBuilding === 'grandma') {
     return (
       <GrandmaDialogueOverlay
-        hasFarmerRetired={hasFarmerRetired}
+        isBarnabyMode={isGrandmaBarnabyMode}
         grandmaDialogStep={grandmaDialogStep}
-        onNextStep={(totalLines) => setGrandmaDialogStep((prev) => (prev + 1) % totalLines)}
-        grandmaScreenPos={grandmaScreenPos}
-        cookieGiven={cookieGiven}
-        onTakeCookie={() => {
-          setCookieGiven(true);
-          addTownMoney(15);
+        onNextStep={(totalLines) => {
+          if (grandmaDialogStep >= totalLines - 1) {
+            closeTownBuilding();
+          } else {
+            const nextStep = Math.min(grandmaDialogStep + 1, totalLines - 1);
+            setGrandmaDialogStep(nextStep);
+            if (!isGrandmaBarnabyMode && nextStep >= totalLines - 1) {
+              completeGrandmaIntro();
+            }
+          }
         }}
+        grandmaScreenPos={grandmaScreenPos}
+        cookieGiven={grandmaCookieGiven}
+        onTakeCookie={takeGrandmaCookie}
         onClose={closeTownBuilding}
       />
     );
@@ -824,8 +889,8 @@ export default function TownBuildingModal() {
             >
               <span>
                 {isEmpty
-                  ? `⚠️ EMPTY (0 ${theme.unitLabel})`
-                  : `✓ STOCKED: ${theme.stockCount} ${theme.unitLabel}`}
+                  ? `EMPTY (0 ${theme.unitLabel})`
+                  : `STOCKED: ${theme.stockCount} ${theme.unitLabel}`}
               </span>
             </div>
           )}
@@ -939,7 +1004,7 @@ export default function TownBuildingModal() {
               key={fixture.id}
               onClick={(e) => {
                 e.stopPropagation();
-                if (isNonShopPopupOpen) return;
+                if (isBlockingNonShopPopupOpen) return;
                 if (shopId === 'farm_supply') {
                   sounds.playClick();
                   if (fixture.id === 'right_table') setFarmSupplyTab('upgrades');
@@ -1003,7 +1068,7 @@ export default function TownBuildingModal() {
         <div
           onClick={(e) => {
             e.stopPropagation();
-            if (isNonShopPopupOpen) return;
+            if (isBlockingNonShopPopupOpen) return;
             sounds.playClick();
             setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
           }}
@@ -1099,7 +1164,7 @@ export default function TownBuildingModal() {
                     : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
                 }`}
               >
-                <span>🔬 BAYER CROP UPGRADES</span>
+                <span>BAYER CROP UPGRADES</span>
                 <span className="px-1.5 py-0.5 rounded bg-[#14532d] text-[#bbf7d0] text-[8px]">
                   {CROP_UPGRADE_CATALOG.filter((u) => ownedUpgrades[u.biome]).length}/6
                 </span>
@@ -1116,7 +1181,7 @@ export default function TownBuildingModal() {
                     : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
                 }`}
               >
-                <span>🌱 CROP SEEDS</span>
+                <span>CROP SEEDS</span>
                 <span className="px-1.5 py-0.5 rounded bg-[#78350f] text-[#fde68a] text-[8px]">
                   {CROP_SEED_CATALOG.filter((s) => ownedSeeds[s.biome] || cropPlots[s.biome]?.planted).length}/5
                 </span>
@@ -1128,7 +1193,7 @@ export default function TownBuildingModal() {
               {farmSupplyTab === 'upgrades' ? (
                 <>
                   <div className="p-2.5 bg-[#ecfdf5] border-2 border-[#15803d] text-[#14532d] text-[9.5px] leading-relaxed">
-                    <strong>🔬 Solve Plant Harm Factor #2 (Real Farming Challenges):</strong> Even after restoring a biome, each crop suffers from a real-world agronomic issue that caps production at <strong>1x (Suboptimal)</strong>. Buy Bayer Crop Science upgrades below to solve the issue and double harvest output to <strong>2x Produce (+100%)</strong>!
+                    <strong>Solve Plant Harm Factor #2 (Real Farming Challenges):</strong> Even after restoring a biome, each crop suffers from a real-world agronomic issue that caps production at <strong>1x (Suboptimal)</strong>. Buy Bayer Crop Science upgrades below to solve the issue and double harvest output to <strong>2x Produce (+100%)</strong>!
                   </div>
 
                   {CROP_UPGRADE_CATALOG.map((upgrade) => {
@@ -1172,11 +1237,11 @@ export default function TownBuildingModal() {
                           <div className="flex-shrink-0">
                             {isBought ? (
                               <span className="inline-block px-3 py-1.5 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
-                                ✓ ACTIVE (2x YIELD)
+                                ACTIVE (2x YIELD)
                               </span>
                             ) : !isPlanted ? (
                               <span className="inline-block px-3 py-1.5 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#57534e] text-[9px] font-bold">
-                                🔒 Plant {crop.produceName || crop.name} First (${upgrade.cost})
+                                Plant {crop.produceName || crop.name} First (${upgrade.cost})
                               </span>
                             ) : (
                               <button
@@ -1189,7 +1254,7 @@ export default function TownBuildingModal() {
                                 }`}
                               >
                                 {canAfford
-                                  ? `🛒 Buy Upgrade ($${upgrade.cost})`
+                                  ? `Buy Upgrade ($${upgrade.cost})`
                                   : `Need $${upgrade.cost} (Have $${townMoney})`}
                               </button>
                             )}
@@ -1200,13 +1265,13 @@ export default function TownBuildingModal() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[9px] leading-relaxed pt-1 border-t border-[#ecd9ba]">
                           <div className="p-2 bg-[#fff1f2] border border-[#fda4af] text-[#881337]">
                             <div className="font-bold uppercase text-[8.5px] text-[#9f1239] mb-0.5">
-                              ⚠️ Harm Factor: {upgrade.problemTitle}
+                              Harm Factor: {upgrade.problemTitle}
                             </div>
                             <p>{upgrade.problemExplanation}</p>
                           </div>
                           <div className="p-2 bg-[#f0f9ff] border border-[#7dd3fc] text-[#0c4a6e]">
                             <div className="font-bold uppercase text-[8.5px] text-[#0369a1] mb-0.5">
-                              🔬 How Bayer Helps ({upgrade.problemCategory}):
+                              How Bayer Helps ({upgrade.problemCategory}):
                             </div>
                             <p>{upgrade.bayerSolutionExplanation}</p>
                           </div>
@@ -1218,7 +1283,7 @@ export default function TownBuildingModal() {
               ) : (
                 <>
                   <div className="p-2.5 bg-[#fefce8] border-2 border-[#ca8a04] text-[#713f12] text-[9.5px] leading-relaxed">
-                    <strong>🌱 Expand Your Eco-Farm:</strong> Unlock new seeds sequentially as each preceding crop is restored. Planting a seed on Bayer Farm opens the path to its neighboring biome!
+                    <strong>Expand Your Eco-Farm:</strong> Unlock new seeds sequentially as each preceding crop is restored. Planting a seed on Bayer Farm opens the path to its neighboring biome!
                   </div>
 
                   {CROP_SEED_CATALOG.map((seed) => {
@@ -1247,7 +1312,7 @@ export default function TownBuildingModal() {
                           />
                           <div className="min-w-0">
                             <div className="text-[10.5px] font-bold text-[#2e1005]">
-                              {seed.icon} {seed.name}
+                              {seed.name}
                             </div>
                             <p className="text-[8.5px] text-[#78350f]">{seed.description}</p>
                           </div>
@@ -1256,11 +1321,11 @@ export default function TownBuildingModal() {
                         <div className="flex-shrink-0">
                           {isOwnedOrPlanted ? (
                             <span className="inline-block px-3 py-1 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
-                              {isPlanted ? '✓ PLANTED' : '✓ IN SATCHEL'}
+                              {isPlanted ? 'PLANTED' : 'IN SATCHEL'}
                             </span>
                           ) : !isUnlocked ? (
                             <span className="inline-block px-3 py-1 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#78716c] text-[8.5px] font-bold">
-                              🔒 Grow {seed.precedingCropName} First
+                              Grow {seed.precedingCropName} First
                             </span>
                           ) : (
                             <button
@@ -1343,7 +1408,7 @@ export default function TownBuildingModal() {
                       onClick={() => sellWheatToBakery(1)}
                       className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
                     >
-                      🥖 Bake 1 Wheat (+$15) [{cropInventory.wheat} left]
+                      Bake 1 Wheat (+${CROP_SELL_PRICES.wheat}) [{cropInventory.wheat} left]
                     </button>
                   )}
                   {cropInventory.wheat > 1 && (
@@ -1372,7 +1437,7 @@ export default function TownBuildingModal() {
                       onClick={() => sellCoffeeToCafe(1)}
                       className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
                     >
-                      ☕ Brew 1 Coffee (+$18) [{cropInventory.coffee_beans} left]
+                      Brew 1 Coffee (+${COFFEE_BEAN_PRICE}) [{cropInventory.coffee_beans} left]
                     </button>
                   )}
                   {cropInventory.coffee_beans > 1 && (
@@ -1384,13 +1449,11 @@ export default function TownBuildingModal() {
                     </button>
                   )}
                   <button
-                    onClick={() => drinkCoffee(true)}
+                    onClick={() => drinkCoffee()}
                     className="px-3.5 py-1.5 rounded-full bg-[#fed7aa] hover:bg-[#fdba74] text-[#431407] border-2 border-[#9a3412] shadow-[0_3px_0_#9a3412] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
-                    title="Gives 2x walking speed for 2 minutes!"
+                    title={`Buy a cup of coffee for $${COFFEE_CUP_PRICE} — gives 2x walking speed for 2 minutes!`}
                   >
-                    {cropInventory.coffee_beans >= 1
-                      ? '⚡ Drink Coffee (2x Speed 2m)'
-                      : '⚡ Buy & Drink Espresso ($10 • 2x Speed 2m)'}
+                    {`Buy Cup of Coffee ($${COFFEE_CUP_PRICE} • 2x Speed 2m)`}
                   </button>
                   {cropInventory.coffee_beans === 0 && (
                     <button
@@ -1410,7 +1473,7 @@ export default function TownBuildingModal() {
                       onClick={() => sellProduceToGrocer('corn', 1)}
                       className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
                     >
-                      🌽 Stock Corn (+$12)
+                      Stock Corn (+${CROP_SELL_PRICES.corn})
                     </button>
                   )}
                   {cropInventory.apple >= 1 && (
@@ -1418,7 +1481,15 @@ export default function TownBuildingModal() {
                       onClick={() => sellProduceToGrocer('apple', 1)}
                       className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
                     >
-                      🍎 Stock Apples (+$14)
+                      Stock Apples (+${CROP_SELL_PRICES.apple})
+                    </button>
+                  )}
+                  {cropInventory.rice >= 1 && (
+                    <button
+                      onClick={() => sellProduceToGrocer('rice', 1)}
+                      className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
+                    >
+                      Stock Rice (+${CROP_SELL_PRICES.rice})
                     </button>
                   )}
                   {cropInventory.sunflower >= 1 && (
@@ -1426,14 +1497,18 @@ export default function TownBuildingModal() {
                       onClick={() => sellProduceToGrocer('sunflower', 1)}
                       className="px-3 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9px] font-bold cursor-pointer"
                     >
-                      🌻 Stock Flowers (+$12)
+                      Stock Flowers (+${CROP_SELL_PRICES.sunflower})
                     </button>
                   )}
-                  {cropInventory.corn === 0 && cropInventory.apple === 0 && cropInventory.sunflower === 0 && (
+                  {cropInventory.corn === 0 &&
+                    cropInventory.apple === 0 &&
+                    cropInventory.rice === 0 &&
+                    cropInventory.sunflower === 0 && (
                     <button
                       onClick={() => {
                         testHarvestCrop('corn');
                         testHarvestCrop('apple');
+                        testHarvestCrop('rice');
                         testHarvestCrop('sunflower');
                       }}
                       className="px-3 py-1 rounded-full bg-[#fef3c7] hover:bg-[#fde68a] text-[#78350f] border-2 border-[#92400e] shadow-[0_2px_0_#92400e] text-[8.5px] font-bold cursor-pointer"
@@ -1446,12 +1521,20 @@ export default function TownBuildingModal() {
 
               {shopId === 'diner' && (
                 <>
+                  {cropInventory.wheat >= 1 && (
+                    <button
+                      onClick={() => sellToDiner('wheat', 1)}
+                      className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
+                    >
+                      Cook Wheat (+${CROP_SELL_PRICES.wheat})
+                    </button>
+                  )}
                   {cropInventory.corn >= 1 && (
                     <button
                       onClick={() => sellToDiner('corn', 1)}
                       className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
                     >
-                      🌽 Cook Corn (+$14)
+                      Cook Corn (+${CROP_SELL_PRICES.corn})
                     </button>
                   )}
                   {cropInventory.apple >= 1 && (
@@ -1459,7 +1542,15 @@ export default function TownBuildingModal() {
                       onClick={() => sellToDiner('apple', 1)}
                       className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
                     >
-                      🍎 Bake Apples (+$16)
+                      Bake Apples (+${CROP_SELL_PRICES.apple})
+                    </button>
+                  )}
+                  {cropInventory.rice >= 1 && (
+                    <button
+                      onClick={() => sellToDiner('rice', 1)}
+                      className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
+                    >
+                      Cook Rice (+${CROP_SELL_PRICES.rice})
                     </button>
                   )}
                   {cropInventory.sunflower >= 1 && (
@@ -1467,19 +1558,12 @@ export default function TownBuildingModal() {
                       onClick={() => sellToDiner('sunflower', 1)}
                       className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
                     >
-                      🌻 Flowers (+$13)
-                    </button>
-                  )}
-                  {cropInventory.wheat >= 1 && (
-                    <button
-                      onClick={() => sellToDiner('wheat', 1)}
-                      className="px-3 py-1.5 rounded-full bg-[#fecaca] hover:bg-[#fca5a5] text-[#7f1d1d] border-2 border-[#7f1d1d] shadow-[0_3px_0_#7f1d1d] text-[9px] font-bold cursor-pointer"
-                    >
-                      🌾 Cook Wheat (+$15)
+                      Flowers (+${CROP_SELL_PRICES.sunflower})
                     </button>
                   )}
                   {cropInventory.corn === 0 &&
                     cropInventory.apple === 0 &&
+                    cropInventory.rice === 0 &&
                     cropInventory.sunflower === 0 &&
                     cropInventory.wheat === 0 && (
                       <button
@@ -1502,7 +1586,7 @@ export default function TownBuildingModal() {
                       onClick={() => sellSunflowersToFlorist(1)}
                       className="px-3.5 py-1.5 rounded-full bg-[#99f6e4] hover:bg-[#5eead4] text-[#134e4a] border-2 border-[#0f766e] shadow-[0_3px_0_#0f766e] active:translate-y-0.5 text-[9.5px] font-bold cursor-pointer"
                     >
-                      🌻 Arrange 1 Sunflower (+$16) [{cropInventory.sunflower} left]
+                      Arrange 1 Sunflower (+${CROP_SELL_PRICES.sunflower}) [{cropInventory.sunflower} left]
                     </button>
                   )}
                   {cropInventory.sunflower > 1 && (

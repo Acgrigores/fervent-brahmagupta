@@ -23,6 +23,10 @@ export default function FarmerModal() {
   const {
     isFarmerIntroOpen,
     closeFarmerIntroModal,
+    hasCompletedFarmerIntro,
+    completeFarmerIntro,
+    farmerIntroStep: introStep,
+    setFarmerIntroStep: setIntroStep,
     retireFarmerToTown,
     isFarmerConsultOpen,
     closeFarmerConsultModal,
@@ -39,7 +43,6 @@ export default function FarmerModal() {
     quests,
   } = useGameState();
 
-  const [introStep, setIntroStep] = useState(0);
   const [selectedTopic, setSelectedTopic] = useState<ConsultTopic>('grasslands');
   const [now, setNow] = useState(Date.now());
   const [introScreenPos, setIntroScreenPos] = useState<{ x: number; y: number }>(() => ({
@@ -115,8 +118,13 @@ export default function FarmerModal() {
   }
 
   useEffect(() => {
-    if (isFarmerIntroOpen) setIntroStep(0);
-  }, [isFarmerIntroOpen]);
+    if (isFarmerIntroOpen) {
+      setIntroStep(0);
+      if (FARMER_INTRO_DIALOGUES.length <= 1) {
+        completeFarmerIntro();
+      }
+    }
+  }, [isFarmerIntroOpen, completeFarmerIntro, setIntroStep]);
 
   useEffect(() => {
     if (isFarmerConsultOpen && !availableOptions.includes(selectedTopic)) {
@@ -132,6 +140,7 @@ export default function FarmerModal() {
 
   // 1. Retiring Farmer Intro Speech Bubble (attached to Farmer Barnaby in-world!)
   if (isFarmerIntroOpen) {
+    const isLastIntroStep = introStep >= FARMER_INTRO_DIALOGUES.length - 1;
     const clampedLeft = `clamp(200px, ${introScreenPos.x}px, calc(100vw - 200px))`;
     const clampedTop = `clamp(250px, calc(${introScreenPos.y}px - 8px), calc(100vh - 24px))`;
     return (
@@ -163,16 +172,29 @@ export default function FarmerModal() {
               &ldquo;{FARMER_INTRO_DIALOGUES[introStep]}&rdquo;
             </p>
 
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2.5 flex items-center justify-between">
+              <span className="text-[8.5px] font-bold text-[#78350f]/70">
+                {introStep + 1} / {FARMER_INTRO_DIALOGUES.length}
+              </span>
               <button
                 onClick={() => {
                   sounds.playClick();
-                  setIntroStep((prev) => (prev + 1) % FARMER_INTRO_DIALOGUES.length);
+                  if (isLastIntroStep) {
+                    closeFarmerIntroModal();
+                    return;
+                  }
+                  const nextStep = introStep + 1;
+                  setIntroStep(nextStep);
+                  if (nextStep >= FARMER_INTRO_DIALOGUES.length - 1) {
+                    completeFarmerIntro();
+                  }
                 }}
-                className="text-[9.5px] font-bold text-[#15803d] hover:text-[#14532d] flex items-center gap-1 cursor-pointer animate-pulse"
+                className={`text-[9.5px] font-bold text-[#15803d] hover:text-[#14532d] flex items-center gap-1 cursor-pointer ${
+                  !isLastIntroStep ? 'animate-pulse' : ''
+                }`}
               >
-                <span>Next</span>
-                <span>▸</span>
+                <span>{isLastIntroStep ? 'Close' : 'Next'}</span>
+                <span>{isLastIntroStep ? '✕' : '▸'}</span>
               </button>
             </div>
 
@@ -194,25 +216,27 @@ export default function FarmerModal() {
             />
           </div>
 
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <button
-              onClick={retireFarmerToTown}
-              className="px-4 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>🌾 Take Over the Farm!</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => {
-                sounds.playClick();
-                closeFarmerIntroModal();
-                openQuestModal('wildfire_quench');
-              }}
-              className="px-3.5 py-1.5 rounded-full bg-[#bae6fd] hover:bg-[#7dd3fc] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>💧 {isWaterPledgeCompleted ? 'Water Pledge ✓' : 'Ask About Water Usage'}</span>
-            </button>
-          </div>
+          {hasCompletedFarmerIntro && (
+            <div className="mt-5 flex flex-wrap justify-center gap-2 animate-in fade-in zoom-in-95 duration-150">
+              <button
+                onClick={retireFarmerToTown}
+                className="px-4 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Take Over the Farm!</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  sounds.playClick();
+                  closeFarmerIntroModal();
+                  openQuestModal('wildfire_quench');
+                }}
+                className="px-3.5 py-1.5 rounded-full bg-[#bae6fd] hover:bg-[#7dd3fc] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>{isWaterPledgeCompleted ? 'Water Pledge Completed' : 'Ask About Water Usage'}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -356,7 +380,6 @@ export default function FarmerModal() {
                         : 'bg-[#ffedd5]/70 border-[#fdba74] text-[#9a3412] hover:border-[#9a3412]'
                     }`}
                   >
-                    <span className="text-[12px] leading-none">🍪</span>
                     <span>Encourage him to try Grandma&apos;s cookies</span>
                   </button>
                 );
@@ -369,9 +392,9 @@ export default function FarmerModal() {
               const labelText = !tPlanted
                 ? `Ask how to plant ${c.produceName || c.name}`
                 : tFlourished && !tUpgraded
-                ? `⚠️ Why is ${c.produceName || c.name} production suboptimal?`
+                ? `Why is ${c.produceName || c.name} production suboptimal?`
                 : !tFlourished && !tUpgraded
-                ? `🥀 Why is ${c.produceName || c.name} dying & suboptimal?`
+                ? `Why is ${c.produceName || c.name} dying & suboptimal?`
                 : `Ask about ${c.produceName || c.name}`;
               return (
                 <button
@@ -428,7 +451,7 @@ export default function FarmerModal() {
               }}
               className="px-3.5 py-1.5 rounded-full bg-[#fed7aa] hover:bg-[#fdba74] text-[#431407] border-2 border-[#9a3412] shadow-[0_3px_0_#9a3412] text-[9.5px] font-bold cursor-pointer"
             >
-              🍪 Send Barnaby to Grandma&apos;s
+              Send Barnaby to Grandma&apos;s
             </button>
           ) : isWaterTopic ? (
             <button
@@ -439,7 +462,7 @@ export default function FarmerModal() {
               }}
               className="px-3.5 py-1.5 rounded-full bg-[#bae6fd] hover:bg-[#7dd3fc] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] text-[9.5px] font-bold cursor-pointer"
             >
-              💧 {isWaterPledgeCompleted ? 'Review Water Usage Pledge' : 'Take Water Usage Pledge'}
+              {isWaterPledgeCompleted ? 'Review Water Usage Pledge' : 'Take Water Usage Pledge'}
             </button>
           ) : (
             <>
@@ -452,7 +475,7 @@ export default function FarmerModal() {
                   }}
                   className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
                 >
-                  🛒 Buy Seeds at Farm Supply
+                  Buy Seeds at Farm Supply
                 </button>
               )}
               {isPlanted && !hasUpgrade && (
@@ -464,7 +487,7 @@ export default function FarmerModal() {
                   }}
                   className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
                 >
-                  🔬 Buy {harm.shortUpgradeName} (${harm.cost})
+                  Buy {harm.shortUpgradeName} (${harm.cost})
                 </button>
               )}
               {isPlanted && !isFlourished && (
@@ -476,7 +499,7 @@ export default function FarmerModal() {
                   }}
                   className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9.5px] font-bold cursor-pointer"
                 >
-                  🧭 Go to {biomeInfo.name}
+                  Go to {biomeInfo.name}
                 </button>
               )}
               {isPlanted && (
@@ -488,7 +511,7 @@ export default function FarmerModal() {
                   }}
                   className="px-3 py-1.5 rounded-full bg-[#e0f2fe] hover:bg-[#bae6fd] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] text-[9.5px] font-bold cursor-pointer"
                 >
-                  📖 Harm Factors Info
+                  Harm Factors Info
                 </button>
               )}
               {isGrowing && (
@@ -496,7 +519,7 @@ export default function FarmerModal() {
                   onClick={() => forceGrowCrop(selectedCrop)}
                   className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
                 >
-                  ⚡ Instant Grow
+                  Instant Grow
                 </button>
               )}
             </>

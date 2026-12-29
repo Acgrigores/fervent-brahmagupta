@@ -27,6 +27,7 @@ export default function PhaserWorld() {
     activeCropModal,
     cropPlots,
     cropInventory,
+    townFoodSupply,
     harvestCrop,
     addCoins,
     isPremiseOpen,
@@ -35,25 +36,31 @@ export default function PhaserWorld() {
     isSettingsOpen,
     isHelpOpen,
     isAnyPopupOpen,
-    openNemoModal,
-    isNemoGuidedHome,
-    hasInteractedWithMarlin,
-    setHasInteractedWithMarlin,
+    isMovementBlocked,
+    openPipModal,
+    isPipGuidedHome,
+    hasInteractedWithKoa,
+    setHasInteractedWithKoa,
+    hasTalkedToGrandma,
     hasFarmerRetired,
     isFarmerIntroOpen,
     openFarmerIntroModal,
+    closeFarmerIntroModal,
     isFarmerConsultOpen,
     openFarmerConsultModal,
     setNotification,
     openProfileOnDonations,
     activeTownBuilding,
+    isGrandmaBarnabyMode,
+    grandmaDialogStep,
     openTownBuilding,
-    setIsBarnModalOpen,
+    closeTownBuilding,
     ownedSeeds,
     ownedUpgrades,
     plantCropSeed,
     isBiomePathUnlocked,
     speedBoostUntil,
+    characterConfig,
     customCharacterDataUrl,
     customCharacterBlinkDataUrl,
   } = useGameState();
@@ -105,6 +112,7 @@ export default function PhaserWorld() {
     openCropModal,
     cropPlots,
     cropInventory,
+    townFoodSupply,
     harvestCrop,
     addCoins,
     activeDialogueAnimal,
@@ -116,25 +124,31 @@ export default function PhaserWorld() {
     isSettingsOpen,
     isHelpOpen,
     isAnyPopupOpen,
-    openNemoModal,
-    isNemoGuidedHome,
-    hasInteractedWithMarlin,
-    setHasInteractedWithMarlin,
+    isMovementBlocked,
+    openPipModal,
+    isPipGuidedHome,
+    hasInteractedWithKoa,
+    setHasInteractedWithKoa,
+    hasTalkedToGrandma,
     hasFarmerRetired,
     isFarmerIntroOpen,
     openFarmerIntroModal,
+    closeFarmerIntroModal,
     isFarmerConsultOpen,
     openFarmerConsultModal,
     setNotification,
     openProfileOnDonations,
     activeTownBuilding,
+    isGrandmaBarnabyMode,
+    grandmaDialogStep,
     openTownBuilding,
-    setIsBarnModalOpen,
+    closeTownBuilding,
     ownedSeeds,
     ownedUpgrades,
     plantCropSeed,
     isBiomePathUnlocked,
     speedBoostUntil,
+    characterConfig,
     customCharacterDataUrl,
     customCharacterBlinkDataUrl,
     activeHotspotId: null as string | null,
@@ -152,6 +166,7 @@ export default function PhaserWorld() {
   stateRef.current.openCropModal = openCropModal;
   stateRef.current.cropPlots = cropPlots;
   stateRef.current.cropInventory = cropInventory;
+  stateRef.current.townFoodSupply = townFoodSupply;
   stateRef.current.harvestCrop = harvestCrop;
   stateRef.current.addCoins = addCoins;
   stateRef.current.activeDialogueAnimal = activeDialogueAnimal;
@@ -163,14 +178,18 @@ export default function PhaserWorld() {
   stateRef.current.isSettingsOpen = isSettingsOpen;
   stateRef.current.isHelpOpen = isHelpOpen;
   stateRef.current.isAnyPopupOpen = isAnyPopupOpen;
+  stateRef.current.isMovementBlocked = isMovementBlocked;
   stateRef.current.activeTownBuilding = activeTownBuilding;
+  stateRef.current.isGrandmaBarnabyMode = isGrandmaBarnabyMode;
+  stateRef.current.grandmaDialogStep = grandmaDialogStep;
   stateRef.current.openTownBuilding = openTownBuilding;
-  stateRef.current.setIsBarnModalOpen = setIsBarnModalOpen;
+  stateRef.current.closeTownBuilding = closeTownBuilding;
   stateRef.current.ownedSeeds = ownedSeeds;
   stateRef.current.ownedUpgrades = ownedUpgrades;
   stateRef.current.plantCropSeed = plantCropSeed;
   stateRef.current.isBiomePathUnlocked = isBiomePathUnlocked;
   stateRef.current.speedBoostUntil = speedBoostUntil;
+  stateRef.current.characterConfig = characterConfig;
   stateRef.current.customCharacterDataUrl = customCharacterDataUrl;
   stateRef.current.customCharacterBlinkDataUrl = customCharacterBlinkDataUrl;
 
@@ -192,8 +211,8 @@ export default function PhaserWorld() {
 
       const s = stateRef.current;
 
-      // In mini-games & modals/popups of any kind, revert strictly to normal behavior
-      if (s.isAnyPopupOpen) {
+      // In mini-games & blocking modals/popups, revert strictly to normal behavior
+      if (s.isMovementBlocked) {
         return;
       }
 
@@ -205,7 +224,8 @@ export default function PhaserWorld() {
         sounds.playClick();
         if (targetHotspot.type === 'town_building' && targetHotspot.buildingId) {
           if (targetHotspot.name.includes('(Closed)')) {
-            s.setNotification('🔒 This shop is closed until you bring the produce they want to buy!');
+            s.setNotification('This shop closed down due to lack of supplies.');
+            setTimeout(() => s.setNotification(null), 4000);
           } else {
             s.openTownBuilding(targetHotspot.buildingId);
           }
@@ -222,8 +242,8 @@ export default function PhaserWorld() {
             sounds.playBuzzer();
             s.setNotification(
               !s.hasFarmerRetired
-                ? '🔒 Prairie Wheat is closed until Farmer Barnaby retires!'
-                : '🔒 Prairie Wheat is closed until the farm grass is fixed (Water Usage Pledge)!'
+                ? 'Prairie Wheat is closed until Farmer Barnaby retires!'
+                : 'Prairie Wheat is closed until the farm grass is fixed (Water Usage Pledge)!'
             );
             setTimeout(() => s.setNotification(null), 4000);
             return;
@@ -236,16 +256,16 @@ export default function PhaserWorld() {
             if (s.ownedSeeds?.[b]) {
               s.plantCropSeed(b);
             } else {
-              s.setNotification('🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.');
+              s.setNotification('Nothing seems to be growing... ask Farmer Barnaby what to do.');
               setTimeout(() => s.setNotification(null), 4000);
             }
           } else if (isRestored && !isBaby) {
             s.harvestCrop(b);
           } else if (isBaby) {
-            s.setNotification('🌱 Baby sprouts are growing! Ask the retired Farmer in town.');
+            s.setNotification('Not ripe yet!');
             setTimeout(() => s.setNotification(null), 4000);
           } else {
-            s.setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about it.');
+            s.setNotification('2 harm factors: ask Farmer Barnaby in town!');
             setTimeout(() => s.setNotification(null), 4000);
           }
         } else if (targetHotspot.type === 'quest' && targetHotspot.questAction) {
@@ -257,13 +277,15 @@ export default function PhaserWorld() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
-  stateRef.current.openNemoModal = openNemoModal;
-  stateRef.current.isNemoGuidedHome = isNemoGuidedHome;
-  stateRef.current.hasInteractedWithMarlin = hasInteractedWithMarlin;
-  stateRef.current.setHasInteractedWithMarlin = setHasInteractedWithMarlin;
+  stateRef.current.openPipModal = openPipModal;
+  stateRef.current.isPipGuidedHome = isPipGuidedHome;
+  stateRef.current.hasInteractedWithKoa = hasInteractedWithKoa;
+  stateRef.current.setHasInteractedWithKoa = setHasInteractedWithKoa;
+  stateRef.current.hasTalkedToGrandma = hasTalkedToGrandma;
   stateRef.current.hasFarmerRetired = hasFarmerRetired;
   stateRef.current.isFarmerIntroOpen = isFarmerIntroOpen;
   stateRef.current.openFarmerIntroModal = openFarmerIntroModal;
+  stateRef.current.closeFarmerIntroModal = closeFarmerIntroModal;
   stateRef.current.isFarmerConsultOpen = isFarmerConsultOpen;
   stateRef.current.openFarmerConsultModal = openFarmerConsultModal;
   stateRef.current.setNotification = setNotification;
@@ -287,7 +309,7 @@ export default function PhaserWorld() {
         scene.rebuildCurrentRoom(restoration);
       }
     }
-  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, ownedSeeds, ownedUpgrades, isNemoGuidedHome, hasInteractedWithMarlin, hasFarmerRetired]);
+  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, isPipGuidedHome, hasInteractedWithKoa, hasTalkedToGrandma, hasFarmerRetired]);
 
   useEffect(() => {
     let isMounted = true;
@@ -320,6 +342,9 @@ export default function PhaserWorld() {
             antialias: true,
             antialiasGL: true,
             roundPixels: true,
+          },
+          fps: {
+            smoothStep: false,
           },
           physics: {
             default: 'arcade',
@@ -432,7 +457,7 @@ export default function PhaserWorld() {
       </div>
 
       {/* Proximity Interaction Prompt (Retro Pixel Art Dialog Plaque — excluded for town buildings & hidden when any popup is open) */}
-      {!isAnyPopupOpen && activeNearbyHotspot && activeNearbyHotspot.type !== 'town_building' && activeNearbyHotspot.id !== 'town_gate_farm' && activeNearbyHotspot.id !== 'portal_town' && activeNearbyHotspot.id !== 'marlin_reef' && activeNearbyHotspot.id !== 'nemo_lost_lake' && (
+      {!isAnyPopupOpen && activeNearbyHotspot && activeNearbyHotspot.type !== 'town_building' && activeNearbyHotspot.id !== 'town_gate_farm' && activeNearbyHotspot.id !== 'portal_town' && activeNearbyHotspot.id !== 'koa_reef' && activeNearbyHotspot.id !== 'pip_lost_lake' && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
@@ -468,8 +493,8 @@ export default function PhaserWorld() {
                   sounds.playBuzzer();
                   setNotification(
                     !hasFarmerRetired
-                      ? '🔒 Prairie Wheat is closed until Farmer Barnaby retires!'
-                      : '🔒 Prairie Wheat is closed until the farm grass is fixed (Water Usage Pledge)!'
+                      ? 'Prairie Wheat is closed until Farmer Barnaby retires!'
+                      : 'Prairie Wheat is closed until the farm grass is fixed (Water Usage Pledge)!'
                   );
                   setTimeout(() => setNotification(null), 4000);
                   return;
@@ -482,16 +507,16 @@ export default function PhaserWorld() {
                   if (ownedSeeds[b]) {
                     plantCropSeed(b);
                   } else {
-                    setNotification('🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.');
+                    setNotification('Nothing seems to be growing... ask Farmer Barnaby what to do.');
                     setTimeout(() => setNotification(null), 4000);
                   }
                 } else if (isRestored && !isBaby) {
                   harvestCrop(b);
                 } else if (isBaby) {
-                  setNotification('🌱 Baby sprouts are growing! Ask the retired Farmer in town.');
+                  setNotification('Not ripe yet!');
                   setTimeout(() => setNotification(null), 4000);
                 } else {
-                  setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about it.');
+                  setNotification('2 harm factors: ask Farmer Barnaby in town!');
                   setTimeout(() => setNotification(null), 4000);
                 }
               } else if (activeNearbyHotspot.type === 'quest' && activeNearbyHotspot.questAction) {
@@ -508,7 +533,12 @@ export default function PhaserWorld() {
               />
             ) : activeNearbyHotspot.iconSprite ? (
               <img
-                src={`/assets/sprites/${activeNearbyHotspot.iconSprite}.png`}
+                src={
+                  activeNearbyHotspot.iconSprite.startsWith('crop_') ||
+                  activeNearbyHotspot.iconSprite.startsWith('produce_')
+                    ? `/assets/crops/${activeNearbyHotspot.iconSprite}.png`
+                    : `/assets/sprites/${activeNearbyHotspot.iconSprite}.png`
+                }
                 alt={activeNearbyHotspot.name}
                 className="w-9 h-9 object-contain p-0.5 border-2 border-[#5c2c16] rounded-sm bg-[#fef3c7]"
               />

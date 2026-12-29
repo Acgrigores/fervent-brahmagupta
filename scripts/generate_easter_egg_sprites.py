@@ -84,7 +84,7 @@ class Sprite:
         big.save(path, "PNG", optimize=True)
         print(f"Generated {name}.png ({self.size * SCALE}x{self.size * SCALE})")
 
-# 1. 🍄 MUSHROOM
+# 1. MUSHROOM
 def generate_mushroom():
     s = Sprite()
     cream = (245, 235, 215)
@@ -110,91 +110,120 @@ def generate_mushroom():
     s.px(25, 28, (245, 140, 150))
     s.finish("mushroom", shadow_box=(11, 34, 29, 38))
 
-# 2. 🐠 NEMO (Clownfish)
-def generate_nemo():
+# 2. PIP (Young Royal Violet & Gold Reef Fish)
+def generate_pip():
     s = Sprite()
-    orange = (255, 115, 20)
-    white = (252, 252, 252)
-    black = (30, 25, 28)
+    violet = (147, 72, 235)
+    gold = (252, 204, 38)
+    trim = (36, 20, 56)
     # Caudal Tail fin
-    s.poly([(29, 18), (38, 12), (36, 20), (38, 28), (29, 22)], orange, edge=-35)
-    s.line([(36, 13), (34, 20), (36, 27)], black, width=1)
-    s.poly([(35, 15), (37, 13), (35, 20), (37, 27), (35, 25)], white, edge=None, shading=False)
+    s.poly([(29, 18), (38, 12), (36, 20), (38, 28), (29, 22)], gold, edge=-35)
+    s.line([(36, 13), (34, 20), (36, 27)], trim, width=1)
+    s.poly([(35, 15), (37, 13), (35, 20), (37, 27), (35, 25)], (255, 243, 176), edge=None, shading=False)
     # Dorsal fin
-    s.poly([(14, 9), (20, 6), (26, 8), (28, 14), (16, 13)], orange, edge=-30)
-    s.line([(16, 8), (26, 7)], black, width=1)
-    s.line([(18, 9), (24, 8)], white, width=1)
+    s.poly([(14, 9), (20, 6), (26, 8), (28, 14), (16, 13)], gold, edge=-30)
+    s.line([(16, 8), (26, 7)], trim, width=1)
     # Anal fin
-    s.poly([(20, 25), (25, 30), (28, 26), (22, 24)], orange, edge=-30)
-    s.line([(22, 28), (26, 27)], black, width=1)
+    s.poly([(20, 25), (25, 30), (28, 26), (22, 24)], gold, edge=-30)
+    s.line([(22, 28), (26, 27)], trim, width=1)
     # Main Body
-    s.ellipse((5, 11, 31, 28), orange, edge=-35)
-    # Stripe 1: Head stripe
-    s.ellipse((10, 11, 15, 28), white, edge=None, shading=False)
-    s.line([(10, 12), (10, 27)], black, width=1)
-    s.line([(15, 12), (15, 27)], black, width=1)
-    # Stripe 2: Mid-body stripe (with classic Nemo forward peak)
-    s.poly([(19, 11), (23, 11), (25, 19), (23, 28), (19, 28), (21, 19)], white, edge=None, shading=False)
-    s.line([(19, 11), (21, 19), (19, 28)], black, width=1)
-    s.line([(23, 11), (25, 19), (23, 28)], black, width=1)
-    # Stripe 3: Tail band
-    s.rect((28, 17, 30, 23), white, edge=None, shading=False)
-    s.line([(28, 17), (28, 23)], black, width=1)
-    s.line([(30, 17), (30, 23)], black, width=1)
-    # Pectoral Fin (Nemo's "lucky fin"!)
-    s.poly([(12, 21), (17, 25), (14, 28), (11, 24)], orange, edge=-30)
-    s.line([(15, 26), (13, 28)], black, width=1)
-    s.line([(14, 25), (12, 27)], white, width=1)
+    s.ellipse((5, 11, 31, 28), violet, edge=-35)
+    # Golden Band 1: Head band
+    s.ellipse((10, 11, 14, 28), gold, edge=None, shading=False)
+    s.line([(10, 12), (10, 27)], trim, width=1)
+    s.line([(14, 12), (14, 27)], trim, width=1)
+    # Golden Band 2: Mid-body chevron band
+    s.poly([(19, 11), (23, 11), (25, 19), (23, 28), (19, 28), (21, 19)], gold, edge=None, shading=False)
+    s.line([(19, 11), (21, 19), (19, 28)], trim, width=1)
+    s.line([(23, 11), (25, 19), (23, 28)], trim, width=1)
+    # Tail band
+    s.rect((28, 17, 30, 23), gold, edge=None, shading=False)
+    s.line([(28, 17), (28, 23)], trim, width=1)
+    # Pectoral Fin
+    s.poly([(12, 21), (17, 25), (14, 28), (11, 24)], gold, edge=-30)
+    s.line([(15, 26), (13, 28)], trim, width=1)
     # Eye & Smile
     s.eye(7, 16)
-    s.line([(4, 22), (6, 23)], black)
-    s.px(8, 20, (255, 150, 130))
-    s.finish("nemo", add_shadow=False)
+    s.line([(5, 22), (7, 23)], trim)
+    s.px(8, 20, (244, 144, 182))
+    s.finish("pip", add_shadow=False)
 
-# 2b. 🐠 MARLIN (Adult Clownfish, Nemo's Father)
-def generate_marlin():
+# 2b. KOA (Adult Indigo-Violet & Amber-Gold Reef Fish, Pip's Father)
+def generate_koa():
     s = Sprite()
-    # Adult clownfish has a richer, deeper orange hue
-    deep_orange = (240, 95, 12)
-    white = (252, 252, 252)
-    black = (26, 20, 24)
-    # Caudal Tail fin - broader, stronger adult fin
-    s.poly([(30, 16), (39, 10), (37, 20), (39, 30), (30, 24)], deep_orange, edge=-35)
-    s.line([(37, 11), (35, 20), (37, 29)], black, width=1)
-    s.poly([(36, 13), (38, 11), (36, 20), (38, 29), (36, 27)], white, edge=None, shading=False)
+    deep_indigo = (98, 44, 196)
+    amber_gold = (245, 176, 24)
+    trim = (28, 16, 46)
+    # Caudal Tail fin - broader adult fin
+    s.poly([(29, 16), (38, 10), (36, 20), (38, 30), (29, 24)], amber_gold, edge=-35)
+    s.line([(36, 11), (34, 20), (36, 29)], trim, width=1)
+    s.poly([(35, 13), (37, 11), (35, 20), (37, 29), (35, 27)], (255, 236, 153), edge=None, shading=False)
     # Majestic Dorsal fin
-    s.poly([(13, 7), (21, 4), (28, 6), (30, 13), (15, 12)], deep_orange, edge=-30)
-    s.line([(15, 6), (28, 5)], black, width=1)
-    s.line([(17, 7), (26, 6)], white, width=1)
+    s.poly([(13, 7), (21, 4), (28, 6), (30, 13), (15, 12)], amber_gold, edge=-30)
+    s.line([(15, 6), (28, 5)], trim, width=1)
     # Anal fin
-    s.poly([(19, 25), (26, 31), (29, 27), (22, 24)], deep_orange, edge=-30)
-    s.line([(22, 29), (27, 28)], black, width=1)
-    # Main Body - slightly larger and sleeker adult profile
-    s.ellipse((4, 10, 32, 28), deep_orange, edge=-35)
-    # Stripe 1: Head stripe
-    s.ellipse((9, 10, 14, 28), white, edge=None, shading=False)
-    s.line([(9, 11), (9, 27)], black, width=1)
-    s.line([(14, 11), (14, 27)], black, width=1)
-    # Stripe 2: Mid-body stripe with distinctive clownfish curve
-    s.poly([(18, 10), (22, 10), (24, 18), (22, 28), (18, 28), (20, 18)], white, edge=None, shading=False)
-    s.line([(18, 10), (20, 18), (18, 28)], black, width=1)
-    s.line([(22, 10), (24, 18), (22, 28)], black, width=1)
-    # Stripe 3: Tail band
-    s.rect((28, 16, 30, 24), white, edge=None, shading=False)
-    s.line([(28, 16), (28, 24)], black, width=1)
-    s.line([(30, 16), (30, 24)], black, width=1)
-    # Full Adult Pectoral Fin (prominent, normal-sized)
-    s.poly([(11, 20), (18, 26), (15, 29), (10, 24)], deep_orange, edge=-30)
-    s.line([(16, 27), (14, 29)], black, width=1)
-    s.line([(15, 26), (13, 28)], white, width=1)
-    # Expressive adult clownfish eye (caring fatherly brow)
+    s.poly([(19, 25), (26, 31), (29, 27), (22, 24)], amber_gold, edge=-30)
+    s.line([(22, 29), (27, 28)], trim, width=1)
+    # Main Body - larger sleeker adult profile
+    s.ellipse((4, 10, 32, 28), deep_indigo, edge=-35)
+    # Golden Band 1: Head band
+    s.ellipse((9, 10, 13, 28), amber_gold, edge=None, shading=False)
+    s.line([(9, 11), (9, 27)], trim, width=1)
+    s.line([(13, 11), (13, 27)], trim, width=1)
+    # Golden Band 2: Mid-body chevron band
+    s.poly([(18, 10), (22, 10), (24, 18), (22, 28), (18, 28), (20, 18)], amber_gold, edge=None, shading=False)
+    s.line([(18, 10), (20, 18), (18, 28)], trim, width=1)
+    s.line([(22, 10), (24, 18), (22, 28)], trim, width=1)
+    # Tail band
+    s.rect((28, 16, 30, 24), amber_gold, edge=None, shading=False)
+    s.line([(28, 16), (28, 24)], trim, width=1)
+    # Full Adult Pectoral Fin
+    s.poly([(11, 20), (18, 26), (15, 29), (10, 24)], amber_gold, edge=-30)
+    s.line([(16, 27), (14, 29)], trim, width=1)
+    # Expressive adult eye & brow
     s.eye(6, 15)
-    s.line([(5, 13), (8, 13)], black, width=1)
-    s.line([(4, 22), (7, 22)], black)
-    s.px(7, 19, (235, 130, 110))
-    s.finish("marlin", add_shadow=False)
+    s.line([(5, 13), (8, 13)], trim, width=1)
+    s.line([(4, 22), (7, 22)], trim)
+    s.px(7, 19, (236, 130, 172))
+    s.finish("koa", add_shadow=False)
 
-# 3. 🌵 WAVING CACTUS (Trunk + stationary left arm, and waving right arm)
+# 2c. GENERIC FRESHWATER FISH (Lake Dock)
+def generate_fish():
+    s = Sprite()
+    teal = (38, 166, 188)
+    light_teal = (94, 212, 226)
+    deep_teal = (20, 118, 140)
+    belly = (224, 244, 250)
+    # Forked caudal tail fin
+    s.poly([(29, 18), (38, 11), (35, 20), (38, 29), (29, 22)], light_teal, edge=-35)
+    s.line([(31, 19), (36, 14)], deep_teal, width=1)
+    s.line([(31, 21), (36, 26)], deep_teal, width=1)
+    # Dorsal fin
+    s.poly([(14, 11), (19, 6), (26, 8), (27, 13), (15, 13)], light_teal, edge=-35)
+    s.line([(19, 8), (19, 11)], deep_teal, width=1)
+    s.line([(23, 9), (23, 12)], deep_teal, width=1)
+    # Anal fin
+    s.poly([(21, 26), (25, 31), (28, 27), (23, 25)], light_teal, edge=-35)
+    # Main sleek body
+    s.ellipse((5, 12, 31, 28), teal, edge=-38)
+    # Darker dorsal back ridge
+    s.poly([(9, 14), (17, 12), (26, 13), (29, 17), (10, 17)], deep_teal, edge=None, shading=False)
+    # Silvery-white underside belly
+    s.poly([(8, 24), (16, 27), (25, 26), (28, 23), (11, 23)], belly, edge=None, shading=False)
+    # Gill curve
+    s.line([(13, 15), (14, 20), (13, 24)], deep_teal, width=1)
+    # Pectoral fin
+    s.poly([(14, 21), (20, 24), (17, 27), (13, 23)], light_teal, edge=-30)
+    # Shimmering scale glints
+    for (gx, gy) in [(17, 16), (21, 15), (25, 17), (19, 19), (23, 20)]:
+        s.px(gx, gy, (210, 248, 255))
+    # Cute eye, smile & rosy cheek
+    s.eye(8, 16)
+    s.line([(5, 21), (7, 22)], (30, 25, 28))
+    s.px(9, 20, (245, 150, 165))
+    s.finish("fish", add_shadow=False)
+
+# 3. WAVING CACTUS (Trunk + stationary left arm, and waving right arm)
 def generate_cactus():
     # Full cactus with two arms
     s = Sprite()
@@ -248,7 +277,7 @@ def generate_cactus():
     s_arm.px(16, 16, (240, 240, 220))
     s_arm.finish("cactus_arm", add_shadow=False)
 
-# 4. 🌾 TALL GRASS PATCH (Grasslands)
+# 4. TALL GRASS PATCH (Grasslands)
 def generate_tall_grass():
     s = Sprite()
     dark_green = (34, 120, 48)
@@ -278,7 +307,7 @@ def generate_tall_grass():
     s.ellipse((19, 21, 23, 25), (236, 72, 153), edge=-10)  # pink blossom
     s.finish("tall_grass", shadow_box=(5, 31, 35, 38))
 
-# 5. ❄️ ICE PATCH (Tundra Glacial Pack Ice)
+# 5. ICE PATCH (Tundra Glacial Pack Ice)
 def generate_ice_patch():
     s = Sprite()
     deep_ice = (85, 165, 210)
@@ -310,8 +339,9 @@ def generate_ice_patch():
 
 if __name__ == "__main__":
     generate_mushroom()
-    generate_nemo()
-    generate_marlin()
+    generate_pip()
+    generate_koa()
+    generate_fish()
     generate_cactus()
     generate_tall_grass()
     generate_ice_patch()

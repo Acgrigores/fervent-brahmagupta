@@ -169,4 +169,6 @@ export interface CharacterConfig {
   skinColor: string;
   hairLength: HairLength;
   hairColor: string;
+  hatColor?: string;
+  overallsColor?: string;
 }

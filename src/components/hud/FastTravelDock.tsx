@@ -54,7 +54,9 @@ export default function FastTravelDock() {
             disabled={!isUnlocked}
             title={
               !isUnlocked
-                ? entry.id === 'grasslands'
+                ? entry.id === 'clearing'
+                  ? 'Talk to Grandma Evelyn in town to unlock Bayer Farm'
+                  : entry.id === 'grasslands'
                   ? 'Retire Farmer Barnaby and restore the farm grass to unlock Prairie'
                   : `Plant ${entry.label} seeds on the farm to unlock this path`
                 : entry.label

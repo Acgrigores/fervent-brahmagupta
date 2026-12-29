@@ -1,6 +1,7 @@
 import type PhaserType from 'phaser';
-import { BiomeId, AnimalId, FarmCropBiome } from '@/types/game';
+import { BiomeId, AnimalId, CharacterConfig, FarmCropBiome } from '@/types/game';
 import { ANIMALS } from '@/data/animals';
+import { isGrandmaTalkingAboutBarnaby } from '@/data/dialogues';
 import { sounds } from '@/utils/soundEffects';
 import { Hotspot, PhaserWorldBridge } from '@/game/types';
 import {
@@ -11,6 +12,37 @@ import {
   findPath,
 } from '@/game/scene/pathfinding';
 import { preloadWorldAssets } from '@/game/scene/preloadAssets';
+import {
+  composeCharacterDataUrl,
+  createRandomCharacterConfig,
+  getCharacterConfigKey,
+} from '@/utils/characterSprite';
+
+interface TownWalkingNpcSnapshot {
+  x: number;
+  y: number;
+  flipX: boolean;
+  speed: number;
+  swayPhase: number;
+  waypoints: { x: number; y: number }[];
+  pauseUntil: number;
+}
+
+interface TownWalkingNpc {
+  index: number;
+  config: CharacterConfig;
+  container: PhaserType.GameObjects.Container;
+  sprite: PhaserType.GameObjects.Image;
+  openTexKey: string | null;
+  blinkTexKey: string | null;
+  isBlinking: boolean;
+  nextBlinkAt: number;
+  blinkEndAt: number;
+  speed: number;
+  swayPhase: number;
+  waypoints: { x: number; y: number }[];
+  pauseUntil: number;
+}
 
 export function createGardenscapesWorldScene(
   Phaser: typeof PhaserType,
@@ -51,6 +83,7 @@ export function createGardenscapesWorldScene(
   private nextStepTime: number = 0;
   private stepInterval: number = 250;
   private ignorePathClickUntil: number = 0;
+  private lastUpdatePerfTime: number = 0;
   private mushroomObj: Phaser.GameObjects.Container | null = null;
   private mushroomJumpTween: Phaser.Tweens.Tween | null = null;
   private tundraIcePatch: Phaser.Geom.Rectangle | null = null;
@@ -66,18 +99,20 @@ export function createGardenscapesWorldScene(
     triggered: boolean;
     readyAt: number;
   } | null = null;
-  private nemoObj: {
+  private pipObj: {
     container: Phaser.GameObjects.Container;
+    rippleContainer?: Phaser.GameObjects.Container | null;
     sprite: Phaser.GameObjects.Image;
+    pipSprite?: Phaser.GameObjects.Image | null;
     baseX: number;
     baseY: number;
     isSpinning: boolean;
   } | null = null;
-  private nextNemoBubbleTime: number = 0;
+  private nextPipBubbleTime: number = 0;
   private currentSpeechBubble: Phaser.GameObjects.Container | null = null;
   private speechBubbleFollowTarget: { x: number; y: number } | null = null;
   private speechBubbleFollowOffsetY: number = -60;
-  private marlinHoverPrompt: Phaser.GameObjects.Container | null = null;
+  private koaHoverPrompt: Phaser.GameObjects.Container | null = null;
   private interactiveForestTrees: {
     container: Phaser.GameObjects.Container | Phaser.GameObjects.Image;
     sprite: Phaser.GameObjects.Image;
@@ -91,9 +126,25 @@ export function createGardenscapesWorldScene(
   private retiredFarmerFloatTweens: Phaser.Tweens.Tween[] = [];
   private grandmaPersonSprite: Phaser.GameObjects.Image | null = null;
   private grandmaBubble: Phaser.GameObjects.Container | null = null;
-  private retiredFarmerHome: { x: number; y: number } = { x: 1098, y: 614 };
-  private grandmaPorchPos: { x: number; y: number } = { x: 1126, y: 355 };
+  private retiredFarmerHome: { x: number; y: number } = { x: 1240, y: 604 };
+  private grandmaPorchPos: { x: number; y: number } = { x: 1176, y: 355 };
   private isFarmerVisitingGrandma: boolean = false;
+  private isGrandmaTalkingToBarnaby: boolean = false;
+  private townNpcRoster: CharacterConfig[] = [];
+  private activeTownNpcs: TownWalkingNpc[] = [];
+  private npcTextureLoadPromises: Map<
+    string,
+    Promise<{ openKey: string; blinkKey: string } | null>
+  > = new Map();
+  private townOpenShopXs: number[] = [];
+  private townLitHouseXs: number[] = [];
+  private nonBlockingOverlayWalkTracker: {
+    key: string;
+    startPlayerX: number;
+    startPlayerY: number;
+    initialDist: number;
+    minDist: number;
+  } | null = null;
 
   constructor() {
     super({ key: 'GardenscapesWorldScene' });
@@ -172,9 +223,9 @@ export function createGardenscapesWorldScene(
       }
     });
 
-    // Smooth mouse wheel / pinch zooming with bounds clamping (paused when any popup is open)
+    // Smooth mouse wheel / pinch zooming with bounds clamping (paused when movement is blocked by a popup)
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _gameObjects: any, _deltaX: number, deltaY: number) => {
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
+      if (this.isMovementBlockedByPopup()) return;
       const targetZoom = Phaser.Math.Clamp(this.cameras.main.zoom - deltaY * 0.0012, 1.0, 2.2);
       this.applyZoom(targetZoom);
     });
@@ -190,9 +241,9 @@ export function createGardenscapesWorldScene(
     this.buildRoom(this.currentRoomId);
     sounds.setBiome(this.currentRoomId);
 
-    // START ZOOMED IN ON MAP & FOLLOW USER AS THEY MOVE IN TIME
+    // START ZOOMED IN ON MAP & FOLLOW USER AT CONSTANT 1:1 SPEED (no lerp ramp-up delay)
     this.applyZoom(this.defaultZoom);
-    this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
+    this.cameras.main.startFollow(this.player, false, 1, 1);
     this.cameras.main.centerOn(this.player.x, this.player.y);
   }
 
@@ -313,10 +364,7 @@ export function createGardenscapesWorldScene(
   }
 
   private isMovementBlockedByPopup(): boolean {
-    return Boolean(
-      bridge.stateRef.current.isAnyPopupOpen ||
-      (this.currentSpeechBubble && this.currentSpeechBubble.scene)
-    );
+    return Boolean(bridge.stateRef.current.isMovementBlocked);
   }
 
   private getActiveWalkablePolygons(): WalkableRect[] {
@@ -327,7 +375,7 @@ export function createGardenscapesWorldScene(
     if (this.isMovementBlockedByPopup()) return;
 
     const target = this.getClosestPointOnWalkablePath(targetX, targetY);
-    const playerStart = this.isPointOnWalkablePath(this.player.x, this.player.y, 0)
+    const playerStart = this.isPointOnWalkablePath(this.player.x, this.player.y, 4)
       ? { x: this.player.x, y: this.player.y }
       : this.getClosestPointOnWalkablePath(this.player.x, this.player.y);
 
@@ -461,9 +509,9 @@ export function createGardenscapesWorldScene(
         }
       }
 
-      // Center camera immediately over player at new spawn and follow
+      // Center camera immediately over player at new spawn and follow at constant 1:1 speed
       this.cameras.main.centerOn(this.player.x, this.player.y);
-      this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
+      this.cameras.main.startFollow(this.player, false, 1, 1);
 
       this.cameras.main.fadeIn(150, 0, 0, 0);
       this.time.delayedCall(200, () => {
@@ -527,6 +575,22 @@ export function createGardenscapesWorldScene(
   }
 
   private buildRoom(biome: BiomeId) {
+    const previousTownNpcSnapshots = new Map<number, TownWalkingNpcSnapshot>();
+    if (biome === 'town' && this.activeTownNpcs.length > 0) {
+      for (const npc of this.activeTownNpcs) {
+        previousTownNpcSnapshots.set(npc.index, {
+          x: npc.container.x,
+          y: npc.container.y,
+          flipX: npc.sprite.flipX,
+          speed: npc.speed,
+          swayPhase: npc.swayPhase,
+          waypoints: npc.waypoints.map((pt) => ({ x: pt.x, y: pt.y })),
+          pauseUntil: npc.pauseUntil,
+        });
+      }
+    }
+    this.clearActiveTownNpcs();
+
     this.worldContainer.removeAll(true);
     this.easterEggsContainer.removeAll(true);
     this.footprintsContainer.removeAll(true);
@@ -551,14 +615,14 @@ export function createGardenscapesWorldScene(
     this.tundraIcePatch = null;
     this.isSlidingOnIce = false;
     this.grasslandsGrassPatch = null;
-    this.nemoObj = null;
+    this.pipObj = null;
     this.interactiveForestTrees = [];
     if (this.currentSpeechBubble) {
       this.currentSpeechBubble.destroy();
       this.currentSpeechBubble = null;
     }
     this.speechBubbleFollowTarget = null;
-    this.marlinHoverPrompt = null;
+    this.koaHoverPrompt = null;
     this.retiringFarmerSprite = null;
     this.retiringFarmerBubble = null;
     this.retiredFarmerSprite = null;
@@ -567,6 +631,8 @@ export function createGardenscapesWorldScene(
     this.grandmaPersonSprite = null;
     this.grandmaBubble = null;
     this.isFarmerVisitingGrandma = false;
+    this.isGrandmaTalkingToBarnaby = false;
+    this.nonBlockingOverlayWalkTracker = null;
     (this as any)._lastGrandmaViewPos = null;
     (this as any)._lastFarmerIntroViewPos = null;
     (this as any)._lastFarmerConsultViewPos = null;
@@ -580,7 +646,7 @@ export function createGardenscapesWorldScene(
     const isRestored = currentRestorationVal > 0 || isQuestCompleted;
 
     if (biome === 'town') {
-      this.buildCuteUrbanTownRoom();
+      this.buildCuteUrbanTownRoom(previousTownNpcSnapshots);
     } else if (biome === 'clearing') {
       this.buildMaximalistFarmRoom(isRestored);
     } else {
@@ -593,7 +659,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // ✨ INTERACTIVE OBJECT HOVER GLOW HELPER
+  // INTERACTIVE OBJECT HOVER GLOW HELPER
   // Makes clickable objects glow radiant golden amber on hover
   // ===============================================================
   private makeClickableAndGlow(
@@ -612,7 +678,7 @@ export function createGardenscapesWorldScene(
     let activeTween: Phaser.Tweens.Tween | null = null;
 
     target.on('pointerover', () => {
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
+      if (this.isMovementBlockedByPopup()) return;
       // 1. Highlight tint on sprite
       if (typeof target.setTint === 'function') {
         target.setTint(0xfff8b0);
@@ -685,7 +751,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🪵 VINTAGE WOODEN POSTED SIGN HELPER (COMPACT RUSTIC SIGNS)
+  // VINTAGE WOODEN POSTED SIGN HELPER (COMPACT RUSTIC SIGNS)
   // Crisp, high-resolution (3x) text with balanced, slim wooden posts
   // ===============================================================
   private createVintageWoodenSign(
@@ -797,7 +863,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🏷️ INTEGRATED SHOP EMBLEM SIGN (WOODEN HANGING ICON PLAQUE)
+  // INTEGRATED SHOP EMBLEM SIGN (WOODEN HANGING ICON PLAQUE)
   // ===============================================================
   private createIntegratedShopEmblemSign(
     x: number,
@@ -911,9 +977,11 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🏘️ CUTE URBAN TOWN: HONEYBROOK (1400x750 SCREEN-WIDE)
+  // CUTE URBAN TOWN: HONEYBROOK (1400x750 SCREEN-WIDE)
   // ===============================================================
-  private buildCuteUrbanTownRoom() {
+  private buildCuteUrbanTownRoom(
+    previousNpcSnapshots: Map<number, TownWalkingNpcSnapshot> = new Map()
+  ) {
     const w = this.canvasW;
     const h = this.canvasH;
 
@@ -1011,7 +1079,7 @@ export function createGardenscapesWorldScene(
       { x: 1015, y: 342 },
       { x: 1128, y: 342 },
       { x: 1055, y: 520 },
-      { x: 1292, y: 520 },
+      { x: 1338, y: 520 },
     ];
     bushPositions.forEach((bp) => {
       const bush = this.add.image(bp.x, bp.y, 'town_bush');
@@ -1075,7 +1143,7 @@ export function createGardenscapesWorldScene(
         sprite: 'florist',
         x: 858,
         y: 262,
-        emblemSprite: 'produce_sunflower',
+        emblemSprite: 'produce_tundra_flower',
         signBg: 0x115e59,
         signBorder: 0xca8a04,
         hotspotName: 'Enter Florist Shop',
@@ -1100,17 +1168,25 @@ export function createGardenscapesWorldScene(
       sunflower: 0,
       rice: 0,
     };
+    const supply = bridge.stateRef.current.townFoodSupply;
 
-    const isShopOpen = (id: typeof shopRow[number]['id']): { open: boolean; wantedLabel?: string } => {
+    const isShopOpen = (id: typeof shopRow[number]['id']): { open: boolean } => {
       switch (id) {
         case 'bakery':
-          return { open: (inv.wheat ?? 0) >= 1, wantedLabel: '🌾 Prairie Wheat' };
+          return {
+            open: (inv.wheat ?? 0) >= 1 || (supply?.breadBaked ?? 0) >= 1,
+          };
         case 'coffee_shop':
-          return { open: (inv.coffee_beans ?? 0) >= 1, wantedLabel: '☕ Canopy Coffee Beans' };
+          return {
+            open: (inv.coffee_beans ?? 0) >= 1 || (supply?.coffeeBrewed ?? 0) >= 1,
+          };
         case 'grocer':
           return {
-            open: (inv.corn ?? 0) >= 1 || (inv.apple ?? 0) >= 1 || (inv.sunflower ?? 0) >= 1,
-            wantedLabel: '🌽 Corn, 🍎 Apples, or 🌻 Sunflowers',
+            open:
+              (inv.corn ?? 0) >= 1 ||
+              (inv.apple ?? 0) >= 1 ||
+              (inv.sunflower ?? 0) >= 1 ||
+              (supply?.groceriesStocked ?? 0) >= 1,
           };
         case 'diner':
           return {
@@ -1118,18 +1194,20 @@ export function createGardenscapesWorldScene(
               (inv.corn ?? 0) >= 1 ||
               (inv.apple ?? 0) >= 1 ||
               (inv.sunflower ?? 0) >= 1 ||
-              (inv.wheat ?? 0) >= 1,
-            wantedLabel: '🌽 Corn, 🍎 Apples, 🌻 Sunflowers, or 🌾 Wheat',
+              (inv.wheat ?? 0) >= 1 ||
+              (supply?.mealsServed ?? 0) >= 1,
           };
         case 'florist':
-          return { open: (inv.sunflower ?? 0) >= 1, wantedLabel: '🌻 Tundra Sunflowers' };
+          return {
+            open: (inv.sunflower ?? 0) >= 1 || (supply?.flowersSold ?? 0) >= 1,
+          };
         case 'farm_supply':
           return { open: true };
       }
     };
 
     shopRow.forEach((shop) => {
-      const { open, wantedLabel } = isShopOpen(shop.id);
+      const { open } = isShopOpen(shop.id);
       const textureKey = open ? `shop_${shop.id}` : `shop_${shop.id}_dark`;
       const bldg = this.add.image(shop.x, shop.y, textureKey);
       bldg.setDisplaySize(136, 136);
@@ -1139,7 +1217,7 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             shop.x,
             shop.y - 60,
-            `🔒 Closed! Bring ${wantedLabel} to sell.`
+            'This shop closed down due to lack of supplies.'
           );
           return;
         }
@@ -1179,12 +1257,15 @@ export function createGardenscapesWorldScene(
     this.worldContainer.add(grandmaHouse);
 
     // FULL PERSON: Grandma Evelyn standing right in front of her porch (stays right here when talking!)
-    const grandmaPerson = this.add.image(1126, 355, 'person_grandma');
+    const grandmaX = 1176;
+    const grandmaY = 355;
+    const grandmaPerson = this.add.image(grandmaX, grandmaY, 'person_grandma');
     grandmaPerson.setDisplaySize(38, 76).setOrigin(0.5, 1.0);
     this.grandmaPersonSprite = grandmaPerson;
+    this.syncGrandmaSpriteTexture();
     this.tweens.add({
       targets: grandmaPerson,
-      y: { from: 355, to: 352 },
+      y: { from: grandmaY, to: grandmaY - 3 },
       duration: 1300,
       yoyo: true,
       repeat: -1,
@@ -1197,17 +1278,28 @@ export function createGardenscapesWorldScene(
     this.makeClickableAndGlow(grandmaPerson, openGrandma, { glowRadius: 72 });
     this.worldContainer.add(grandmaPerson);
 
-    this.grandmaBubble = this.createIdleEllipsisBubble(1126, 355 - 82, openGrandma);
+    this.grandmaBubble = this.createIdleEllipsisBubble(grandmaX, grandmaY - 82, openGrandma);
     this.grandmaBubble.setVisible(bridge.stateRef.current.activeTownBuilding !== 'grandma');
 
     this.registerHotspot({
       id: 'town_bldg_grandma',
       name: 'Talk to Grandma Evelyn',
-      x: 1126,
-      y: 355,
+      x: grandmaX,
+      y: grandmaY,
       iconSprite: 'person_grandma',
       type: 'town_building',
       buildingId: 'grandma',
+    });
+
+    // 6b. Glowing Sidewalk Lights (added BEFORE south-row houses so houses layer on top)
+    // 6 lights per row (1.5x the original 4), evenly spaced & slightly smaller
+    const lampXs = [278, 436, 595, 753, 912, 1070];
+    lampXs.forEach((lx) => {
+      // North sidewalk light (off the road, centered at y = 382)
+      const nLamp = this.add.image(lx, 382, 'sidewalk_light').setDisplaySize(44, 34).setOrigin(0.5, 0.5);
+      // South grass/sidewalk light (off the road, centered at y = 496)
+      const sLamp = this.add.image(lx, 496, 'sidewalk_light').setDisplaySize(44, 34).setOrigin(0.5, 0.5);
+      this.worldContainer.add([nLamp, sLamp]);
     });
 
     // 7. OTHER SIDE OF THE ROAD (South Side): Residential NPC Houses
@@ -1230,7 +1322,7 @@ export function createGardenscapesWorldScene(
     });
 
     // 7b. HONEYBROOK TOWN SWIMMING POOL (South-East Park) & RETIRED FARMER
-    const poolX = 1200;
+    const poolX = 1246;
     const poolY = 580;
 
     const poolSprite = this.add.image(poolX, poolY, 'town_pool');
@@ -1286,7 +1378,7 @@ export function createGardenscapesWorldScene(
     });
     this.roomTimers.push(poolRippleTimer);
 
-    this.grandmaPorchPos = { x: 1126, y: 355 };
+    this.grandmaPorchPos = { x: grandmaX, y: grandmaY };
     if (bridge.stateRef.current.hasFarmerRetired) {
       const retiredFarmerX = poolX - 6;
       const retiredFarmerY = poolY + 24;
@@ -1338,7 +1430,7 @@ export function createGardenscapesWorldScene(
       { x: 1315, y: 145 },
       // South-East Park Grove (framing the Town Pool)
       { x: 1058, y: 635 },
-      { x: 1308, y: 615 },
+      { x: 1354, y: 615 },
     ];
     treePositions.forEach((pos, idx) => {
       const treeKey = idx % 3 === 1 || idx % 5 === 2 ? 'trees_blossom' : 'trees';
@@ -1355,18 +1447,18 @@ export function createGardenscapesWorldScene(
       });
     });
 
-    // 8. Unlit Street Lampposts Spaced Further Apart & OFF the Road!
-    const lampXs = [278, 542, 806, 1070];
-    lampXs.forEach((lx) => {
-      // North sidewalk lamppost (off the road, base at y = 382)
-      const nLamp = this.add.image(lx, 382, 'street_lamp').setDisplaySize(34, 86).setOrigin(0.5, 1.0);
-      // South grass/sidewalk lamppost (off the road, base at y = 496)
-      const sLamp = this.add.image(lx, 496, 'street_lamp').setDisplaySize(34, 86).setOrigin(0.5, 1.0);
-      this.worldContainer.add([nLamp, sLamp]);
-    });
-
-    // 9. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to Bayer Farm
+    // 8. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to Bayer Farm
+    const isFarmUnlocked = Boolean(bridge.stateRef.current.isBiomePathUnlocked('clearing'));
     const triggerFarm = () => {
+      if (!bridge.stateRef.current.isBiomePathUnlocked('clearing')) {
+        sounds.playBuzzer();
+        this.spawnFloatingBubble(
+          w - 95,
+          318,
+          'Talk to Grandma Evelyn before heading to the farm!'
+        );
+        return;
+      }
       sounds.playClick();
       bridge.stateRef.current.setCurrentBiome('clearing');
     };
@@ -1385,18 +1477,33 @@ export function createGardenscapesWorldScene(
 
     const farmArrowSign = this.add.image(w - 78, 395, 'farm_arrow_sign');
     farmArrowSign.setDisplaySize(88, 73).setOrigin(0.5, 1.0);
+    if (!isFarmUnlocked) {
+      farmArrowSign.setTint(0xa8a29e).setAlpha(0.88);
+    }
     this.makeClickableAndGlow(farmArrowSign, triggerFarm, { glowRadius: 96 });
     const farmArrowLabel = this.add.text(w - 78 - 5, 395 - 51, 'FARM', {
       fontSize: '10px',
       fontStyle: 'bold',
       fontFamily: "'Silkscreen', monospace",
-      color: '#ffffff',
+      color: isFarmUnlocked ? '#ffffff' : '#e7e5e4',
       stroke: '#140702',
       strokeThickness: 1.5,
       shadow: { offsetX: 0.5, offsetY: 0.8, color: '#140702', blur: 0, fill: true },
       resolution: 3,
     }).setOrigin(0.5);
     this.worldContainer.add([farmArrowSign, farmArrowLabel]);
+
+    if (!isFarmUnlocked) {
+      const farmLockBadge = this.add.text(w - 82, 395 - 82, 'TALK TO GRANDMA', {
+        fontFamily: '"Silkscreen", monospace',
+        fontSize: '8px',
+        color: '#fef3c7',
+        backgroundColor: '#5c2c16',
+        padding: { x: 5, y: 2.5 },
+        resolution: 3,
+      }).setOrigin(0.5);
+      this.worldContainer.add(farmLockBadge);
+    }
 
     this.registerHotspot({
       id: 'town_gate_farm',
@@ -1406,10 +1513,449 @@ export function createGardenscapesWorldScene(
       type: 'gate',
       targetBiome: 'clearing',
     });
+
+    // 10. Randomly-Generated Walking Town NPCs as Honeybrook Becomes Populated
+    const openFoodShopsCount = (
+      ['bakery', 'coffee_shop', 'grocer', 'diner', 'florist'] as const
+    ).filter((id) => isShopOpen(id).open).length;
+    const stockedShopsCount = [
+      (supply?.breadBaked ?? 0) > 0,
+      (supply?.coffeeBrewed ?? 0) > 0,
+      (supply?.groceriesStocked ?? 0) > 0,
+      (supply?.mealsServed ?? 0) > 0,
+      (supply?.flowersSold ?? 0) > 0,
+    ].filter(Boolean).length;
+
+    this.townOpenShopXs = shopRow
+      .filter((s) => isShopOpen(s.id).open)
+      .map((s) => s.x);
+    this.townLitHouseXs = npcXs.filter((_, idx) => idx < returnedCropsCount);
+
+    const fromCrops = returnedCropsCount > 0 ? returnedCropsCount + 1 : 0;
+    const fromShops =
+      stockedShopsCount > 0 ? stockedShopsCount : openFoodShopsCount > 0 ? 1 : 0;
+    const targetNpcCount = Math.min(10, fromCrops + fromShops);
+
+    this.spawnTownWalkingNpcs(targetNpcCount, previousNpcSnapshots);
+  }
+
+  private clearActiveTownNpcs() {
+    for (const npc of this.activeTownNpcs) {
+      if (npc.container && npc.container.scene) {
+        npc.container.destroy();
+      }
+    }
+    this.activeTownNpcs = [];
+  }
+
+  private getTownNpcWalkablePolys(): WalkableRect[] {
+    const maxMainStreetRight = Math.max(1180, this.canvasW - 155);
+    return [
+      // Fountain Cul-de-Sac plaza
+      { x: 142, y: 374, width: 124, height: 116 },
+      // Horizontal Main Street (kept safely west of the Farm exit trigger)
+      { x: 200, y: 402, width: maxMainStreetRight - 200, height: 60 },
+      // South walkway down to the Honeybrook Town Pool (overlaps Main Street for A* turns)
+      { x: 1102, y: 430, width: 44, height: 166 },
+    ];
+  }
+
+  private getTownNpcObstacles(): WalkableRect[] {
+    // Stone fountain water basin in the center of the West cul-de-sac
+    return [{ x: 168, y: 404, width: 60, height: 46 }];
+  }
+
+  private loadNpcCharacterTextures(
+    config: CharacterConfig
+  ): Promise<{ openKey: string; blinkKey: string } | null> {
+    const cfgId = getCharacterConfigKey(config).replace(/[^a-z0-9_]/gi, '');
+    const openKey = `npc_char_open_${cfgId}`;
+    const blinkKey = `npc_char_blink_${cfgId}`;
+
+    if (this.textures.exists(openKey) && this.textures.exists(blinkKey)) {
+      return Promise.resolve({ openKey, blinkKey });
+    }
+
+    const existing = this.npcTextureLoadPromises.get(cfgId);
+    if (existing) return existing;
+
+    const loadImg = (src: string) =>
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+
+    const promise = Promise.all([
+      composeCharacterDataUrl(config, { cropToBounds: true, eyesOpen: true }),
+      composeCharacterDataUrl(config, { cropToBounds: true, eyesOpen: false }),
+    ])
+      .then(async ([openUrl, blinkUrl]) => {
+        if (!openUrl || !blinkUrl) return null;
+        const [openImg, blinkImg] = await Promise.all([
+          loadImg(openUrl),
+          loadImg(blinkUrl),
+        ]);
+        if (!this.scene || !this.textures) return null;
+        if (!this.textures.exists(openKey)) {
+          this.textures.addImage(openKey, openImg);
+        }
+        if (!this.textures.exists(blinkKey)) {
+          this.textures.addImage(blinkKey, blinkImg);
+        }
+        return { openKey, blinkKey };
+      })
+      .catch((err) => {
+        console.warn('Could not compose town NPC sprite:', err);
+        this.npcTextureLoadPromises.delete(cfgId);
+        return null;
+      });
+
+    this.npcTextureLoadPromises.set(cfgId, promise);
+    return promise;
+  }
+
+  private pickNextTownNpcDestination(
+    fromX: number,
+    fromY: number
+  ): { x: number; y: number } {
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+    const maxMainStreetRight = Math.max(1180, this.canvasW - 165);
+
+    const candidates: { x: number; y: number }[] = [];
+
+    // Open shopfronts along North side of Main Street + Grandma's porch
+    for (const sx of this.townOpenShopXs) {
+      candidates.push({
+        x: sx + Phaser.Math.Between(-24, 24),
+        y: Phaser.Math.Between(406, 418),
+      });
+    }
+    candidates.push({
+      x: 1140 + Phaser.Math.Between(-24, 24),
+      y: Phaser.Math.Between(406, 420),
+    });
+
+    // Lit residential houses along South side of Main Street
+    for (const hx of this.townLitHouseXs) {
+      candidates.push({
+        x: hx + Phaser.Math.Between(-26, 26),
+        y: Phaser.Math.Between(446, 458),
+      });
+    }
+
+    // Fountain cul-de-sac perimeter spots (around the basin)
+    candidates.push(
+      { x: Phaser.Math.Between(238, 262), y: Phaser.Math.Between(388, 472) },
+      { x: Phaser.Math.Between(170, 226), y: Phaser.Math.Between(378, 396) },
+      { x: Phaser.Math.Between(170, 226), y: Phaser.Math.Between(458, 482) },
+      { x: Phaser.Math.Between(148, 160), y: Phaser.Math.Between(404, 454) }
+    );
+
+    // Town pool walkway
+    candidates.push({
+      x: Phaser.Math.Between(1108, 1138),
+      y: Phaser.Math.Between(500, 586),
+    });
+
+    // Several general Main Street promenade points for lively east-west strolling
+    for (let i = 0; i < 4; i++) {
+      candidates.push({
+        x: Phaser.Math.Between(255, maxMainStreetRight),
+        y: Phaser.Math.Between(408, 456),
+      });
+    }
+
+    // Shuffle and pick a destination comfortably far away so NPCs take real walks
+    const shuffled = Phaser.Utils.Array.Shuffle([...candidates]);
+    for (const raw of shuffled) {
+      const snapped = getClosestPointOnWalkablePath(
+        polys,
+        raw.x,
+        raw.y,
+        obstacles,
+        4,
+        3
+      );
+      if (Phaser.Math.Distance.Between(fromX, fromY, snapped.x, snapped.y) >= 120) {
+        return snapped;
+      }
+    }
+
+    const fallback = shuffled[0] ?? { x: 640, y: 430 };
+    return getClosestPointOnWalkablePath(
+      polys,
+      fallback.x,
+      fallback.y,
+      obstacles,
+      4,
+      3
+    );
+  }
+
+  private assignTownNpcRoute(npc: TownWalkingNpc) {
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+    const startX = npc.container.x;
+    const startY = npc.container.y;
+    const dest = this.pickNextTownNpcDestination(startX, startY);
+
+    const route = findPath(
+      polys,
+      this.canvasW,
+      this.canvasH,
+      this.TILE_SIZE,
+      startX,
+      startY,
+      dest.x,
+      dest.y,
+      obstacles,
+      2
+    );
+
+    if (
+      route.length > 0 &&
+      Phaser.Math.Distance.Between(startX, startY, route[0].x, route[0].y) < 2
+    ) {
+      route.shift();
+    }
+
+    npc.waypoints = route;
+  }
+
+  private spawnTownWalkingNpcs(
+    targetCount: number,
+    previousSnapshots: Map<number, TownWalkingNpcSnapshot>
+  ) {
+    if (targetCount <= 0) {
+      // Reset roster if town is completely unpopulated (e.g. new game / game reset)
+      this.townNpcRoster = [];
+      return;
+    }
+
+    const playerConfig = bridge.stateRef.current.characterConfig;
+    while (this.townNpcRoster.length < targetCount) {
+      const exclude = playerConfig
+        ? [playerConfig, ...this.townNpcRoster]
+        : [...this.townNpcRoster];
+      this.townNpcRoster.push(createRandomCharacterConfig(exclude));
+    }
+
+    if (!this.textures.exists('player_placeholder')) {
+      const canvasTex = this.textures.createCanvas('player_placeholder', 1, 1);
+      canvasTex?.refresh();
+    }
+
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+    const now = this.time ? this.time.now : 0;
+
+    // Curated spawn anchors across Honeybrook so townsfolk appear well-spaced
+    const spawnAnchors: { x: number; y: number }[] = [
+      ...this.townLitHouseXs.map((hx) => ({ x: hx, y: 452 })),
+      ...this.townOpenShopXs.map((sx) => ({ x: sx, y: 412 })),
+      { x: 248, y: 428 },
+      { x: 520, y: 432 },
+      { x: 780, y: 424 },
+      { x: 1045, y: 436 },
+      { x: 1124, y: 535 },
+    ];
+
+    for (let i = 0; i < targetCount; i++) {
+      const config = this.townNpcRoster[i];
+      const snapshot = previousSnapshots.get(i);
+
+      let startX: number;
+      let startY: number;
+      if (snapshot) {
+        startX = snapshot.x;
+        startY = snapshot.y;
+      } else {
+        const anchor = spawnAnchors[i % spawnAnchors.length];
+        const jitterX = anchor.x + ((i * 37) % 36) - 18;
+        const jitterY = anchor.y + ((i * 19) % 16) - 8;
+        const snapped = getClosestPointOnWalkablePath(
+          polys,
+          jitterX,
+          jitterY,
+          obstacles,
+          4,
+          3
+        );
+        startX = snapped.x;
+        startY = snapped.y;
+      }
+
+      const container = this.add.container(startX, startY);
+      container.setDepth(42 + (startY / this.canvasH) * 10);
+
+      const shadow = this.add.ellipse(0, 0, 30, 9, 0x000000, 0.42);
+      const sprite = this.add.image(0, 0, 'player_placeholder');
+      sprite.setDisplaySize(44, 58);
+      sprite.setOrigin(0.5, 1.0);
+      sprite.setVisible(false);
+      if (snapshot) {
+        sprite.setFlipX(snapshot.flipX);
+      } else {
+        sprite.setFlipX(i % 2 === 0);
+      }
+
+      container.add([shadow, sprite]);
+
+      const npc: TownWalkingNpc = {
+        index: i,
+        config,
+        container,
+        sprite,
+        openTexKey: null,
+        blinkTexKey: null,
+        isBlinking: false,
+        nextBlinkAt: now + Phaser.Math.Between(1200, 3800),
+        blinkEndAt: 0,
+        speed: snapshot ? snapshot.speed : Phaser.Math.Between(64, 92),
+        swayPhase: snapshot ? snapshot.swayPhase : Phaser.Math.FloatBetween(0, Math.PI * 2),
+        waypoints: snapshot ? snapshot.waypoints : [],
+        pauseUntil: snapshot
+          ? snapshot.pauseUntil
+          : i % 3 === 2
+          ? now + Phaser.Math.Between(600, 1600)
+          : now,
+      };
+
+      if (!snapshot && npc.pauseUntil <= now) {
+        this.assignTownNpcRoute(npc);
+      }
+
+      this.activeTownNpcs.push(npc);
+
+      this.loadNpcCharacterTextures(config).then((keys) => {
+        if (!keys || !npc.sprite || !npc.sprite.scene || !this.textures) return;
+        npc.openTexKey = keys.openKey;
+        npc.blinkTexKey = keys.blinkKey;
+        const activeKey = npc.isBlinking ? keys.blinkKey : keys.openKey;
+        if (this.textures.exists(activeKey)) {
+          npc.sprite.setTexture(activeKey);
+          npc.sprite.setDisplaySize(44, 58);
+          npc.sprite.setOrigin(0.5, 1.0);
+          npc.sprite.setVisible(true);
+        }
+      });
+    }
+  }
+
+  private updateTownWalkingNpcs(time: number, dt: number) {
+    if (this.currentRoomId !== 'town' || this.activeTownNpcs.length === 0) return;
+
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+
+    for (const npc of this.activeTownNpcs) {
+      if (!npc.container || !npc.container.scene) continue;
+
+      // Periodic randomized eye blinking (matching main character)
+      if (npc.openTexKey && npc.blinkTexKey) {
+        if (!npc.isBlinking && time >= npc.nextBlinkAt) {
+          if (this.textures.exists(npc.blinkTexKey)) {
+            npc.isBlinking = true;
+            npc.blinkEndAt = time + 130;
+            npc.sprite.setTexture(npc.blinkTexKey);
+            npc.sprite.setDisplaySize(44, 58);
+            npc.sprite.setOrigin(0.5, 1.0);
+          } else {
+            npc.nextBlinkAt = time + 2800;
+          }
+        } else if (npc.isBlinking && time >= npc.blinkEndAt) {
+          npc.isBlinking = false;
+          npc.nextBlinkAt = time + Phaser.Math.Between(2400, 4200);
+          if (this.textures.exists(npc.openTexKey)) {
+            npc.sprite.setTexture(npc.openTexKey);
+            npc.sprite.setDisplaySize(44, 58);
+            npc.sprite.setOrigin(0.5, 1.0);
+          }
+        }
+      }
+
+      if (time < npc.pauseUntil) {
+        npc.sprite.angle = 0;
+        continue;
+      }
+
+      if (npc.waypoints.length === 0) {
+        this.assignTownNpcRoute(npc);
+        if (npc.waypoints.length === 0) {
+          npc.pauseUntil = time + Phaser.Math.Between(900, 1800);
+          npc.sprite.angle = 0;
+          continue;
+        }
+      }
+
+      let remainingStep = npc.speed * dt;
+      let curX = npc.container.x;
+      let curY = npc.container.y;
+      let moveDirX = 0;
+
+      while (remainingStep > 0 && npc.waypoints.length > 0) {
+        const target = npc.waypoints[0];
+        const dx = target.x - curX;
+        const dy = target.y - curY;
+        const dist = Math.hypot(dx, dy);
+
+        if (Math.abs(dx) > 0.05) {
+          moveDirX = dx;
+        }
+
+        if (dist <= remainingStep) {
+          curX = target.x;
+          curY = target.y;
+          remainingStep -= dist;
+          npc.waypoints.shift();
+          if (npc.waypoints.length === 0) {
+            // Reached destination: pause briefly to browse/chat/admire before strolling on
+            npc.pauseUntil = time + Phaser.Math.Between(1200, 3400);
+          }
+        } else {
+          const nx = curX + (dx / dist) * remainingStep;
+          const ny = curY + (dy / dist) * remainingStep;
+          if (isPointOnWalkablePath(polys, nx, ny, 3, obstacles, 1)) {
+            curX = nx;
+            curY = ny;
+          } else {
+            npc.waypoints = [];
+            npc.pauseUntil = time + Phaser.Math.Between(500, 1200);
+          }
+          remainingStep = 0;
+        }
+      }
+
+      const movedDist = Phaser.Math.Distance.Between(
+        npc.container.x,
+        npc.container.y,
+        curX,
+        curY
+      );
+
+      if (movedDist > 0.05) {
+        npc.container.setPosition(curX, curY);
+        npc.container.setDepth(42 + (curY / this.canvasH) * 10);
+
+        // Same facing convention as main character (flipX=true facing right, false facing left)
+        if (moveDirX > 0.05) {
+          npc.sprite.setFlipX(true);
+        } else if (moveDirX < -0.05) {
+          npc.sprite.setFlipX(false);
+        }
+
+        npc.sprite.angle = Math.sin(time * 0.012 + npc.swayPhase) * 4.2;
+      } else {
+        npc.sprite.angle = 0;
+      }
+    }
   }
 
   // ===============================================================
-  // 🏡 FULL-WIDTH HORIZONTAL BAYER FARM (1400x750 SCREEN-WIDE)
+  // FULL-WIDTH HORIZONTAL BAYER FARM (1400x750 SCREEN-WIDE)
   // ===============================================================
   private buildMaximalistFarmRoom(isFarmRestoredParam?: boolean) {
     const w = this.canvasW;
@@ -1464,8 +2010,8 @@ export function createGardenscapesWorldScene(
       this.walkablePolygons.push({ x: w - 200, y: 390, width: 60, height: 420 });
     }
 
-    // Render Packed Dirt Paths
-    this.renderBiomePaths('path_farm');
+    // Render Packed Dirt Paths (use grassless dirt path before farm grass is restored)
+    this.renderBiomePaths(isFarmRestored ? 'path_farm' : 'path_farm_dead');
 
     // 3. Buildings & Orchard Grove
     // Farmhouse Cottage (clickable with hover glow)
@@ -1519,13 +2065,9 @@ export function createGardenscapesWorldScene(
     });
     this.roomTimers.push(orchardLeafTimer);
 
-    // Barn & Silo (clickable with hover glow - opens Red Barn Crop Market)
+    // Barn & Silo (decorative farm scenery)
     const barn = this.add.image(w / 2 + 350, 120, 'barn');
     barn.setDisplaySize(150, 150);
-    this.makeClickableAndGlow(barn, () => {
-      sounds.playClick();
-      bridge.stateRef.current.setIsBarnModalOpen(true);
-    });
     this.worldContainer.add(barn);
 
     // 4. Six Dedicated Crop Fields (Displays Specific Dead, Baby, or Flourishing Image!)
@@ -1537,7 +2079,7 @@ export function createGardenscapesWorldScene(
     this.renderFarmCropField(w / 2 + 330, 580, 'desert', 'Sunfire Oasis Apples', 'Aquifer Depleted');
 
     // 5. Elemental Biome Portals (Replaced signs with living environmental indicators)
-    this.renderElementalBiomePortals();
+    this.renderElementalBiomePortals(isFarmRestored);
 
     // 6. Retiring Farmer NPC (present on the farm until the player takes over the farm)
     if (!bridge.stateRef.current.hasFarmerRetired) {
@@ -1576,8 +2118,16 @@ export function createGardenscapesWorldScene(
     const isDockPath = textureKey === 'path_lake' || textureKey === 'path_reefs';
     const isTundraIcePath = textureKey === 'path_tundra_ice' || textureKey === 'path_tundra_melted';
     const isTownPath = textureKey === 'path_town';
+    const isDeadFarmPath = textureKey === 'path_farm_dead';
     const isCustomStraightPath = isDockPath || isTundraIcePath || isTownPath;
-    const straightKey = isCustomStraightPath ? textureKey! : 'path_straight';
+    const straightKey = isDeadFarmPath
+      ? 'path_farm_dead'
+      : isCustomStraightPath
+        ? textureKey!
+        : 'path_straight';
+    const turnKey = isDeadFarmPath ? 'path_farm_dead_turn' : 'path_turn';
+    const tKey = isDeadFarmPath ? 'path_farm_dead_t' : 'path_t';
+    const crossKey = isDeadFarmPath ? 'path_farm_dead_cross' : 'path_cross';
     const straightHeight =
       textureKey === 'path_tundra_ice'
         ? 355
@@ -1798,14 +2348,22 @@ export function createGardenscapesWorldScene(
         const scaleV = v.thickness / CORE_STROKE_PX;
 
         if (horizCount + vertCount === 4) {
-          // Dedicated uninterrupted 4-way cross piece (asymmetrical 1022x1024 drawing:
-          // vertical dirt arm centered at x=650, width=280; horizontal dirt arm centered at y=479, height=307;
-          // bottom arm ends at y=935; straight path dirt width is 157 at scale=thickness/CORE_STROKE_PX)
-          const crossScaleX = (157 / 280) * scaleV;
-          const crossScaleY = (157 / 307) * scaleH;
-          crossPlacements.push({ cx, cy, scaleX: crossScaleX, scaleY: crossScaleY });
-          h.cuts.push([cx - 650 * crossScaleX + 2, cx + 372 * crossScaleX - 2]);
-          v.cuts.push([cy - 479 * crossScaleY + 2, cy + 456 * crossScaleY - 2]);
+          if (isDeadFarmPath) {
+            const armLenX = TURN_ARM_PX * scaleV;
+            const armLenY = TURN_ARM_PX * scaleH;
+            crossPlacements.push({ cx, cy, scaleX: scaleV, scaleY: scaleH });
+            h.cuts.push([cx - armLenX, cx + armLenX]);
+            v.cuts.push([cy - armLenY, cy + armLenY]);
+          } else {
+            // Dedicated uninterrupted 4-way cross piece (asymmetrical 1022x1024 drawing:
+            // vertical dirt arm centered at x=650, width=280; horizontal dirt arm centered at y=479, height=307;
+            // bottom arm ends at y=935; straight path dirt width is 157 at scale=thickness/CORE_STROKE_PX)
+            const crossScaleX = (157 / 280) * scaleV;
+            const crossScaleY = (157 / 307) * scaleH;
+            crossPlacements.push({ cx, cy, scaleX: crossScaleX, scaleY: crossScaleY });
+            h.cuts.push([cx - 650 * crossScaleX + 2, cx + 372 * crossScaleX - 2]);
+            v.cuts.push([cy - 479 * crossScaleY + 2, cy + 456 * crossScaleY - 2]);
+          }
         } else if (horizCount + vertCount === 3) {
           // Dedicated T-junction piece (default path_t has stem pointing UP)
           if (hasLeft && hasRight && hasUp) {
@@ -1851,13 +2409,64 @@ export function createGardenscapesWorldScene(
       });
     }
 
+    const capPlacements: Array<{
+      cx: number;
+      cy: number;
+      scale: number;
+      angle: number;
+    }> = [];
+
+    if (isDeadFarmPath) {
+      [...mergedHorizSpans, ...mergedVertSpans].forEach((span) => {
+        const limit = span.isHoriz ? this.canvasW : this.canvasH;
+        const scale = span.thickness / CORE_STROKE_PX;
+        const armLen = TURN_ARM_PX * scale;
+        if (span.end - span.start <= armLen + span.thickness) return;
+
+        if (
+          span.start > 4 &&
+          !span.cuts.some(([cs, ce]) => cs <= span.start + 4 && ce >= span.start)
+        ) {
+          const capPos = span.start + span.thickness * 0.5;
+          capPlacements.push({
+            cx: span.isHoriz ? capPos : span.center,
+            cy: span.isHoriz ? span.center : capPos,
+            scale,
+            angle: span.isHoriz ? 180 : -90,
+          });
+          span.cuts.push([span.start - 4, capPos + armLen]);
+        }
+
+        if (
+          span.end < limit - 4 &&
+          !span.cuts.some(([cs, ce]) => cs <= span.end && ce >= span.end - 4)
+        ) {
+          const capPos = span.end - span.thickness * 0.5;
+          capPlacements.push({
+            cx: span.isHoriz ? capPos : span.center,
+            cy: span.isHoriz ? span.center : capPos,
+            scale,
+            angle: span.isHoriz ? 0 : 90,
+          });
+          span.cuts.push([capPos - armLen, span.end + 4]);
+        }
+      });
+    }
+
     // Render all straight segments (with junction cuts) and turns — no stretched plaza rects
     mergedHorizSpans.forEach(drawSpanWithCuts);
     mergedVertSpans.forEach(drawSpanWithCuts);
 
+    // Render feathered brush end-caps on onscreen dead-ends for dead-grass farm paths
+    capPlacements.forEach((c) => {
+      const capImg = this.add.image(c.cx, c.cy, 'path_farm_dead_cap');
+      capImg.setOrigin(0.5, 0.5).setScale(c.scale).setAngle(c.angle);
+      this.worldContainer.add(capImg);
+    });
+
     // Render all turn pieces at 90-degree corners
     turnPlacements.forEach((t) => {
-      const turnImg = this.add.image(t.cx, t.cy, 'path_turn');
+      const turnImg = this.add.image(t.cx, t.cy, turnKey);
       turnImg.setOrigin(0.5, 0.5);
       turnImg.setDisplaySize(440 * t.scale, 440 * t.scale);
       turnImg.setFlip(t.flipX, t.flipY);
@@ -1866,7 +2475,7 @@ export function createGardenscapesWorldScene(
 
     // Render all T-junction pieces
     tPlacements.forEach((t) => {
-      const tImg = this.add.image(t.cx, t.cy, 'path_t');
+      const tImg = this.add.image(t.cx, t.cy, tKey);
       tImg.setOrigin(0.5, 0.5);
       tImg.setDisplaySize(440 * t.scaleX, 440 * t.scaleY);
       tImg.setAngle(t.angle);
@@ -1874,11 +2483,16 @@ export function createGardenscapesWorldScene(
       this.worldContainer.add(tImg);
     });
 
-    // Render all 4-way cross pieces (using asymmetrical intersection origin)
+    // Render all 4-way cross pieces (using asymmetrical intersection origin for path_cross)
     crossPlacements.forEach((c) => {
-      const crossImg = this.add.image(c.cx, c.cy, 'path_cross');
-      crossImg.setOrigin(650 / 1022, 479 / 1024);
-      crossImg.setDisplaySize(1022 * c.scaleX, 1024 * c.scaleY);
+      const crossImg = this.add.image(c.cx, c.cy, crossKey);
+      if (isDeadFarmPath) {
+        crossImg.setOrigin(0.5, 0.5);
+        crossImg.setDisplaySize(440 * c.scaleX, 440 * c.scaleY);
+      } else {
+        crossImg.setOrigin(650 / 1022, 479 / 1024);
+        crossImg.setDisplaySize(1022 * c.scaleX, 1024 * c.scaleY);
+      }
       this.worldContainer.add(crossImg);
     });
   }
@@ -1915,7 +2529,7 @@ export function createGardenscapesWorldScene(
       lockedPlotImg.setDisplaySize(98, 66).setTint(0xa8a29e).setAlpha(0.85);
       container.add(lockedPlotImg);
 
-      const lockBadge = this.add.text(0, cropOffsetY - 30, '🔒 CLOSED OFF', {
+      const lockBadge = this.add.text(0, cropOffsetY - 30, 'CLOSED OFF', {
         fontFamily: '"Silkscreen", monospace',
         fontSize: '8.5px',
         color: '#fef3c7',
@@ -1930,8 +2544,8 @@ export function createGardenscapesWorldScene(
           x,
           y - 55,
           !hasFarmerRetired
-            ? '🔒 Closed! Talk to Farmer Barnaby to take over the farm first.'
-            : '🔒 Closed! Fix the farm grass (Water Usage Pledge) before accessing Prairie Wheat.'
+            ? 'Closed! Talk to Farmer Barnaby to take over the farm first.'
+            : 'Closed! Fix the farm grass (Water Usage Pledge) before accessing Prairie Wheat.'
         );
       };
 
@@ -1942,7 +2556,7 @@ export function createGardenscapesWorldScene(
         x,
         y + 46,
         cropName,
-        '🔒 Retire Farmer & Fix Grass',
+        'Retire Farmer & Fix Grass',
         155,
         28,
         '#fde68a',
@@ -1959,7 +2573,7 @@ export function createGardenscapesWorldScene(
       container.add(emptyPlotImg);
 
       if (hasSeedsInBag) {
-        const seedBadge = this.add.text(0, cropOffsetY - 30, '🌱 PLANT SEEDS', {
+        const seedBadge = this.add.text(0, cropOffsetY - 30, 'PLANT SEEDS', {
           fontFamily: '"Press Start 2P", monospace',
           fontSize: '7.5px',
           color: '#86efac',
@@ -1977,14 +2591,14 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.'
+            'Nothing seems to be growing... ask Farmer Barnaby what to do.'
           );
         }
       }, { parentContainer: container, glowRadius: 110 });
 
       this.worldContainer.add(container);
 
-      const subLabel = hasSeedsInBag ? '🌱 Click to Plant!' : '🕳️ Empty Plot';
+      const subLabel = hasSeedsInBag ? 'Click to Plant!' : 'Empty Plot';
       const subColor = hasSeedsInBag ? '#86efac' : '#cbd5e1';
       this.createVintageWoodenSign(
         x,
@@ -2002,7 +2616,7 @@ export function createGardenscapesWorldScene(
             this.spawnFloatingBubble(
               x,
               y - 55,
-              '🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.'
+              'Nothing seems to be growing... ask Farmer Barnaby what to do.'
             );
           }
         },
@@ -2020,30 +2634,34 @@ export function createGardenscapesWorldScene(
       return;
     }
 
-    // Real Image Sprite (Biome-specific Dead vs Baby Sprout vs Flourishing image) raised cleanly away from sign
-    const deadTextureKey = this.textures.exists(`crop_${biome}_dead`) ? `crop_${biome}_dead` : 'crop_dead';
-    let textureKey = deadTextureKey;
+    // Real Image Sprite (Empty Plot vs Baby Sprout vs Flourishing image) raised cleanly away from sign
+    let textureKey = 'crop_empty_plot';
     if (isBaby) {
       textureKey = 'crop_baby';
     } else if (isReadyToHarvest) {
       textureKey = this.textures.exists(`crop_${biome}_flourish`) ? `crop_${biome}_flourish` : 'crop_flourish';
     }
 
-    const cropImage = this.add.image(0, cropOffsetY, textureKey);
-    cropImage.setDisplaySize(100, 100);
+    const isEmptyPlot = textureKey === 'crop_empty_plot';
+    const cropImage = this.add.image(0, isEmptyPlot ? cropOffsetY + 4 : cropOffsetY, textureKey);
+    if (isEmptyPlot) {
+      cropImage.setDisplaySize(98, 66);
+    } else {
+      cropImage.setDisplaySize(100, 100);
+    }
 
     container.add(cropImage);
 
-    // Clickable Harm Factors & Yield Status badge above planted plot so players can inspect both harm factors anytime
+    // Clickable Harm Factors & Yield Status badge above planted plot
     const statusBadgeText = !isRestored
-      ? 'ⓘ 2 Harm Factors'
+      ? '2 Harm Factors (i)'
       : hasUpgrade
-      ? '✨ 2x Optimal Yield'
-      : '⚠ 1x Suboptimal (ⓘ)';
+      ? '2x Optimal Yield'
+      : '1x Suboptimal (i)';
     const statusBadgeBg = !isRestored ? '#7f1d1d' : hasUpgrade ? '#14532d' : '#78350f';
     const statusBadgeColor = !isRestored ? '#fecaca' : hasUpgrade ? '#86efac' : '#fde047';
     const harmBadge = this.add
-      .text(0, cropOffsetY - 46, statusBadgeText, {
+      .text(0, isEmptyPlot ? cropOffsetY - 32 : cropOffsetY - 46, statusBadgeText, {
         fontFamily: '"Silkscreen", monospace',
         fontSize: '7.5px',
         color: statusBadgeColor,
@@ -2055,8 +2673,37 @@ export function createGardenscapesWorldScene(
     this.makeClickableAndGlow(
       harmBadge,
       () => {
-        sounds.playClick();
-        bridge.stateRef.current.openCropModal(biome);
+        if (!isRestored) {
+          sounds.playClick();
+          this.spawnFloatingBubble(
+            x,
+            y - 55,
+            '2 harm factors: ask Farmer Barnaby in town!'
+          );
+        } else if (isWheatBlockedByDeadGrass) {
+          sounds.playBuzzer();
+          this.spawnFloatingBubble(
+            x,
+            y - 55,
+            'Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
+          );
+        } else if (!hasUpgrade) {
+          sounds.playClick();
+          this.spawnFloatingBubble(
+            x,
+            y - 55,
+            '1 harm factor: ask Farmer Barnaby in town!'
+          );
+        } else if (isBaby) {
+          sounds.playClick();
+          this.spawnFloatingBubble(
+            x,
+            y - 55,
+            'Not ripe yet!'
+          );
+        } else if (isReadyToHarvest) {
+          cropImage.emit('pointerdown');
+        }
       },
       { parentContainer: container, glowRadius: 55 }
     );
@@ -2086,21 +2733,21 @@ export function createGardenscapesWorldScene(
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🌱 Baby sprouts growing! Ask the retired Farmer in town.'
+          'Not ripe yet!'
         );
       } else if (isWheatBlockedByDeadGrass && isRestored) {
         sounds.playBuzzer();
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🌿 Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
+          'Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
         );
       } else {
         sounds.playClick();
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🥀 Won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about this crop.'
+          '2 harm factors: ask Farmer Barnaby in town!'
         );
       }
     }, { parentContainer: container, glowRadius: 130 });
@@ -2108,19 +2755,19 @@ export function createGardenscapesWorldScene(
     this.worldContainer.add(container);
 
     // Vintage wooden posted sign cleanly positioned below the raised crop
-    let subLabel = `⚠ ${crisisNotice}`;
+    let subLabel = `! ${crisisNotice}`;
     let subColor = '#fca5a5';
     if (isBaby) {
       const now = Date.now();
       const timeRemainingMs = currentPlot?.plantedAt ? Math.max(0, currentPlot.growDurationMs - (now - currentPlot.plantedAt)) : 0;
       const mins = Math.ceil(timeRemainingMs / 60000);
-      subLabel = `🌱 Baby Sprouts (${mins}m left)`;
+      subLabel = `Baby Sprouts (${mins}m left)`;
       subColor = '#fef08a';
     } else if (isReadyToHarvest) {
-      subLabel = hasUpgrade ? '✨ Harvest (2x Optimal!)' : '🌾 Harvest (1x Suboptimal)';
+      subLabel = hasUpgrade ? 'Harvest (2x Optimal!)' : 'Harvest (1x Suboptimal)';
       subColor = hasUpgrade ? '#86efac' : '#fde047';
     } else if (isWheatBlockedByDeadGrass && isRestored) {
-      subLabel = '🌿 Restore Farm Grass First';
+      subLabel = 'Restore Farm Grass First';
       subColor = '#fde047';
     }
     this.createVintageWoodenSign(
@@ -2139,14 +2786,21 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🌱 Baby sprouts growing! Ask the retired Farmer in town.'
+            'Not ripe yet!'
+          );
+        } else if (isWheatBlockedByDeadGrass && isRestored) {
+          sounds.playBuzzer();
+          this.spawnFloatingBubble(
+            x,
+            y - 55,
+            'Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
           );
         } else {
           sounds.playClick();
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🥀 Won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about this crop.'
+            '2 harm factors: ask Farmer Barnaby in town!'
           );
         }
       },
@@ -2165,7 +2819,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🌿 ELEMENTAL BIOME PORTALS (VISUAL STORYTELLING INDICATORS)
+  // ELEMENTAL BIOME PORTALS (VISUAL STORYTELLING INDICATORS)
   // Replaces wooden text signs with living environmental indicators:
   // 1. Lake: Wooden pier dock extending into blue water with swimming fish
   // 2. Arctic Tundra: Glacial ice sheet with fractures & frost sparkles
@@ -2174,25 +2828,33 @@ export function createGardenscapesWorldScene(
   // 5. Coral Reefs: Turquoise tidal lagoon with swaying sea anemone & bubbles
   // 6. Prairie Grasslands: Waving golden prairie grass with wild sunflowers
   // ===============================================================
-  private renderElementalBiomePortals() {
+  private renderElementalBiomePortals(isFarmRestored: boolean = true) {
     const w = this.canvasW;
     const isUnlocked = (b: FarmCropBiome) => bridge.stateRef.current.isBiomePathUnlocked(b);
-    this.createTownRoadPortal(60, 210);
-    if (isUnlocked('lake')) this.createLakeDockPortal(60, 420);
-    if (isUnlocked('forest')) this.createForestGrovePortal(190, 40);
-    if (isUnlocked('tundra')) this.createTundraIcePortal(w / 2, 38);
-    if (isUnlocked('grasslands')) this.createGrasslandsPrairiePortal(w - 65, 420);
-    if (isUnlocked('desert')) this.createDesertOasisPortal(w - 170, 705);
-    if (isUnlocked('reefs')) this.createReefsAnemonePortal(w / 2, 705);
+    const portalPathKey = isFarmRestored ? 'path_straight' : 'path_farm_dead';
+    const townPathScale = isFarmRestored ? 0.5 : 60 / 145;
+    const biomePathScale = isFarmRestored ? 0.55 : 60 / 145;
+    this.createTownRoadPortal(60, 210, portalPathKey, townPathScale);
+    if (isUnlocked('lake')) this.createLakeDockPortal(60, 420, portalPathKey, biomePathScale);
+    if (isUnlocked('forest')) this.createForestGrovePortal(190, 40, portalPathKey, biomePathScale);
+    if (isUnlocked('tundra')) this.createTundraIcePortal(w / 2, 38, portalPathKey, biomePathScale);
+    if (isUnlocked('grasslands')) this.createGrasslandsPrairiePortal(w - 65, 420, portalPathKey, biomePathScale);
+    if (isUnlocked('desert')) this.createDesertOasisPortal(w - 170, 705, portalPathKey, biomePathScale);
+    if (isUnlocked('reefs')) this.createReefsAnemonePortal(w / 2, 705, portalPathKey, biomePathScale);
   }
 
-  // 0. 🏘️ TOWN ROAD PORTAL (Paved cobblestone street path + wooden arrow sign leading to Honeybrook)
-  private createTownRoadPortal(x: number, y: number) {
+  // 0. TOWN ROAD PORTAL (Paved cobblestone street path + wooden arrow sign leading to Honeybrook)
+  private createTownRoadPortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.5
+  ) {
     const container = this.add.container(x, y);
 
     // Cobblestone path fading in from the western offscreen edge towards Honeybrook Town
-    const townTile = this.add.image(-20, 0, 'path_straight');
-    townTile.setScale(0.5).setCrop(352, 0, 320, 242);
+    const townTile = this.add.image(-20, 0, portalPathKey);
+    townTile.setScale(portalPathScale).setCrop(352, 0, 320, 242);
     townTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     container.add([townTile]);
@@ -2242,13 +2904,18 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 1. 🌊 LAKE DOCK (Fade-in lake water image path + wooden pier + swimming clownfish)
-  private createLakeDockPortal(x: number, y: number) {
+  // 1. LAKE DOCK (Fade-in lake water image path + wooden pier + swimming fish)
+  private createLakeDockPortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.55
+  ) {
     const container = this.add.container(x, y);
 
     // Real seamless lake path texture fading in from the western offscreen edge
-    const lakeTile = this.add.image(-20, 0, 'path_straight');
-    lakeTile.setScale(0.55).setCrop(366, 0, 291, 242);
+    const lakeTile = this.add.image(-20, 0, portalPathKey);
+    lakeTile.setScale(portalPathScale).setCrop(366, 0, 291, 242);
     lakeTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     // Shimmering water ripple expanding and fading
@@ -2282,8 +2949,8 @@ export function createGardenscapesWorldScene(
     const rope = this.add.rectangle(26, -20, 12, 4, 0xfde68a);
     dockElements.push(piling, rope);
 
-    // Real clownfish image sprite swimming beside the dock
-    const fish = this.add.image(-28, 22, 'nemo');
+    // Procedural freshwater fish sprite swimming beside the dock
+    const fish = this.add.image(-28, 22, 'fish');
     fish.setDisplaySize(28, 28);
     this.tweens.add({
       targets: fish,
@@ -2339,19 +3006,24 @@ export function createGardenscapesWorldScene(
       name: 'Lake Dock',
       x,
       y,
-      iconSprite: 'nemo',
+      iconSprite: 'fish',
       type: 'gate',
       targetBiome: 'lake',
     });
   }
 
-  // 2. 🌲 CLOUD FOREST TREES (Fade-in woodland path image + majestic tree sprites & mushroom)
-  private createForestGrovePortal(x: number, y: number) {
+  // 2. CLOUD FOREST TREES (Fade-in woodland path image + majestic tree sprites & mushroom)
+  private createForestGrovePortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.55
+  ) {
     const container = this.add.container(x, y);
 
     // Real seamless forest path texture fading in from northern offscreen edge
-    const forestTile = this.add.image(0, -10, 'path_straight');
-    forestTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    const forestTile = this.add.image(0, -10, portalPathKey);
+    forestTile.setScale(portalPathScale).setCrop(412, 0, 200, 242).setAngle(90);
     forestTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     // Two majestic woodland tree sprites flanking the trail exit
@@ -2417,13 +3089,18 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 3. ❄️ ARCTIC TUNDRA ICE (Fade-in snow path image + layered glacial ice PNG floes)
-  private createTundraIcePortal(x: number, y: number) {
+  // 3. ARCTIC TUNDRA ICE (Fade-in snow path image + layered glacial ice PNG floes)
+  private createTundraIcePortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.55
+  ) {
     const container = this.add.container(x, y);
 
     // Real seamless frozen tundra path texture fading in from the northern edge
-    const tundraTile = this.add.image(0, -10, 'path_straight');
-    tundraTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    const tundraTile = this.add.image(0, -10, portalPathKey);
+    tundraTile.setScale(portalPathScale).setCrop(412, 0, 200, 242).setAngle(90);
     tundraTile.setAlpha(1.0, 0.0, 1.0, 0.0);
 
     // Layered realistic glacial pack ice sprites using crisp PNGs
@@ -2471,13 +3148,18 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 4. 🌻 PRAIRIE GRASSLANDS (Fade-in prairie path image + tall grass sprite & butterfly)
-  private createGrasslandsPrairiePortal(x: number, y: number) {
+  // 4. PRAIRIE GRASSLANDS (Fade-in prairie path image + tall grass sprite & butterfly)
+  private createGrasslandsPrairiePortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.55
+  ) {
     const container = this.add.container(x, y);
 
     // Real seamless prairie grasslands path texture fading in from eastern edge
-    const grasslandsTile = this.add.image(20, 0, 'path_straight');
-    grasslandsTile.setScale(0.55).setCrop(366, 0, 291, 242);
+    const grasslandsTile = this.add.image(20, 0, portalPathKey);
+    grasslandsTile.setScale(portalPathScale).setCrop(366, 0, 291, 242);
     grasslandsTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
     // Real tall grass sprite waving in the breeze
@@ -2522,13 +3204,18 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 5. 🌵 DESERT OASIS (Fade-in desert sand path image + saguaro cactus sprite)
-  private createDesertOasisPortal(x: number, y: number) {
+  // 5. DESERT OASIS (Fade-in desert sand path image + saguaro cactus sprite)
+  private createDesertOasisPortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.55
+  ) {
     const container = this.add.container(x, y);
 
     // Real seamless desert sand path texture fading in from southern edge
-    const desertTile = this.add.image(0, 15, 'path_straight');
-    desertTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    const desertTile = this.add.image(0, 15, portalPathKey);
+    desertTile.setScale(portalPathScale).setCrop(412, 0, 200, 242).setAngle(90);
     desertTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
     // Real saguaro cactus sprite standing proud beside the sandy trail
@@ -2576,17 +3263,22 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 6. 🪸 CORAL REEFS ANEMONE (Fade-in reef ocean path image + marine life sprite & bubbles)
-  private createReefsAnemonePortal(x: number, y: number) {
+  // 6. CORAL REEFS ANEMONE (Fade-in reef ocean path image + marine life sprite & bubbles)
+  private createReefsAnemonePortal(
+    x: number,
+    y: number,
+    portalPathKey: string = 'path_straight',
+    portalPathScale: number = 0.55
+  ) {
     const container = this.add.container(x, y);
 
     // Real seamless turquoise coral reef path texture fading in from southern edge
-    const reefsTile = this.add.image(0, 15, 'path_straight');
-    reefsTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
+    const reefsTile = this.add.image(0, 15, portalPathKey);
+    reefsTile.setScale(portalPathScale).setCrop(412, 0, 200, 242).setAngle(90);
     reefsTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
-    // Real marine life sprite swimming in the translucent tidal water
-    const creature = this.add.image(16, 6, 'nemo');
+    // Reef fish sprite swimming in the translucent tidal water
+    const creature = this.add.image(16, 6, 'pip');
     creature.setDisplaySize(28, 28);
     this.tweens.add({
       targets: creature,
@@ -2639,7 +3331,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 7. 🏡 FARM RETURN GATEWAY (Clear gateway back to Bayer Farm)
+  // 7. FARM RETURN GATEWAY (Clear gateway back to Bayer Farm)
   private createFarmReturnPortal(x: number, y: number) {
     const container = this.add.container(x, y);
 
@@ -2663,9 +3355,9 @@ export function createGardenscapesWorldScene(
     const sprout2 = this.add.ellipse(20, 16, 5, 9, 0x22c55e).setRotation(-0.4);
     const sprout3 = this.add.ellipse(0, -23, 4, 8, 0x86efac).setRotation(0.2);
 
-    // 5. Single clear illuminated wooden plaque sign "🏡 TO FARM"
+    // 5. Single clear illuminated wooden plaque sign "TO FARM"
     const signBg = this.add.rectangle(0, -31, 98, 20, 0x3e1a06).setStrokeStyle(2, 0xfde68a);
-    const signText = this.add.text(0, -31, '🏡 TO FARM', {
+    const signText = this.add.text(0, -31, 'TO FARM', {
       fontFamily: 'Press Start 2P, monospace',
       fontSize: '8px',
       color: '#fef08a',
@@ -2707,7 +3399,7 @@ export function createGardenscapesWorldScene(
 
     this.currentHotspots.push({
       id: 'gate_clearing',
-      name: '🏡 Return to Bayer Farm',
+      name: 'Return to Bayer Farm',
       x,
       y,
       iconSprite: 'npc_bldg_1',
@@ -2717,7 +3409,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🗺️ FULL-WIDTH BIOME ROOMS (SCREEN-WIDE HIGH-RES IMAGES)
+  // FULL-WIDTH BIOME ROOMS (SCREEN-WIDE HIGH-RES IMAGES)
   // ===============================================================
   private buildMaximalistBiomeRoom(biome: BiomeId, isRestored: boolean) {
     const w = this.canvasW;
@@ -2841,7 +3533,7 @@ export function createGardenscapesWorldScene(
     if (!qInfo || !qInfo.action) return;
 
     const triggerAction = () => {
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
+      if (this.isMovementBlockedByPopup()) return;
       sounds.playClick();
       bridge.stateRef.current.openQuestModal(qInfo.action);
     };
@@ -2883,7 +3575,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🌊 DYNAMIC WATER & FOREST ENVIRONMENTAL EFFECTS
+  // DYNAMIC WATER & FOREST ENVIRONMENTAL EFFECTS
   // ===============================================================
   private createDynamicLakeWater(isRestored: boolean) {
     // 1. Glistening horizontal surface water ripples
@@ -3313,14 +4005,14 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🐣 MINIATURE BIOME EASTER EGGS (UNLOCKED AFTER ENVIRONMENT HEALED)
+  // MINIATURE BIOME EASTER EGGS (UNLOCKED AFTER ENVIRONMENT HEALED)
   // ===============================================================
 
-  // 🏡 BAYER FARM EASTER EGGS (Bouncy mushroom, season-changing orchard trees, fluttering butterflies)
+  // BAYER FARM EASTER EGGS (Bouncy mushroom, season-changing orchard trees, fluttering butterflies)
   private spawnFarmEasterEggs(orchardTrees: Phaser.GameObjects.Image[]) {
     const w = this.canvasW;
 
-    // 1. 🍄 Bouncy Mushroom on the northern corner of the central plaza
+    // 1. Bouncy Mushroom on the northern corner of the central plaza
     const mx = w / 2 - 110;
     const my = 365;
 
@@ -3354,7 +4046,7 @@ export function createGardenscapesWorldScene(
     this.easterEggsContainer.add(mContainer);
     this.mushroomObj = mContainer;
 
-    // 2. 🌲 Interactive Orchard Trees (Change seasons Summer <-> Autumn on click)
+    // 2. Interactive Orchard Trees (Change seasons Summer <-> Autumn on click)
     orchardTrees.forEach((tSprite) => {
       const treeData = {
         container: tSprite,
@@ -3371,7 +4063,7 @@ export function createGardenscapesWorldScene(
       });
     });
 
-    // 3. 🦋 Tall Grass Patch in Farm Meadow (Butterflies swarm only when walked through)
+    // 3. Tall Grass Patch in Farm Meadow (Butterflies swarm only when walked through)
     const gx = w / 2 + 110;
     const gy = 365;
 
@@ -3401,7 +4093,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 1. 🍄 FOREST EASTER EGGS: Bouncy mushroom in corner of path & season-changing trees
+  // 1. FOREST EASTER EGGS: Bouncy mushroom in corner of path & season-changing trees
   private spawnForestEasterEggs() {
     const w = this.canvasW;
 
@@ -3594,7 +4286,7 @@ export function createGardenscapesWorldScene(
     }
   }
 
-  // 2. ❄️ TUNDRA EASTER EGG: Patch of ice on less-used path that the sprite can slide on
+  // 2. TUNDRA EASTER EGG: Patch of ice on less-used path that the sprite can slide on
   private spawnTundraEasterEggs() {
     const w = this.canvasW;
 
@@ -3656,7 +4348,7 @@ export function createGardenscapesWorldScene(
     }
   }
 
-  // 🥶 Farmer shivers from the biting cold before exhaling frosty breath
+  // Farmer shivers from the biting cold before exhaling frosty breath
   private triggerFarmerColdShiverAndBreath() {
     if (!this.player || !this.playerSprite || this.currentRoomId !== 'tundra' || this.isShivering) return;
 
@@ -3689,7 +4381,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // ❄️ Visible farmer's breath in the freezing Arctic Tundra
+  // Visible farmer's breath in the freezing Arctic Tundra
   private spawnFarmerBreath() {
     if (!this.player || !this.playerSprite || this.currentRoomId !== 'tundra') return;
 
@@ -3729,7 +4421,7 @@ export function createGardenscapesWorldScene(
     }
   }
 
-  // 3. 🦋 GRASSLANDS EASTER EGG: Patch of grass with butterflies that fly up and away
+  // 3. GRASSLANDS EASTER EGG: Patch of grass with butterflies that fly up and away
   private spawnGrasslandsEasterEggs() {
     const w = this.canvasW;
 
@@ -3830,7 +4522,7 @@ export function createGardenscapesWorldScene(
     // Resting butterflies remain hidden; butterflies only appear in swarm when user walks through grass
   }
 
-  // 4. 🌵 DESERT EASTER EGG: Cacti that wave (two arms; one arm moves as if waving)
+  // 4. DESERT EASTER EGG: Cacti that wave (two arms; one arm moves as if waving)
   private spawnDesertEasterEggs() {
     const w = this.canvasW;
 
@@ -3876,7 +4568,7 @@ export function createGardenscapesWorldScene(
         waveTween.setTimeScale(2.5);
         this.time.delayedCall(1600, () => waveTween.setTimeScale(1.0));
 
-        this.spawnFloatingBubble(pos.x, pos.y - 48, '🌵 👋 Howdy!');
+        this.spawnFloatingBubble(pos.x, pos.y - 48, 'Howdy!');
       };
 
       // Clickable & glows on hover
@@ -3887,7 +4579,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 5. 🐠 REEF EASTER EGG: Marlin (and reunited Nemo) in their sea anemone
+  // 5. REEF EASTER EGG: Koa (and reunited Pip) in their sea anemone
   private spawnReefEasterEggs() {
     const w = this.canvasW;
 
@@ -3922,100 +4614,98 @@ export function createGardenscapesWorldScene(
     }
     this.easterEggsContainer.add(anemoneContainer);
 
-    // Marlin (adult clownfish) container
-    const marlinContainer = this.add.container(reefX, reefY);
-    marlinContainer.setDepth(25);
+    // Koa (adult reef damselfish) container
+    const koaContainer = this.add.container(reefX, reefY);
+    koaContainer.setDepth(25);
 
-    const marlinSprite = this.add.image(0, 0, 'marlin');
-    marlinSprite.setDisplaySize(62, 62);
-    marlinSprite.setOrigin(0.5, 0.5);
-    marlinContainer.add(marlinSprite);
+    const koaSprite = this.add.image(0, 0, 'koa');
+    koaSprite.setDisplaySize(62, 62);
+    koaSprite.setOrigin(0.5, 0.5);
+    koaContainer.add(koaSprite);
 
-    // Reunited Nemo if guided home!
-    let nemoSprite: Phaser.GameObjects.Image | null = null;
-    if (bridge.stateRef.current.isNemoGuidedHome) {
-      nemoSprite = this.add.image(-28, -14, 'nemo');
-      nemoSprite.setDisplaySize(42, 42);
-      nemoSprite.setOrigin(0.5, 0.5);
-      nemoSprite.setData('baseScale', nemoSprite.scaleX);
-      marlinContainer.add(nemoSprite);
+    // Reunited Pip if guided home!
+    let pipSprite: Phaser.GameObjects.Image | null = null;
+    if (bridge.stateRef.current.isPipGuidedHome) {
+      pipSprite = this.add.image(-28, -14, 'pip');
+      pipSprite.setDisplaySize(42, 42);
+      pipSprite.setOrigin(0.5, 0.5);
+      pipSprite.setData('baseScale', pipSprite.scaleX);
+      koaContainer.add(pipSprite);
     }
 
-    this.easterEggsContainer.add(marlinContainer);
+    this.easterEggsContainer.add(koaContainer);
 
     const reefFishData = {
-      container: marlinContainer,
-      sprite: marlinSprite,
-      nemoSprite: nemoSprite,
+      container: koaContainer,
+      rippleContainer: null,
+      sprite: koaSprite,
+      pipSprite,
       baseX: reefX,
       baseY: reefY,
       isSpinning: false,
     };
-    this.nemoObj = reefFishData as any;
+    this.pipObj = reefFishData;
 
     const onReefFishClick = (pointer: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
       event?.stopPropagation?.();
       pointer.event?.stopPropagation?.();
       this.ignorePathClickUntil = this.time.now + 250;
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
+      if (this.isMovementBlockedByPopup()) return;
 
-      if (bridge.stateRef.current.isNemoGuidedHome) {
+      if (bridge.stateRef.current.isPipGuidedHome) {
         // Reunited loop-de-loop spin!
-        this.triggerNemoLoop(reefFishData as any);
+        this.triggerPipLoop(reefFishData);
         this.showSpeechBubble(
-          marlinContainer.x,
-          marlinContainer.y - 56,
+          koaContainer.x,
+          koaContainer.y - 56,
           [
-            { text: 'Marlin: "Thank you for bringing Nemo home!"', color: '#fed7aa' },
-            { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
+            { text: 'Koa: "Thank you for bringing Pip home!"', color: '#e9d5ff' },
+            { text: 'Pip: "Home sweet reef!"', color: '#fde68a', italic: true },
           ],
           3800,
-          marlinContainer,
+          koaContainer,
           -56
         );
       } else {
-        // User interacts with Marlin first:
-        // "If a user interacts with Marlin first, the text should say 'I'm searching for my son, have you seen him?'"
         sounds.playBubble();
-        bridge.stateRef.current.setHasInteractedWithMarlin(true);
+        bridge.stateRef.current.setHasInteractedWithKoa(true);
 
         this.showSpeechBubble(
-          marlinContainer.x,
-          marlinContainer.y - 56,
+          koaContainer.x,
+          koaContainer.y - 56,
           [
-            { text: 'Marlin: "I\'m searching for my son, have you seen him?"', color: '#fed7aa' },
+            { text: 'Koa: "I\'m searching for my son Pip, have you seen him?"', color: '#e9d5ff' },
           ],
           3800,
-          marlinContainer,
+          koaContainer,
           -56
         );
 
-        // Little squish relative to Marlin's on-screen size (scale 1 would be his full image size)
-        const marlinBase = marlinSprite.scaleX;
+        const koaBase = koaSprite.scaleX;
         this.tweens.add({
-          targets: marlinSprite,
-          scaleX: { from: marlinBase, to: marlinBase * 1.15 },
-          scaleY: { from: marlinBase, to: marlinBase * 0.9 },
+          targets: koaSprite,
+          scaleX: { from: koaBase, to: koaBase * 1.15 },
+          scaleY: { from: koaBase, to: koaBase * 0.9 },
           yoyo: true,
           duration: 250,
         });
       }
     };
 
-    marlinSprite.setInteractive({ useHandCursor: true });
-    marlinSprite.on('pointerdown', onReefFishClick);
-    if (nemoSprite) {
-      nemoSprite.setInteractive({ useHandCursor: true });
-      nemoSprite.on('pointerdown', onReefFishClick);
+    koaSprite.setInteractive({ useHandCursor: true });
+    koaSprite.on('pointerdown', onReefFishClick);
+    if (pipSprite) {
+      pipSprite.setInteractive({ useHandCursor: true });
+      pipSprite.on('pointerdown', onReefFishClick);
     }
 
-    // Floating interaction indicator when nearby Marlin (no popup at the bottom)
+    // Floating interaction indicator when nearby Koa
     const hoverContainer = this.add.container(reefX, reefY - 48);
     hoverContainer.setDepth(26);
     hoverContainer.setAlpha(0);
 
     const crispFont = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-    const hoverText = this.add.text(0, 0, '💬 Tap to interact', {
+    const hoverText = this.add.text(0, 0, 'Tap to interact', {
       fontSize: '10px',
       fontStyle: 'bold',
       fontFamily: crispFont,
@@ -4033,15 +4723,15 @@ export function createGardenscapesWorldScene(
 
     hoverContainer.add([hoverBg, hoverText]);
     this.easterEggsContainer.add(hoverContainer);
-    this.marlinHoverPrompt = hoverContainer;
+    this.koaHoverPrompt = hoverContainer;
 
     hoverBg.setInteractive({ useHandCursor: true });
     hoverBg.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
       event?.stopPropagation?.();
       pointer.event?.stopPropagation?.();
       this.ignorePathClickUntil = this.time.now + 250;
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
-      this.triggerMarlinInteract();
+      if (this.isMovementBlockedByPopup()) return;
+      this.triggerKoaInteract();
     });
 
     this.tweens.add({
@@ -4054,17 +4744,14 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 6. 🌊 LAKE EASTER EGGS: Nemo lost in freshwater pond (triggers modal)
-  // Note: Butterflies, tall grass, and trees have been removed as lake is an aquatic habitat!
+  // 6. LAKE EASTER EGGS: Pip lost in freshwater pond (triggers modal after talking to Koa)
   private spawnLakeEasterEggs() {
-    // Northeast pond water coordinates: center (1140, 245) directly in deep blue water right beside the dock
-    const nemoX = 1140;
-    const nemoY = 245;
+    const pipX = 1140;
+    const pipY = 245;
 
-    if (!bridge.stateRef.current.isNemoGuidedHome) {
-      // 1. 🐠 Nemo is lost swimming in the northeast pond water right beside the dock!
-      // Layered aquatic ripples under Nemo in the pond
-      const rippleContainer = this.add.container(nemoX, nemoY + 18);
+    if (!bridge.stateRef.current.isPipGuidedHome) {
+      // Layered aquatic ripples under Pip in the pond
+      const rippleContainer = this.add.container(pipX, pipY + 18);
       rippleContainer.setDepth(14);
       const waterRipple1 = this.add.ellipse(0, 0, 56, 24, 0x38bdf8, 0.45);
       const waterRipple2 = this.add.ellipse(0, 0, 38, 16, 0xbae6fd, 0.35);
@@ -4089,65 +4776,59 @@ export function createGardenscapesWorldScene(
       rippleContainer.add([waterRipple1, waterRipple2]);
       this.easterEggsContainer.add(rippleContainer);
 
-      const nemoContainer = this.add.container(nemoX, nemoY);
-      nemoContainer.setDepth(25);
+      const pipContainer = this.add.container(pipX, pipY);
+      pipContainer.setDepth(25);
 
-      const nemoSprite = this.add.image(0, 0, 'nemo');
-      nemoSprite.setDisplaySize(54, 54);
-      nemoSprite.setOrigin(0.5, 0.5);
-      nemoSprite.setData('baseScale', nemoSprite.scaleX);
+      const pipSprite = this.add.image(0, 0, 'pip');
+      pipSprite.setDisplaySize(54, 54);
+      pipSprite.setOrigin(0.5, 0.5);
+      pipSprite.setData('baseScale', pipSprite.scaleX);
 
-      nemoContainer.add(nemoSprite);
-      this.easterEggsContainer.add(nemoContainer);
+      pipContainer.add(pipSprite);
+      this.easterEggsContainer.add(pipContainer);
 
-      const onNemoInteract = (pointer?: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
+      const lakePipData = {
+        container: pipContainer,
+        rippleContainer,
+        sprite: pipSprite,
+        pipSprite: null,
+        baseX: pipX,
+        baseY: pipY,
+        isSpinning: false,
+      };
+      this.pipObj = lakePipData;
+
+      const onPipInteract = (pointer?: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
         event?.stopPropagation?.();
         pointer?.event?.stopPropagation?.();
         this.ignorePathClickUntil = this.time.now + 250;
-        if (bridge.stateRef.current.isAnyPopupOpen) return;
+        if (this.isMovementBlockedByPopup()) return;
         sounds.playBubble();
-        this.growNemo(nemoSprite);
+        this.growPip(pipSprite);
 
-        // If user interacts with nemo first (has NOT spoken to Marlin yet):
-        if (!bridge.stateRef.current.hasInteractedWithMarlin) {
-          // Popup and direct home button should NOT be available!
-          // There should just be text:
-          // "what's nemo doing here?" and nemo should just say "just keep swimming"
+        if (!bridge.stateRef.current.hasInteractedWithKoa) {
+          this.triggerPipLoop(lakePipData);
           this.showSpeechBubble(
-            nemoContainer.x,
-            nemoContainer.y - 45,
+            pipContainer.x,
+            pipContainer.y - 45,
             [
-              { text: "What's Nemo doing here?", color: '#bae6fd' },
-              { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
+              { text: "What's Pip doing here?", color: '#bae6fd' },
+              { text: 'Pip: "Splash and swim, round the bend!"', color: '#fde68a', italic: true },
             ],
             3800,
-            nemoContainer,
+            pipContainer,
             -45
           );
         } else {
-          // User has interacted with Marlin!
-          // Now the popup modal and "Direct Nemo Home to Coral Reefs" button are available:
-          bridge.stateRef.current.openNemoModal();
+          bridge.stateRef.current.openPipModal();
         }
       };
 
-      nemoSprite.setInteractive({ useHandCursor: true });
-      nemoSprite.on('pointerdown', onNemoInteract);
-
-      // Register nemoObj so update loop generates swimming path & bubbles in pond
-      const lakeNemoData = {
-        container: nemoContainer,
-        sprite: nemoSprite,
-        nemoSprite: null,
-        baseX: nemoX,
-        baseY: nemoY,
-        isSpinning: false,
-      };
-      this.nemoObj = lakeNemoData as any;
+      pipSprite.setInteractive({ useHandCursor: true });
+      pipSprite.on('pointerdown', onPipInteract);
     } else {
-      // Nemo has been safely guided home to Coral Reef!
-      // Serene freshwater water lily on the lake pond surface (no sign)
-      const lilyContainer = this.add.container(nemoX, nemoY);
+      // Pip has been safely guided home to Coral Reef!
+      const lilyContainer = this.add.container(pipX, pipY);
       lilyContainer.setDepth(15);
       const pad = this.add.ellipse(0, 0, 48, 22, 0x15803d, 0.85);
       const flower = this.add.circle(6, -4, 6, 0xf472b6, 0.9);
@@ -4157,31 +4838,29 @@ export function createGardenscapesWorldScene(
     }
   }
 
-  private triggerNemoLoop(nemoData: {
+  private triggerPipLoop(pipData: {
     container: Phaser.GameObjects.Container;
     sprite: Phaser.GameObjects.Image;
-    nemoSprite?: Phaser.GameObjects.Image | null;
+    pipSprite?: Phaser.GameObjects.Image | null;
     baseX: number;
     baseY: number;
     isSpinning: boolean;
   }) {
-    if (nemoData.isSpinning) return;
-    nemoData.isSpinning = true;
+    if (pipData.isSpinning) return;
+    pipData.isSpinning = true;
     sounds.playBubble();
 
     // Burst bubbles
     for (let i = 0; i < 7; i++) {
-      this.spawnReefBubble(
-        nemoData.container.x + Phaser.Math.Between(-18, 18),
-        nemoData.container.y + Phaser.Math.Between(-12, 12)
+      this.spawnWaterBubble(
+        pipData.container.x + Phaser.Math.Between(-18, 18),
+        pipData.container.y + Phaser.Math.Between(-12, 12)
       );
     }
 
-    // 360 loop-de-loop spin. Sizes are left alone here: these sprites are drawn smaller than
-    // their image, so forcing scale 1 used to blow them up to full image size.
-    const targets = [nemoData.sprite];
-    if (nemoData.nemoSprite) targets.push(nemoData.nemoSprite);
-    if (nemoData.nemoSprite) this.growNemo(nemoData.nemoSprite);
+    const targets = [pipData.sprite];
+    if (pipData.pipSprite) targets.push(pipData.pipSprite);
+    if (pipData.pipSprite) this.growPip(pipData.pipSprite);
 
     this.tweens.add({
       targets,
@@ -4189,21 +4868,19 @@ export function createGardenscapesWorldScene(
       duration: 650,
       ease: 'Cubic.easeInOut',
       onComplete: () => {
-        nemoData.sprite.angle = 0;
-        if (nemoData.nemoSprite) nemoData.nemoSprite.angle = 0;
-        nemoData.isSpinning = false;
+        pipData.sprite.angle = 0;
+        if (pipData.pipSprite) pipData.pipSprite.angle = 0;
+        pipData.isSpinning = false;
       },
     });
   }
 
-  // Nemo grows a little when clicked (relative to his normal on-screen size),
-  // then shrinks back after 5 seconds. Clicking again restarts the 5 seconds.
-  private growNemo(sprite: Phaser.GameObjects.Image) {
-    const NEMO_GROW = 1.35;
+  private growPip(sprite: Phaser.GameObjects.Image) {
+    const PIP_GROW = 1.35;
     const base = (sprite.getData('baseScale') as number | undefined) ?? sprite.scaleX;
     sprite.setData('baseScale', base);
     (sprite.getData('shrinkTimer') as Phaser.Time.TimerEvent | undefined)?.remove();
-    this.tweens.add({ targets: sprite, scale: base * NEMO_GROW, duration: 250, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: sprite, scale: base * PIP_GROW, duration: 250, ease: 'Back.easeOut' });
     sprite.setData(
       'shrinkTimer',
       this.time.delayedCall(5000, () => {
@@ -4213,43 +4890,44 @@ export function createGardenscapesWorldScene(
     );
   }
 
-  public triggerNemoInteract() {
-    if (this.currentRoomId !== 'lake' || bridge.stateRef.current.isNemoGuidedHome) return;
-    const nemoX = 1140;
-    const nemoY = 245;
+  public triggerPipInteract() {
+    if (this.currentRoomId !== 'lake' || bridge.stateRef.current.isPipGuidedHome) return;
+    const pipX = 1140;
+    const pipY = 245;
     sounds.playBubble();
 
-    if (!bridge.stateRef.current.hasInteractedWithMarlin) {
-      this.showSpeechBubble(nemoX, nemoY - 45, [
-        { text: "What's Nemo doing here?", color: '#bae6fd' },
-        { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
+    if (!bridge.stateRef.current.hasInteractedWithKoa) {
+      if (this.pipObj) this.triggerPipLoop(this.pipObj);
+      this.showSpeechBubble(pipX, pipY - 45, [
+        { text: "What's Pip doing here?", color: '#bae6fd' },
+        { text: 'Pip: "Splash and swim, round the bend!"', color: '#fde68a', italic: true },
       ]);
     } else {
-      bridge.stateRef.current.openNemoModal();
+      bridge.stateRef.current.openPipModal();
     }
   }
 
-  public triggerMarlinInteract() {
+  public triggerKoaInteract() {
     if (this.currentRoomId !== 'reefs') return;
     const reefX = this.canvasW / 2 + 250;
     const reefY = 270;
 
-    if (bridge.stateRef.current.isNemoGuidedHome) {
-      if (this.nemoObj) this.triggerNemoLoop(this.nemoObj as any);
+    if (bridge.stateRef.current.isPipGuidedHome) {
+      if (this.pipObj) this.triggerPipLoop(this.pipObj);
       this.showSpeechBubble(reefX, reefY - 56, [
-        { text: 'Marlin: "Thank you for bringing Nemo home!"', color: '#fed7aa' },
-        { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
+        { text: 'Koa: "Thank you for bringing Pip home!"', color: '#e9d5ff' },
+        { text: 'Pip: "Home sweet reef!"', color: '#fde68a', italic: true },
       ]);
     } else {
       sounds.playBubble();
-      bridge.stateRef.current.setHasInteractedWithMarlin(true);
+      bridge.stateRef.current.setHasInteractedWithKoa(true);
       this.showSpeechBubble(reefX, reefY - 56, [
-        { text: 'Marlin: "I\'m searching for my son, have you seen him?"', color: '#fed7aa' },
+        { text: 'Koa: "I\'m searching for my son Pip, have you seen him?"', color: '#e9d5ff' },
       ]);
     }
   }
 
-  private spawnReefBubble(x: number, y: number) {
+  private spawnWaterBubble(x: number, y: number) {
     const bubble = this.add.circle(x, y, Phaser.Math.Between(3, 6), 0xbae6fd, 0.85)
       .setStrokeStyle(1, 0xffffff, 0.9);
     bubble.setDepth(55);
@@ -4502,6 +5180,20 @@ export function createGardenscapesWorldScene(
     this.retiredFarmerFloatTweens = [];
   }
 
+  private syncGrandmaSpriteTexture() {
+    if (!this.grandmaPersonSprite || !this.grandmaPersonSprite.scene) return;
+    const s = bridge.stateRef.current;
+    const isTalkingAboutBarnaby =
+      s.activeTownBuilding === 'grandma' &&
+      isGrandmaTalkingAboutBarnaby(s.isGrandmaBarnabyMode, s.grandmaDialogStep);
+    const shouldBlush = this.isGrandmaTalkingToBarnaby || isTalkingAboutBarnaby;
+    const desiredKey = shouldBlush ? 'person_grandma_blush' : 'person_grandma';
+    if (this.grandmaPersonSprite.texture.key !== desiredKey) {
+      this.grandmaPersonSprite.setTexture(desiredKey);
+      this.grandmaPersonSprite.setDisplaySize(38, 76).setOrigin(0.5, 1.0);
+    }
+  }
+
   public triggerFarmerVisitGrandma() {
     if (this.currentRoomId !== 'town' || !this.retiredFarmerSprite || this.isFarmerVisitingGrandma) {
       return;
@@ -4510,7 +5202,7 @@ export function createGardenscapesWorldScene(
     this.stopRetiredFarmerFloat();
 
     const farmer = this.retiredFarmerSprite;
-    const targetX = this.grandmaPorchPos.x - 44;
+    const targetX = this.grandmaPorchPos.x + 44;
     const targetY = this.grandmaPorchPos.y + 4;
 
     farmer.setTexture('old_farmer');
@@ -4536,6 +5228,8 @@ export function createGardenscapesWorldScene(
         if (!farmer.scene) return;
         walkBob.stop();
         farmer.setAngle(0);
+        this.isGrandmaTalkingToBarnaby = true;
+        this.syncGrandmaSpriteTexture();
 
         // Beat 1: Barnaby greets Grandma Evelyn
         this.showSpeechBubble(
@@ -4548,7 +5242,7 @@ export function createGardenscapesWorldScene(
           2500
         );
 
-        // Beat 2: Grandma Evelyn responds + floating cookie/heart
+        // Beat 2: Grandma Evelyn responds
         const t2 = this.time.delayedCall(2600, () => {
           if (!farmer.scene || this.currentRoomId !== 'town') return;
           this.showSpeechBubble(
@@ -4560,21 +5254,6 @@ export function createGardenscapesWorldScene(
             ],
             2600
           );
-          const treatPop = this.add.text(
-            (targetX + this.grandmaPorchPos.x) / 2,
-            targetY - 54,
-            '🍪❤️',
-            { fontSize: '18px' }
-          ).setOrigin(0.5);
-          this.worldContainer.add(treatPop);
-          this.tweens.add({
-            targets: treatPop,
-            y: treatPop.y - 28,
-            alpha: 0,
-            duration: 1800,
-            ease: 'Sine.easeOut',
-            onComplete: () => treatPop.destroy(),
-          });
         });
         this.roomTimers.push(t2);
 
@@ -4595,6 +5274,8 @@ export function createGardenscapesWorldScene(
 
         // Beat 4: Barnaby walks back to the pool and resumes lounging
         const t4 = this.time.delayedCall(7700, () => {
+          this.isGrandmaTalkingToBarnaby = false;
+          this.syncGrandmaSpriteTexture();
           if (!farmer.scene || this.currentRoomId !== 'town') return;
           walkBob = this.tweens.add({
             targets: farmer,
@@ -4628,7 +5309,14 @@ export function createGardenscapesWorldScene(
   }
 
   update(time: number, delta: number) {
+    const perfNow = typeof performance !== 'undefined' ? performance.now() : time;
+    const rawElapsedSec =
+      this.lastUpdatePerfTime > 0 ? (perfNow - this.lastUpdatePerfTime) / 1000 : (delta || 16.67) / 1000;
+    this.lastUpdatePerfTime = perfNow;
+
     if (this.isTransitioning) return;
+
+    this.syncGrandmaSpriteTexture();
 
     // Freeze all player movement whenever any modal, overlay, or speech bubble pop-up is open
     if (this.isMovementBlockedByPopup()) {
@@ -4639,6 +5327,11 @@ export function createGardenscapesWorldScene(
       }
       if (this.playerSprite && !this.mushroomJumpTween && !this.isShivering) {
         this.playerSprite.angle = 0;
+      }
+      for (const npc of this.activeTownNpcs) {
+        if (npc.sprite && npc.sprite.scene) {
+          npc.sprite.angle = 0;
+        }
       }
       if (this.currentSpeechBubble && this.speechBubbleFollowTarget) {
         this.currentSpeechBubble.x = this.speechBubbleFollowTarget.x;
@@ -4695,7 +5388,8 @@ export function createGardenscapesWorldScene(
       if (this.cursors.down?.isDown) vy += 1;
     }
 
-    const dt = delta ? Math.min(delta / 1000, 0.05) : 0.016;
+    // Use unsmoothed wall-clock elapsed time so Phaser's focus cooldown / delta smoothing never slows initial movement
+    const dt = rawElapsedSec > 0 ? Math.min(rawElapsedSec, 0.12) : 0.016;
 
     // Check if sprite is on Tundra Glacial Ice Patch
     const isOnIce =
@@ -4809,9 +5503,84 @@ export function createGardenscapesWorldScene(
     if (newX !== prevX || newY !== prevY) {
       this.player.setPosition(newX, newY);
     }
+    if (this.currentRoomId === 'town') {
+      this.player.setDepth(42 + (newY / this.canvasH) * 10);
+      this.updateTownWalkingNpcs(time, dt);
+    } else if (this.player.depth !== 50) {
+      this.player.setDepth(50);
+    }
     if (this.playerBody) {
       this.playerBody.reset(newX, newY);
       this.playerBody.setVelocity(0, 0);
+    }
+
+    // Dismiss non-blocking in-world conversation overlays (e.g. finished multi-part dialogue with no buttons)
+    // once the player walks away from the speaker.
+    const worldState = bridge.stateRef.current;
+    let nonBlockingNpcKey: string | null = null;
+    let npcSpeakerPos: { x: number; y: number } | null = null;
+    if (!worldState.isMovementBlocked) {
+      if (this.currentRoomId === 'town' && worldState.activeTownBuilding === 'grandma') {
+        nonBlockingNpcKey = 'grandma';
+        npcSpeakerPos = this.grandmaPersonSprite
+          ? { x: this.grandmaPersonSprite.x, y: this.grandmaPersonSprite.y }
+          : this.grandmaPorchPos;
+      } else if (
+        this.currentRoomId === 'clearing' &&
+        worldState.isFarmerIntroOpen &&
+        this.retiringFarmerSprite
+      ) {
+        nonBlockingNpcKey = 'farmer_intro';
+        npcSpeakerPos = { x: this.retiringFarmerSprite.x, y: this.retiringFarmerSprite.y };
+      }
+    }
+
+    if (nonBlockingNpcKey && npcSpeakerPos) {
+      const distToSpeaker = Phaser.Math.Distance.Between(
+        this.player.x,
+        this.player.y,
+        npcSpeakerPos.x,
+        npcSpeakerPos.y
+      );
+      if (
+        !this.nonBlockingOverlayWalkTracker ||
+        this.nonBlockingOverlayWalkTracker.key !== nonBlockingNpcKey
+      ) {
+        this.nonBlockingOverlayWalkTracker = {
+          key: nonBlockingNpcKey,
+          startPlayerX: this.player.x,
+          startPlayerY: this.player.y,
+          initialDist: distToSpeaker,
+          minDist: distToSpeaker,
+        };
+      } else {
+        this.nonBlockingOverlayWalkTracker.minDist = Math.min(
+          this.nonBlockingOverlayWalkTracker.minDist,
+          distToSpeaker
+        );
+        const distFromStart = Phaser.Math.Distance.Between(
+          this.player.x,
+          this.player.y,
+          this.nonBlockingOverlayWalkTracker.startPlayerX,
+          this.nonBlockingOverlayWalkTracker.startPlayerY
+        );
+        if (
+          isMoving &&
+          distToSpeaker > 140 &&
+          (distToSpeaker > this.nonBlockingOverlayWalkTracker.minDist + 40 ||
+            (distFromStart > 75 &&
+              distToSpeaker >= this.nonBlockingOverlayWalkTracker.initialDist - 5))
+        ) {
+          this.nonBlockingOverlayWalkTracker = null;
+          if (nonBlockingNpcKey === 'grandma') {
+            worldState.closeTownBuilding();
+          } else if (nonBlockingNpcKey === 'farmer_intro') {
+            worldState.closeFarmerIntroModal();
+          }
+        }
+      }
+    } else {
+      this.nonBlockingOverlayWalkTracker = null;
     }
 
     if (isMoving) {
@@ -4866,7 +5635,7 @@ export function createGardenscapesWorldScene(
     }
 
     // ===============================================================
-    // ❄️ TUNDRA COLD BREATH & SHIVER: Farmer shivers before frosty breath puff
+    // TUNDRA COLD BREATH & SHIVER: Farmer shivers before frosty breath puff
     // ===============================================================
     if (this.currentRoomId === 'tundra' && this.player && this.playerSprite) {
       if (time >= this.nextFarmerBreathTime && !this.isShivering) {
@@ -4876,7 +5645,7 @@ export function createGardenscapesWorldScene(
     }
 
     // ===============================================================
-    // 🍄 FOREST MUSHROOM BOUNCING EASTER EGG (NOT ON FARM)
+    // FOREST MUSHROOM BOUNCING EASTER EGG (NOT ON FARM)
     // If sprite gets on top of mushroom, start jumping up and down
     // ===============================================================
     if (this.currentRoomId === 'forest' && this.mushroomObj) {
@@ -4921,7 +5690,7 @@ export function createGardenscapesWorldScene(
     }
 
     // ===============================================================
-    // 🦋 GRASSLANDS & FARM BUTTERFLY PATCH EASTER EGG
+    // GRASSLANDS & FARM BUTTERFLY PATCH EASTER EGG
     // When sprite walks through grass, butterflies fly up and away
     // ===============================================================
     if ((this.currentRoomId === 'grasslands' || this.currentRoomId === 'clearing') && this.grasslandsGrassPatch) {
@@ -4939,24 +5708,27 @@ export function createGardenscapesWorldScene(
     }
 
     // ===============================================================
-    // 🐠 REEF & LAKE CLOWNFISH SWIMMING EASTER EGG
+    // REEF & LAKE DAMSELFISH (KOA & PIP) SWIMMING EASTER EGG
     // ===============================================================
-    if ((this.currentRoomId === 'reefs' || this.currentRoomId === 'lake') && this.nemoObj) {
-      const nemo = this.nemoObj;
-      if (!nemo.isSpinning) {
+    if ((this.currentRoomId === 'reefs' || this.currentRoomId === 'lake') && this.pipObj) {
+      const fish = this.pipObj;
+      if (!fish.isSpinning) {
         const t = time * 0.0016;
-        nemo.container.x = nemo.baseX + Math.sin(t) * 44;
-        nemo.container.y = nemo.baseY + Math.sin(t * 2) * 16;
-        nemo.sprite.flipX = Math.cos(t) > 0;
-        nemo.sprite.angle = Math.sin(time * 0.012) * 6;
-        if ((nemo as any).nemoSprite) {
-          (nemo as any).nemoSprite.flipX = Math.cos(t) > 0;
-          (nemo as any).nemoSprite.angle = Math.sin(time * 0.012 + 0.5) * 8;
+        fish.container.x = fish.baseX + Math.sin(t) * 44;
+        fish.container.y = fish.baseY + Math.sin(t * 2) * 16;
+        if (fish.rippleContainer) {
+          fish.rippleContainer.setPosition(fish.container.x, fish.container.y + 18);
+        }
+        fish.sprite.flipX = Math.cos(t) > 0;
+        fish.sprite.angle = Math.sin(time * 0.012) * 6;
+        if (fish.pipSprite) {
+          fish.pipSprite.flipX = Math.cos(t) > 0;
+          fish.pipSprite.angle = Math.sin(time * 0.012 + 0.5) * 8;
         }
       }
-      if (time >= this.nextNemoBubbleTime) {
-        this.spawnReefBubble(nemo.container.x, nemo.container.y - 10);
-        this.nextNemoBubbleTime = time + Phaser.Math.Between(800, 1600);
+      if (time >= this.nextPipBubbleTime) {
+        this.spawnWaterBubble(fish.container.x, fish.container.y - 10);
+        this.nextPipBubbleTime = time + Phaser.Math.Between(800, 1600);
       }
     }
 
@@ -4966,19 +5738,19 @@ export function createGardenscapesWorldScene(
       this.currentSpeechBubble.y = this.speechBubbleFollowTarget.y + this.speechBubbleFollowOffsetY;
     }
 
-    // Proximity hover prompt for Marlin in Coral Reefs (fades in when near, disappears when speech active)
-    if (this.currentRoomId === 'reefs' && this.marlinHoverPrompt) {
-      const marlinPos = this.nemoObj ? this.nemoObj.container : { x: this.canvasW / 2 + 250, y: 270 };
-      this.marlinHoverPrompt.x = marlinPos.x;
-      this.marlinHoverPrompt.y = marlinPos.y - 48;
-      const distToMarlin = Phaser.Math.Distance.Between(this.player.x, this.player.y, marlinPos.x, marlinPos.y);
-      const shouldShow = distToMarlin < 140 && !this.currentSpeechBubble;
+    // Proximity hover prompt for Koa in Coral Reefs (fades in when near, disappears when speech active)
+    if (this.currentRoomId === 'reefs' && this.koaHoverPrompt) {
+      const koaPos = this.pipObj ? this.pipObj.container : { x: this.canvasW / 2 + 250, y: 270 };
+      this.koaHoverPrompt.x = koaPos.x;
+      this.koaHoverPrompt.y = koaPos.y - 48;
+      const distToKoa = Phaser.Math.Distance.Between(this.player.x, this.player.y, koaPos.x, koaPos.y);
+      const shouldShow = distToKoa < 140 && !this.currentSpeechBubble;
       const targetAlpha = shouldShow ? 1 : 0;
-      if (this.marlinHoverPrompt.alpha !== targetAlpha) {
-        const nextAlpha = Phaser.Math.Linear(this.marlinHoverPrompt.alpha, targetAlpha, 0.15);
-        this.marlinHoverPrompt.setAlpha(nextAlpha);
-        if (Math.abs(this.marlinHoverPrompt.alpha - targetAlpha) < 0.05) {
-          this.marlinHoverPrompt.setAlpha(targetAlpha);
+      if (this.koaHoverPrompt.alpha !== targetAlpha) {
+        const nextAlpha = Phaser.Math.Linear(this.koaHoverPrompt.alpha, targetAlpha, 0.15);
+        this.koaHoverPrompt.setAlpha(nextAlpha);
+        if (Math.abs(this.koaHoverPrompt.alpha - targetAlpha) < 0.05) {
+          this.koaHoverPrompt.setAlpha(targetAlpha);
         }
       }
     }
@@ -5014,8 +5786,19 @@ export function createGardenscapesWorldScene(
       const h = this.canvasH;
       if (this.currentRoomId === 'town') {
         if (this.player.x >= w - 28 && this.player.y >= 350 && this.player.y <= 490) {
-          bridge.stateRef.current.setCurrentBiome('clearing');
-          return;
+          if (bridge.stateRef.current.isBiomePathUnlocked('clearing')) {
+            bridge.stateRef.current.setCurrentBiome('clearing');
+            return;
+          }
+          if (time > ((this as any)._lastLockedFarmEdgeNoticeTime || 0) + 2200) {
+            (this as any)._lastLockedFarmEdgeNoticeTime = time;
+            sounds.playBuzzer();
+            this.spawnFloatingBubble(
+              w - 95,
+              318,
+              'Talk to Grandma Evelyn before heading to the farm!'
+            );
+          }
         }
       } else if (this.currentRoomId === 'clearing') {
         const isUnlocked = (b: FarmCropBiome) => bridge.stateRef.current.isBiomePathUnlocked(b);
@@ -5075,12 +5858,13 @@ export function createGardenscapesWorldScene(
 
     // Proximity to hotspots for interactive prompt display
     let nearest: Hotspot | null = null;
-    let minDistance = 75;
+    let nearestDist = Infinity;
 
     for (const hs of this.currentHotspots) {
       const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, hs.x, hs.y);
-      if (dist < minDistance) {
-        minDistance = dist;
+      const radius = hs.type === 'farmer_consult' ? 120 : 75;
+      if (dist < radius && dist < nearestDist) {
+        nearestDist = dist;
         nearest = hs;
       }
     }
@@ -5094,7 +5878,7 @@ export function createGardenscapesWorldScene(
 
     // Update screen-space position so the popup tracks the portal during camera movement.
     // Only push to React state when the rounded-pixel position actually changes (avoids 60fps re-renders).
-    if (nearest) {
+    if (nearest && nearest.type !== 'town_building') {
       const cam = this.cameras.main;
       const canvasEl = this.game?.canvas;
       const containerEl = bridge.getContainerElement();
@@ -5127,6 +5911,15 @@ export function createGardenscapesWorldScene(
 
   public broadcastNpcScreenPositions(force: boolean = false) {
     if (!this.game?.canvas || typeof window === 'undefined') return;
+    const s = bridge.stateRef.current;
+    if (
+      !force &&
+      s.activeTownBuilding !== 'grandma' &&
+      !s.isFarmerIntroOpen &&
+      !s.isFarmerConsultOpen
+    ) {
+      return;
+    }
     const cam = this.cameras.main;
     const rect = this.game.canvas.getBoundingClientRect();
     const toViewport = (worldX: number, worldY: number) => ({
@@ -5135,8 +5928,8 @@ export function createGardenscapesWorldScene(
     });
 
     if (this.currentRoomId === 'town') {
-      const gX = this.grandmaPersonSprite ? this.grandmaPersonSprite.x : 1126;
-      const gY = this.grandmaPersonSprite ? this.grandmaPersonSprite.y - 82 : 273;
+      const gX = this.grandmaPersonSprite ? this.grandmaPersonSprite.x : this.grandmaPorchPos.x;
+      const gY = this.grandmaPersonSprite ? this.grandmaPersonSprite.y - 82 : this.grandmaPorchPos.y - 82;
       const gPos = toViewport(gX, gY);
       const prevG = (this as any)._lastGrandmaViewPos as { x: number; y: number } | null;
       if (force || !prevG || prevG.x !== gPos.x || prevG.y !== gPos.y) {

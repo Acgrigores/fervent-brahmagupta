@@ -2,11 +2,13 @@ import type React from 'react';
 import type {
   AnimalId,
   BiomeId,
+  CharacterConfig,
   CropInventory,
   CropPlotState,
   FarmCropBiome,
   Quest,
   TownBuildingId,
+  TownFoodSupply,
 } from '@/types/game';
 
 export interface Hotspot {
@@ -33,6 +35,7 @@ export interface PhaserWorldState {
   openCropModal: (biome: FarmCropBiome) => void;
   cropPlots: Record<FarmCropBiome, CropPlotState>;
   cropInventory: CropInventory;
+  townFoodSupply: TownFoodSupply;
   harvestCrop: (biome: FarmCropBiome) => boolean;
   addCoins: (biome: BiomeId, amount: number) => void;
   activeDialogueAnimal: AnimalId | null;
@@ -44,25 +47,31 @@ export interface PhaserWorldState {
   isSettingsOpen: boolean;
   isHelpOpen: boolean;
   isAnyPopupOpen: boolean;
-  openNemoModal: () => void;
-  isNemoGuidedHome: boolean;
-  hasInteractedWithMarlin: boolean;
-  setHasInteractedWithMarlin: (val: boolean) => void;
+  isMovementBlocked: boolean;
+  openPipModal: () => void;
+  isPipGuidedHome: boolean;
+  hasInteractedWithKoa: boolean;
+  setHasInteractedWithKoa: (val: boolean) => void;
+  hasTalkedToGrandma: boolean;
   hasFarmerRetired: boolean;
   isFarmerIntroOpen: boolean;
   openFarmerIntroModal: () => void;
+  closeFarmerIntroModal: () => void;
   isFarmerConsultOpen: boolean;
   openFarmerConsultModal: () => void;
   setNotification: (msg: string | null) => void;
   openProfileOnDonations: () => void;
   activeTownBuilding: TownBuildingId | null;
-  openTownBuilding: (buildingId: TownBuildingId | null) => void;
-  setIsBarnModalOpen: (open: boolean) => void;
+  isGrandmaBarnabyMode: boolean;
+  grandmaDialogStep: number;
+  openTownBuilding: (buildingId: TownBuildingId) => void;
+  closeTownBuilding: () => void;
   ownedSeeds: Partial<Record<FarmCropBiome, boolean>>;
   ownedUpgrades: Partial<Record<FarmCropBiome, boolean>>;
   plantCropSeed: (biome: FarmCropBiome) => boolean;
   isBiomePathUnlocked: (biome: BiomeId) => boolean;
   speedBoostUntil: number | null;
+  characterConfig: CharacterConfig;
   customCharacterDataUrl: string | null;
   customCharacterBlinkDataUrl: string | null;
   activeHotspotId: string | null;

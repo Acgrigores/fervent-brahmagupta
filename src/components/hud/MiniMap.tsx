@@ -81,6 +81,7 @@ export default function MiniMap() {
   };
 
   const isFarmSolved = isBiomeSolved('clearing');
+  const isFarmUnlocked = isBiomePathUnlocked('clearing');
 
   const handleSelectBiome = (id: BiomeId) => {
     if (!isBiomePathUnlocked(id)) {
@@ -136,7 +137,7 @@ export default function MiniMap() {
       <div className="relative w-full h-40 bg-[#fde68a]/35 border-2 border-[#5c2c16] overflow-hidden flex items-center justify-center">
         <svg viewBox="0 0 220 170" className="w-full h-full relative z-10">
           {/* Color-Coded Branching Paths from Bayer Farm to Each Biome (only exist when seed is planted) */}
-          {biomeNodes.filter((node) => isBiomePathUnlocked(node.id)).map((node) => {
+          {biomeNodes.filter((node) => isFarmUnlocked && isBiomePathUnlocked(node.id)).map((node) => {
             const isHovered = hoveredBiome === node.id;
             const isSolved = isBiomeSolved(node.id);
             const pathColor = isSolved ? '#16a34a' : '#ea580c';
@@ -187,7 +188,7 @@ export default function MiniMap() {
 
           {/* Bayer Farm Hub Node - Click to travel there */}
           <g
-            className="cursor-pointer"
+            className={isFarmUnlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-65'}
             onClick={() => handleSelectBiome('clearing')}
             onMouseEnter={() => setHoveredBiome('clearing')}
             onMouseLeave={() => setHoveredBiome(null)}
@@ -197,8 +198,16 @@ export default function MiniMap() {
               y={farmNode.cy - 13}
               width="26"
               height="26"
-              fill={currentBiome === 'clearing' ? '#bbf7d0' : isFarmSolved ? '#dcfce7' : '#ffedd5'}
-              stroke={isFarmSolved ? '#15803d' : '#9a3412'}
+              fill={
+                !isFarmUnlocked
+                  ? '#e7e5e4'
+                  : currentBiome === 'clearing'
+                  ? '#bbf7d0'
+                  : isFarmSolved
+                  ? '#dcfce7'
+                  : '#ffedd5'
+              }
+              stroke={!isFarmUnlocked ? '#78716c' : isFarmSolved ? '#15803d' : '#9a3412'}
               strokeWidth="2.5"
             />
             <rect
@@ -206,7 +215,7 @@ export default function MiniMap() {
               y={farmNode.cy - 6}
               width="12"
               height="12"
-              fill={isFarmSolved ? '#16a34a' : '#ea580c'}
+              fill={!isFarmUnlocked ? '#a8a29e' : isFarmSolved ? '#16a34a' : '#ea580c'}
             />
             <text
               x={farmNode.cx}
@@ -214,14 +223,14 @@ export default function MiniMap() {
               textAnchor="middle"
               className="text-[7px] font-extrabold fill-white pointer-events-none font-pixel"
             >
-              {isFarmSolved ? '✓' : '!'}
+              {!isFarmUnlocked ? '✕' : isFarmSolved ? '✓' : '!'}
             </text>
             <text
               x={farmNode.cx}
               y={farmNode.cy + 21}
               textAnchor="middle"
               className={`text-[7.5px] font-bold pointer-events-none font-pixel ${
-                isFarmSolved ? 'fill-[#15803d]' : 'fill-[#9a3412]'
+                !isFarmUnlocked ? 'fill-[#78716c]' : isFarmSolved ? 'fill-[#15803d]' : 'fill-[#9a3412]'
               }`}
             >
               FARM
@@ -320,7 +329,7 @@ export default function MiniMap() {
               {activeHover.label.toUpperCase()}:
             </span>
             <span className={activeHoverSolved ? 'text-[#15803d] font-bold' : 'text-[#ea580c] font-bold'}>
-              {activeHoverSolved ? '✓ SOLVED • TRAVEL →' : '⚠ UNSOLVED • TRAVEL →'}
+              {activeHoverSolved ? '✓ SOLVED • TRAVEL →' : '! UNSOLVED • TRAVEL →'}
             </span>
           </div>
         ) : (

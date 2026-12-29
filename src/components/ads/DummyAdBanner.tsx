@@ -10,7 +10,6 @@ interface EcoAd {
   category: string;
   headline: string;
   body: string;
-  icon: string;
   themeColor: string;
 }
 
@@ -21,7 +20,6 @@ const ADS: EcoAd[] = [
     category: 'Sow Good Sponsor',
     headline: 'Sow Good: Precision Ag for a Hunger-Free, Sustainable World',
     body: 'Harnessing satellite data, biological crop protection, and pollinator corridors to help farmers grow more with fewer resources.',
-    icon: '🌾',
     themeColor: '#b45309',
   },
   {
@@ -30,7 +28,6 @@ const ADS: EcoAd[] = [
     category: 'Eco-Champion Partner',
     headline: '1% For The Planet: Grassroots Environmental Defense',
     body: 'Pledging 1% of sales to non-profits preserving endangered wild habitats and stopping climate degradation.',
-    icon: '🏔️',
     themeColor: '#0e7490',
   },
   {
@@ -39,7 +36,6 @@ const ADS: EcoAd[] = [
     category: 'Clean Waters Partner',
     headline: 'Intercepting River Plastics Before Reaching Marine Sanctuaries',
     body: 'Solar-powered Interceptors extract plastic debris from estuaries, keeping sea turtles and manatees safe.',
-    icon: '🌊',
     themeColor: '#0369a1',
   },
   {
@@ -48,7 +44,6 @@ const ADS: EcoAd[] = [
     category: 'Reforestation Partner',
     headline: 'Planting Trees with Every Search You Make',
     body: 'Over 200 million native trees planted across biodiversity hotspots to revitalize degraded soils and watersheds.',
-    icon: '🌳',
     themeColor: '#15803d',
   },
 ];
@@ -85,7 +80,6 @@ export default function DummyAdBanner() {
             <span className="text-[8px] uppercase font-bold px-1 py-0.5 bg-[#b45309] border border-[#fde68a] text-[#fffbeb]">
               AD
             </span>
-            <span className="text-xl">{currentAd.icon}</span>
           </div>
 
           <div className="min-w-0 flex-1">

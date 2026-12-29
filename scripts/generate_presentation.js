@@ -94,7 +94,7 @@ async function createDeck() {
       fill: { color: '143828' },
       line: { color: C_EMERALD, width: 1.2 }
     });
-    s1.addText('🌾 BAYER TRACK: SOW GOOD (AGRICULTURE & SUSTAINABILITY)', {
+    s1.addText('BAYER TRACK: SOW GOOD (AGRICULTURE & SUSTAINABILITY)', {
       x: 1.3, y: 1.3, w: 4.8, h: 0.45,
       fontSize: 9.5, bold: true, color: C_EMERALD,
       align: 'center', valign: 'middle'
@@ -122,10 +122,10 @@ async function createDeck() {
 
     // Three quick highlight badges
     const highlights = [
-      { label: '🎮 Phaser 3 & WebGL Shaders', desc: 'Real-time Ash to Eden visual bloom' },
-      { label: '🌱 Bayer Precision Ag Sim', desc: '100% Yield + 100% Biodiversity balance' },
-      { label: '🤖 Gemini 1.5 Flash AI Agents', desc: 'Streaming animal personas & conservation facts' },
-      { label: '💰 Real-World Impact Treasury', desc: 'Sponsored grants funded by in-game progress' }
+      { label: 'Phaser 3 & WebGL Shaders', desc: 'Real-time Ash to Eden visual bloom' },
+      { label: 'Bayer Precision Ag Sim', desc: '100% Yield + 100% Biodiversity balance' },
+      { label: 'Gemini 1.5 Flash AI Agents', desc: 'Streaming animal personas & conservation facts' },
+      { label: 'Real-World Impact Treasury', desc: 'Sponsored grants funded by in-game progress' }
     ];
 
     highlights.forEach((h, i) => {
@@ -539,7 +539,7 @@ async function createDeck() {
       fill: { color: '0F2D3D' },
       line: { color: C_CYAN, width: 1 }
     });
-    s6.addText('🦊 Paku (Red Panda) via Gemini 1.5 Flash:', {
+    s6.addText('Paku (Red Panda) via Gemini 1.5 Flash:', {
       x: 7.2, y: 3.95, w: 4.85, h: 0.3,
       fontSize: 10.5, bold: true, color: '7DD3FC'
     });
@@ -555,7 +555,7 @@ async function createDeck() {
       fill: { color: '163322' },
       line: { color: C_EMERALD, width: 1 }
     });
-    s6.addText('⚡ Sub-300ms Time-to-First-Token | Streaming LLM Dialogues', {
+    s6.addText('Sub-300ms Time-to-First-Token | Streaming LLM Dialogues', {
       x: 7.2, y: 5.95, w: 4.85, h: 0.35,
       fontSize: 10, bold: true, color: C_EMERALD, align: 'center'
     });
@@ -661,7 +661,6 @@ async function createDeck() {
       {
         step: 'STEP 01',
         title: 'Time & Presence Economy',
-        icon: '🪙',
         points: [
           'Players earn biome-specific coins for exploration, crisis resolution, and dialogue.',
           '6 unique coin currencies track habitat-specific stewardship.',
@@ -671,7 +670,6 @@ async function createDeck() {
       {
         step: 'STEP 02',
         title: 'Sponsored Grant Matching',
-        icon: '🤝',
         points: [
           '500 Biome Coins = $1.00 USD matched donation.',
           'Bayer Sustainability Grant Pool matches precision ag & soil health milestones.',
@@ -681,7 +679,6 @@ async function createDeck() {
       {
         step: 'STEP 03',
         title: 'Verified Non-Profit Payouts',
-        icon: '🌱',
         points: [
           'Grant capital distributed to certified environmental NGOs & regenerative farming initiatives.',
           'Transparent client-side ledger and audit trail.',
@@ -699,7 +696,7 @@ async function createDeck() {
         line: { color: C_DARK_BORDER, width: 1 }
       });
 
-      s8.addText(`${c.icon}  ${c.step}`, {
+      s8.addText(c.step, {
         x: cx + 0.3, y: 2.35, w: 3.15, h: 0.3,
         fontSize: 9.5, bold: true, color: C_AMBER, charSpacing: 1.5
       });
@@ -754,22 +751,18 @@ async function createDeck() {
     const civicActions = [
       {
         title: 'Pre-Drafted Legislative Emails',
-        icon: '✉️',
         desc: 'Completing the Cloud Forest quest automatically drafts a formal email to congressional representatives advocating for funding for native forest buffers and farm wildfire defense.'
       },
       {
         title: 'Change.org Arctic Action',
-        icon: '✍️',
         desc: 'In the Tundra quest, players sign an active petition reducing black soot industrial emissions, complete with a live calculator demonstrating 1.42M tons of CO₂ mitigation.'
       },
       {
         title: 'One-Click Social Impact Cards',
-        icon: '📱',
         desc: 'Generates viral Instagram Stories and Twitter/X graphic summaries showing which biome they saved, empowering viral peer-to-peer mobilization.'
       },
       {
         title: 'Regenerative Farmer Subsidies',
-        icon: '🌾',
         desc: 'The Bayer Prairie quest unlocks a petition urging state departments of agriculture to subsidize no-till seed drills and cover crop transitions for family farmers.'
       }
     ];
@@ -785,7 +778,7 @@ async function createDeck() {
         line: { color: C_DARK_BORDER, width: 1 }
       });
 
-      s9.addText(`${ca.icon}  ${ca.title}`, {
+      s9.addText(ca.title, {
         x: cx + 0.3, y: cy + 0.2, w: 5.15, h: 0.4,
         fontSize: 14, bold: true, color: C_TEXT_LIGHT
       });
@@ -1019,7 +1012,7 @@ async function createDeck() {
       line: { color: C_EMERALD, width: 1.5 }
     });
 
-    s12.addText('🚀 READY FOR LIVE DEMONSTRATION & JUDGE Q&A', {
+    s12.addText('READY FOR LIVE DEMONSTRATION & JUDGE Q&A', {
       x: 2.7, y: 4.6, w: 7.93, h: 0.4,
       fontSize: 14, bold: true, color: C_EMERALD, align: 'center'
     });
