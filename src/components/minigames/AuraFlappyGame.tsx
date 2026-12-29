@@ -808,7 +808,11 @@ export default function AuraFlappyGame({ animal, isHappy, quest, onClose, onStar
             </div>
 
             {/* Game canvas */}
-            <div className="relative border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none">
+            <div
+              className={`relative ${
+                mode === 'gameover' || mode === 'trivia' ? 'portrait:static' : ''
+              } border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none`}
+            >
               <canvas
                 ref={canvasRef}
                 width={W}
@@ -829,8 +833,8 @@ export default function AuraFlappyGame({ animal, isHappy, quest, onClose, onStar
               )}
 
               {mode === 'gameover' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#2e1005]/60">
-                  <div className="pixel-panel p-4 text-center max-w-xs">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#2e1005]/60 portrait:bg-[#2e1005]/80 portrait:p-3 portrait:overflow-y-auto">
+                  <div className="pixel-panel p-4 text-center max-w-xs portrait:my-auto">
                     <h4 className="font-pixel-heading text-xs mb-1">{reviveUsed ? 'GAME OVER' : 'OUT OF HEARTS!'}</h4>
                     <p className="text-[9.5px] mb-3">
                       You flew past {score} flower{score === 1 ? '' : 's'}.{' '}
@@ -853,8 +857,8 @@ export default function AuraFlappyGame({ animal, isHappy, quest, onClose, onStar
               )}
 
               {mode === 'trivia' && question && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#2e1005]/60 p-3 overflow-y-auto">
-                  <div className="pixel-panel p-3.5 w-full max-w-md">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#2e1005]/60 portrait:bg-[#2e1005]/80 p-3 overflow-y-auto">
+                  <div className="pixel-panel p-3.5 w-full max-w-md portrait:my-auto">
                     <div className="flex items-center gap-1.5 text-[9px] font-bold text-[#15803d] mb-1">
                       <HelpCircle className="w-3.5 h-3.5" /> GRASSLAND TRIVIA • WIN A HEART
                     </div>

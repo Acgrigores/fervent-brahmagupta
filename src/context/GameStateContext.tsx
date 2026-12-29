@@ -450,7 +450,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setHasFarmerRetired(true);
     isFarmerIntroOpenRef.current = false;
     setIsFarmerIntroOpenState(false);
-    setNotification('You took over the Central Eco-Farm! The Farmer has retired to the Oakvale Town pool — visit him anytime with crop questions.');
+    setNotification('You took over Bayer Farm! The Farmer has retired to the Honeybrook Town pool — visit him anytime with crop questions.');
     setTimeout(() => setNotification(null), 6000);
   }, []);
 
@@ -660,7 +660,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const setCurrentBiome = (biome: BiomeId) => {
     if (biome !== 'town' && !hasTalkedToGrandmaRef.current) {
       sounds.playBuzzer();
-      setNotification('Talk to Grandma Evelyn in town before heading to the Central Farm!');
+      setNotification('Talk to Grandma Evelyn in town before heading to Bayer Farm!');
       setTimeout(() => setNotification(null), 4000);
       return;
     }
@@ -1316,7 +1316,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   }, [cropPlots, restoration, hasFarmerRetired]);
 
   // The path to a biome exists only if that biome's seed is planted on the farm.
-  // Central Farm (clearing) remains locked until the player talks to Grandma Evelyn in town.
+  // Bayer Farm (clearing) remains locked until the player talks to Grandma Evelyn in town.
   // Prairie (grasslands) also remains closed off until the farmer has retired and the farm grass is restored.
   const isBiomePathUnlocked = useCallback((biome: BiomeId): boolean => {
     if (biome === 'town') return true;
@@ -1357,7 +1357,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     sounds.playFanfare();
     setTownMoney((prev) => prev - seed.cost);
     setOwnedSeeds((prev) => ({ ...prev, [biome]: true }));
-    setNotification(`Bought ${seed.name}! Visit the Central Farm and click the empty plot to plant it.`);
+    setNotification(`Bought ${seed.name}! Visit Bayer Farm and click the empty plot to plant it.`);
     setTimeout(() => setNotification(null), 4500);
     return true;
   }, [cropPlots, ownedSeeds, canCropGrow, townMoney]);
@@ -1375,7 +1375,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
     if (!cropPlots[biome]?.planted) {
       sounds.playBuzzer();
-      setNotification(`Plant ${crop.name} on the Central Farm first before applying ${upgrade.shortUpgradeName}!`);
+      setNotification(`Plant ${crop.name} on Bayer Farm first before applying ${upgrade.shortUpgradeName}!`);
       setTimeout(() => setNotification(null), 4000);
       return false;
     }
@@ -1483,7 +1483,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setIsCharacterPickerOpenState(true);
     setCurrentBiomeState('town');
     sounds.playBloom();
-    setNotification('Game progress successfully reset to beginning! Welcome to Oakvale Town.');
+    setNotification('Game progress successfully reset to beginning! Welcome to Honeybrook Town.');
     setTimeout(() => setNotification(null), 4000);
   };
 

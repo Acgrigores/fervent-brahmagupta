@@ -1022,11 +1022,12 @@ export default function CardboardVROverlay() {
   if (!isVrActive) return null;
 
   const biomeLabel =
-    currentBiome === 'town'
-      ? 'Oakvale Town'
+    BIOMES_INFO[currentBiome]?.name ||
+    (currentBiome === 'town'
+      ? 'Honeybrook Town'
       : currentBiome === 'clearing'
-      ? 'Central Farm'
-      : BIOMES_INFO[currentBiome]?.name || currentBiome;
+      ? 'Bayer Farm'
+      : currentBiome);
 
   const renderEye = (side: 'left' | 'right') => {
     const isLeft = side === 'left';

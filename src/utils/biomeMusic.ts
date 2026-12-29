@@ -20,7 +20,7 @@ interface BiomeTrackConfig {
 }
 
 const BIOME_CONFIGS: Record<BiomeId, BiomeTrackConfig> = {
-  // 0. Oakvale Town: Cheerful urban cafe, acoustic guitar, bustling cozy town square
+  // 0. Honeybrook Town: Cheerful urban cafe, acoustic guitar, bustling cozy town square
   town: {
     bpm: 82,
     timbre: 'folk_piano',
@@ -48,7 +48,7 @@ const BIOME_CONFIGS: Record<BiomeId, BiomeTrackConfig> = {
     ],
   },
 
-  // 1. Central Farm (Bayer Eco-Farm): Cozy pastoral folk, morning wind chimes, acoustic brush
+  // 1. Bayer Farm: Cozy pastoral folk, morning wind chimes, acoustic brush
   clearing: {
     bpm: 74,
     timbre: 'folk_piano',
@@ -530,7 +530,7 @@ class BiomeTrackInstance {
           break;
         }
 
-        // Central Farm: Sunny morning homestead warmth
+        // Bayer Farm: Sunny morning homestead warmth
         case 'farm_morning':
         default: {
           const noiseSrc = this.ctx.createBufferSource();

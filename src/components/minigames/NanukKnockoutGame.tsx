@@ -1011,7 +1011,11 @@ export default function NanukKnockoutGame({ animal, isHappy, quest, onClose, onS
             </div>
 
             {/* Game canvas */}
-            <div className="relative border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none">
+            <div
+              className={`relative ${
+                mode === 'levelclear' || mode === 'won' || mode === 'quiz' ? 'portrait:static' : ''
+              } border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none`}
+            >
               <canvas
                 ref={canvasRef}
                 width={W}
@@ -1039,8 +1043,8 @@ export default function NanukKnockoutGame({ animal, isHappy, quest, onClose, onS
               )}
 
               {mode === 'levelclear' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#0c2a43]/50">
-                  <div className="pixel-panel p-4 text-center max-w-xs">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#0c2a43]/50 portrait:bg-[#0c2a43]/80 portrait:p-3">
+                  <div className="pixel-panel p-4 text-center max-w-xs portrait:my-auto">
                     <h4 className="font-pixel-heading text-xs mb-1">FLOE {level + 1} CLEAN!</h4>
                     <p className="text-[9.5px] mb-3">+{COINS_PER_FLOE} coins! The next floe is smaller with more trash.</p>
                     <button onClick={nextLevel} className="pixel-btn-green px-3 py-1.5 text-[9px] inline-flex items-center gap-1">
@@ -1051,8 +1055,8 @@ export default function NanukKnockoutGame({ animal, isHappy, quest, onClose, onS
               )}
 
               {mode === 'won' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#0c2a43]/50">
-                  <div className="pixel-panel p-4 text-center max-w-xs">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#0c2a43]/50 portrait:bg-[#0c2a43]/80 portrait:p-3">
+                  <div className="pixel-panel p-4 text-center max-w-xs portrait:my-auto">
                     <Trophy className="w-8 h-8 text-[#b45309] mx-auto mb-1" />
                     <h4 className="font-pixel-heading text-xs mb-1">ALL ICE CLEAN!</h4>
                     <p className="text-[9.5px] mb-3">
@@ -1068,9 +1072,9 @@ export default function NanukKnockoutGame({ animal, isHappy, quest, onClose, onS
 
               {/* Questions after a shot: green for trash in the net, red for ocean penalties */}
               {mode === 'quiz' && quiz && currentItem && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#0c2a43]/80 p-2.5 overflow-y-auto">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#0c2a43]/80 p-2.5 overflow-y-auto">
                   <div
-                    className={`w-full max-w-md border-4 p-3 shadow-[4px_4px_0px_#000] ${
+                    className={`w-full max-w-md border-4 p-3 shadow-[4px_4px_0px_#000] portrait:my-auto ${
                       currentItem.kind === 'ocean' ? 'border-[#f87171] bg-[#450a0a] text-[#fef2f2]' : 'border-[#4ade80] bg-[#14532d] text-[#f0fdf4]'
                     }`}
                   >

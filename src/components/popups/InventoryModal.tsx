@@ -57,7 +57,7 @@ export default function InventoryModal() {
                 FARMER&apos;S INVENTORY
               </h3>
               <p className="text-[9.5px] text-[#fed7aa] mt-0.5">
-                Harvested produce &amp; seeds ready for Oakvale Town shops
+                Harvested produce &amp; seeds ready for Honeybrook Town shops
               </p>
             </div>
           </div>
@@ -234,7 +234,7 @@ export default function InventoryModal() {
         {/* Footer */}
         <div className="p-3 border-t-2 border-[#5c2c16] bg-[#fffbf2] flex items-center justify-between gap-2">
           <span className="text-[8.5px] text-[#78350f]">
-            Tip: Sell crops at the Oakvale Town shops!
+            Tip: Sell crops at the Honeybrook Town shops!
           </span>
           <button
             onClick={() => {

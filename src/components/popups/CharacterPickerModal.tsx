@@ -103,7 +103,7 @@ export default function CharacterPickerModal() {
                 CREATE YOUR FARMER
               </h2>
               <p className="text-[8.5px] sm:text-[9.5px] text-[#fde68a]/80 mt-0.5">
-                Customize your look before exploring Oakvale
+                Customize your look before exploring Honeybrook
               </p>
             </div>
           </div>

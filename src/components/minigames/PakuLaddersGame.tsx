@@ -1286,7 +1286,7 @@ export default function PakuLaddersGame({ animal, isHappy, quest, onClose, onSta
             )}
           </div>
         ) : (
-          <div className="relative flex-1 min-h-0 flex flex-col gap-2 bg-[#fcf6e8] p-2.5 overflow-hidden">
+          <div className="relative flex-1 min-h-0 flex flex-col gap-2 bg-[#fcf6e8] p-2.5 overflow-hidden portrait:overflow-y-auto">
             {/* Paku talks */}
             <div className="flex items-start gap-2 flex-shrink-0">
               <img src={avatar} alt={animal.name} className="w-10 h-10 flex-shrink-0" style={{ imageRendering: 'pixelated' }} />
@@ -1296,7 +1296,7 @@ export default function PakuLaddersGame({ animal, isHappy, quest, onClose, onSta
             </div>
 
             {/* Board: scales to fill the leftover space */}
-            <div ref={stageRef} className="flex-1 min-h-0 flex items-center justify-center">
+            <div ref={stageRef} className="flex-1 min-h-0 portrait:min-h-[175px] flex items-center justify-center">
               <div className="relative border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none" style={{ width: canvasSize.w, height: canvasSize.h }}>
                 <canvas
                   ref={canvasRef}
@@ -1319,7 +1319,7 @@ export default function PakuLaddersGame({ animal, isHappy, quest, onClose, onSta
                 <Dices className="w-4 h-4" />
                 {mode === 'yourTurn' ? 'ROLL THE DIE' : mode === 'pakuTurn' ? "PAKU'S TURN..." : mode === 'busy' ? 'MOVING...' : 'GAME OVER'}
               </button>
-              <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-[#5c2c16]">
+              <div className="flex flex-wrap items-center gap-3 portrait:gap-x-2 portrait:gap-y-1 text-[10px] portrait:text-[8.5px] font-bold text-[#5c2c16]">
                 <span className="text-[#15803d]">TREE = CLIMB UP</span>
                 <span className="text-[#b45309]">SNAKE = SLIDE DOWN</span>
                 <span className="text-[#a16207]">GOLD SQUARE = ENDANGERED ANIMAL</span>

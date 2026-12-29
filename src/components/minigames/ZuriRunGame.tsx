@@ -1138,7 +1138,13 @@ export default function ZuriRunGame({ animal, isHappy, quest, onClose, onStartQu
             </div>
 
             {/* Game canvas */}
-            <div className="relative border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none">
+            <div
+              className={`relative ${
+                mode === 'napping' || mode === 'gameover' || mode === 'article' || mode === 'quiz'
+                  ? 'portrait:static'
+                  : ''
+              } border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none`}
+            >
               <canvas
                 ref={canvasRef}
                 width={W}
@@ -1159,8 +1165,8 @@ export default function ZuriRunGame({ animal, isHappy, quest, onClose, onStartQu
               )}
 
               {mode === 'napping' && (
-                <div className="absolute inset-x-0 top-4 flex justify-center">
-                  <div className="pixel-panel p-3.5 text-center max-w-xs">
+                <div className="absolute inset-x-0 top-4 portrait:inset-0 portrait:top-0 portrait:z-20 flex portrait:items-center justify-center portrait:bg-[#2e1005]/70 portrait:p-3">
+                  <div className="pixel-panel p-3.5 text-center max-w-xs portrait:my-auto">
                     <h4 className="font-pixel-heading text-xs mb-1">OASIS REACHED!</h4>
                     <p className="text-[9.5px] mb-2.5">
                       {animal.name} is napping in the shade. You dodged {dodged} tumbleweed{dodged === 1 ? '' : 's'} and earned a +{OASIS_BONUS} coin bonus!
@@ -1173,8 +1179,8 @@ export default function ZuriRunGame({ animal, isHappy, quest, onClose, onStartQu
               )}
 
               {mode === 'gameover' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#2e1005]/60">
-                  <div className="pixel-panel p-4 text-center max-w-xs">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#2e1005]/60 portrait:bg-[#2e1005]/80 portrait:p-3 portrait:overflow-y-auto">
+                  <div className="pixel-panel p-4 text-center max-w-xs portrait:my-auto">
                     <h4 className="font-pixel-heading text-xs mb-1">{reviveUsed ? 'GAME OVER' : 'OUT OF LIVES!'}</h4>
                     <p className="text-[9.5px] mb-3">
                       You ran {Math.floor(meters)} m.{' '}
@@ -1197,7 +1203,7 @@ export default function ZuriRunGame({ animal, isHappy, quest, onClose, onStartQu
               )}
 
               {mode === 'article' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#2e1005]/70 p-3">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#2e1005]/70 portrait:bg-[#2e1005]/85 p-3">
                   <div className="pixel-panel w-full max-w-lg max-h-full flex flex-col">
                     <div className="p-3 border-b-2 border-[#5c2c16] flex items-center gap-1.5 text-[10px] font-bold text-[#b45309]">
                       <BookOpen className="w-4 h-4" /> HOW WE CAN PREVENT DROUGHTS
@@ -1221,8 +1227,8 @@ export default function ZuriRunGame({ animal, isHappy, quest, onClose, onStartQu
               )}
 
               {mode === 'quiz' && currentQuestion && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#2e1005]/70 p-3 overflow-y-auto">
-                  <div className="pixel-panel p-3.5 w-full max-w-md">
+                <div className="absolute inset-0 portrait:z-20 flex items-center justify-center bg-[#2e1005]/70 portrait:bg-[#2e1005]/85 p-3 overflow-y-auto">
+                  <div className="pixel-panel p-3.5 w-full max-w-md portrait:my-auto">
                     <div className="flex items-center justify-between text-[9px] font-bold text-[#b45309] mb-1">
                       <span>DROUGHT QUIZ</span>
                       <span>

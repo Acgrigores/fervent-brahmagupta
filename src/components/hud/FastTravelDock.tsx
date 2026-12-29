@@ -13,8 +13,8 @@ interface BiomeDockEntry {
 }
 
 const DOCK_ENTRIES: BiomeDockEntry[] = [
-  { id: 'town', label: 'Oakvale Town', icon: <Store className="w-3.5 h-3.5 text-amber-600" /> },
-  { id: 'clearing', label: 'Central Farm', icon: <Home className="w-3.5 h-3.5 text-amber-600" /> },
+  { id: 'town', label: 'Honeybrook Town', icon: <Store className="w-3.5 h-3.5 text-amber-600" /> },
+  { id: 'clearing', label: 'Bayer Farm', icon: <Home className="w-3.5 h-3.5 text-amber-600" /> },
   { id: 'lake', label: 'Lake (Corn)', icon: <Droplets className="w-3.5 h-3.5 text-cyan-600" /> },
   { id: 'forest', label: 'Forest (Coffee Beans)', icon: <Trees className="w-3.5 h-3.5 text-emerald-600" /> },
   { id: 'tundra', label: 'Tundra (Flowers)', icon: <Snowflake className="w-3.5 h-3.5 text-sky-600" /> },
@@ -55,7 +55,7 @@ export default function FastTravelDock() {
             title={
               !isUnlocked
                 ? entry.id === 'clearing'
-                  ? 'Talk to Grandma Evelyn in town to unlock Central Farm'
+                  ? 'Talk to Grandma Evelyn in town to unlock Bayer Farm'
                   : entry.id === 'grasslands'
                   ? 'Retire Farmer Barnaby and restore the farm grass to unlock Prairie'
                   : `Plant ${entry.label} seeds on the farm to unlock this path`

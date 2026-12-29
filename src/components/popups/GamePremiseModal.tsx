@@ -49,7 +49,7 @@ export default function GamePremiseModal() {
                 </span>
               </div>
               <p className="text-[8.5px] sm:text-[9.5px] text-[#fde68a]/80 mt-0.5">
-                The Central Farm Crisis • Eco-Restoration RPG
+                The Bayer Farm Crisis • Eco-Restoration RPG
               </p>
             </div>
           </div>
@@ -76,7 +76,7 @@ export default function GamePremiseModal() {
                   THE PREMISE: A DYING FARM, A BROKEN PLANET
                 </h3>
                 <p className="text-[#5c2c16] text-[9px] leading-relaxed">
-                  Welcome to the <strong>Central Eco-Farm</strong>. Once a vibrant heartland feeding communities and sustaining nature, 
+                  Welcome to <strong>Bayer Farm</strong>. Once a vibrant heartland feeding communities and sustaining nature, 
                   the farm is now on the brink of complete agricultural collapse. 
                   Surrounding environmental disasters—toxic watershed runoff, catastrophic wildfires, coal soot fallout, 
                   pollinator extinction, severe drought, and marine pollution—have severed the planet&apos;s life-support cycles.
@@ -202,7 +202,7 @@ export default function GamePremiseModal() {
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[8.5px] text-[#5c2c16]">
               <div className="p-2 bg-[#fefce8] border border-[#fde68a]">
-                <strong>1. INSPECT CROPS:</strong> Click any crop in the Central Farm to see why it is dying and jump to its biome.
+                <strong>1. INSPECT CROPS:</strong> Click any crop at Bayer Farm to see why it is dying and jump to its biome.
               </div>
               <div className="p-2 bg-[#fefce8] border border-[#fde68a]">
                 <strong>2. JOURNEY TO BIOMES:</strong> Walk through road gates or use the Mini-Map to reach the 6 crisis zones.
@@ -222,7 +222,7 @@ export default function GamePremiseModal() {
               <span className="font-bold">CONTROLS:</span> Use <strong>Arrow Keys / WASD</strong> or <strong>Click Ground</strong> to walk.
             </div>
             <div>
-              <strong>TIP:</strong> Click crops in the Central Farm anytime to check status!
+              <strong>TIP:</strong> Click crops at Bayer Farm anytime to check status!
             </div>
           </div>
         </div>
@@ -239,7 +239,7 @@ export default function GamePremiseModal() {
             onClick={handleStart}
             className="pixel-btn-green w-full sm:w-auto px-6 py-2.5 text-[10px] sm:text-[11px] font-bold flex items-center justify-center gap-2 tracking-wider"
           >
-            <span>ENTER CENTRAL FARM & START RESTORING</span>
+            <span>ENTER BAYER FARM & START RESTORING</span>
             <ArrowRight className="w-4 h-4 text-[#86efac]" />
           </button>
         </div>

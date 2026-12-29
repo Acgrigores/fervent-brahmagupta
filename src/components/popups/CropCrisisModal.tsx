@@ -106,7 +106,7 @@ export default function CropCrisisModal() {
               </div>
               <p className="text-[10px] sm:text-[11px] text-[#fde68a]/80 mt-0.5 flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-[#fde68a]" />
-                <span>Central Farm Plot • Sourced by {biomeInfo.name}</span>
+                <span>Bayer Farm Plot • Sourced by {biomeInfo.name}</span>
               </p>
             </div>
           </div>
@@ -149,15 +149,15 @@ export default function CropCrisisModal() {
                 </div>
                 {hasSeedsInBag ? (
                   <p className="text-[#451a03] text-[11px] leading-relaxed">
-                    You already bought <strong>{seedInfo?.name}</strong> from Oakvale Farm Supply! Click <strong>Plant Seeds Now</strong> below to plant this plot and open the path to {biomeInfo.name}.
+                    You already bought <strong>{seedInfo?.name}</strong> from Honeybrook Farm Supply! Click <strong>Plant Seeds Now</strong> below to plant this plot and open the path to {biomeInfo.name}.
                   </p>
                 ) : isPrecedingGrown ? (
                   <p className="text-[#451a03] text-[11px] leading-relaxed">
-                    <strong>{seedInfo?.precedingCropName}</strong> can now grow! Visit <strong>Oakvale Farm Supply</strong> in town to buy <strong>{seedInfo?.name}</strong> for <strong>${seedInfo?.cost}</strong>, then return here to plant them.
+                    <strong>{seedInfo?.precedingCropName}</strong> can now grow! Visit <strong>Honeybrook Farm Supply</strong> in town to buy <strong>{seedInfo?.name}</strong> for <strong>${seedInfo?.cost}</strong>, then return here to plant them.
                   </p>
                 ) : (
                   <p className="text-[#451a03] text-[11px] leading-relaxed">
-                    Seeds for <strong>{crop.name}</strong> are locked in Oakvale Farm Supply until <strong>{seedInfo?.precedingCropName}</strong> can grow on your farm!
+                    Seeds for <strong>{crop.name}</strong> are locked in Honeybrook Farm Supply until <strong>{seedInfo?.precedingCropName}</strong> can grow on your farm!
                   </p>
                 )}
               </div>
@@ -200,7 +200,7 @@ export default function CropCrisisModal() {
                   <span>FARM GRASS MUST BE RESTORED FIRST</span>
                 </div>
                 <p className="text-[10.5px] text-[#854d0e] mt-0.5">
-                  The Prairie ecosystem is recovering, but the Central Farm&apos;s grass is still parched. Complete the Water Usage Pledge to bring the grass back to normal before harvesting wheat!
+                  The Prairie ecosystem is recovering, but Bayer Farm&apos;s grass is still parched. Complete the Water Usage Pledge to bring the grass back to normal before harvesting wheat!
                 </p>
               </div>
             </div>
@@ -214,7 +214,7 @@ export default function CropCrisisModal() {
                   <span>STATUS: GROWING, BUT SUBOPTIMAL PRODUCTION ({harm.baseYield}x YIELD)</span>
                 </div>
                 <p className="text-[10.5px] text-[#854d0e] mt-0.5">
-                  Ecosystem restored, but <strong>{harm.problemShort}</strong> is capping harvest output at {harm.baseYield}x! Buy <strong>{harm.shortUpgradeName}</strong> at Oakvale Farm Supply to double yield to {harm.upgradedYield}x.
+                  Ecosystem restored, but <strong>{harm.problemShort}</strong> is capping harvest output at {harm.baseYield}x! Buy <strong>{harm.shortUpgradeName}</strong> at Honeybrook Farm Supply to double yield to {harm.upgradedYield}x.
                 </p>
               </div>
             </div>
@@ -333,8 +333,8 @@ export default function CropCrisisModal() {
               </p>
               <div className="text-[10px] font-bold text-[#15803d] pt-0.5">
                 {hasUpgrade
-                  ? `Upgrade active! Harvest production boosted from ${harm.baseYield}x to ${harm.upgradedYield}x produce.`
-                  : `Ask Farmer Barnaby by the Oakvale Town pool or buy ${harm.shortUpgradeName} ($${harm.cost}) at Oakvale Farm Supply to boost production from ${harm.baseYield}x → ${harm.upgradedYield}x!`}
+                  ? `Upgrade active! Harvest boosted from ${harm.baseYield}x to ${harm.upgradedYield}x.`
+                  : `Buy it at Honeybrook Farm Supply to boost your harvest from ${harm.baseYield}x to ${harm.upgradedYield}x!`}
               </div>
             </div>
           </div>
@@ -375,7 +375,7 @@ export default function CropCrisisModal() {
                   }}
                   className="pixel-btn px-4 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1.5"
                 >
-                  <span>VISIT OAKVALE FARM STORE</span>
+                  <span>VISIT HONEYBROOK FARM STORE</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )

@@ -19,8 +19,8 @@ export default function MiniMap() {
   const { currentBiome, restoration, quests, setCurrentBiome, isBiomePathUnlocked } = useGameState();
   const [hoveredBiome, setHoveredBiome] = useState<BiomeId | null>(null);
 
-  // SVG coordinate geometry centered around Central Farm at (110, 85)
-  const farmNode = { id: 'clearing' as BiomeId, label: 'Central Farm', cx: 110, cy: 85 };
+  // SVG coordinate geometry centered around Bayer Farm at (110, 85)
+  const farmNode = { id: 'clearing' as BiomeId, label: 'Bayer Farm', cx: 110, cy: 85 };
 
   const biomeNodes: BiomeNode[] = [
     {
@@ -28,7 +28,7 @@ export default function MiniMap() {
       label: 'Town',
       cx: 30,
       cy: 135,
-      cropName: 'Oakvale Shops & Porch',
+      cropName: 'Honeybrook Shops & Porch',
     },
     {
       id: 'lake',
@@ -95,7 +95,7 @@ export default function MiniMap() {
   const activeHover = hoveredBiome
     ? biomeNodes.find((b) => b.id === hoveredBiome) ||
       (hoveredBiome === 'clearing'
-        ? { label: 'Central Farm', cropName: '6 Crops', id: 'clearing' as BiomeId, cx: 110, cy: 85 }
+        ? { label: 'Bayer Farm', cropName: '6 Crops', id: 'clearing' as BiomeId, cx: 110, cy: 85 }
         : null)
     : null;
 
@@ -136,7 +136,7 @@ export default function MiniMap() {
       {/* Interactive Path Map SVG - Retro Pixel Parchment */}
       <div className="relative w-full h-40 bg-[#fde68a]/35 border-2 border-[#5c2c16] overflow-hidden flex items-center justify-center">
         <svg viewBox="0 0 220 170" className="w-full h-full relative z-10">
-          {/* Color-Coded Branching Paths from Central Farm to Each Biome (only exist when seed is planted) */}
+          {/* Color-Coded Branching Paths from Bayer Farm to Each Biome (only exist when seed is planted) */}
           {biomeNodes.filter((node) => isFarmUnlocked && isBiomePathUnlocked(node.id)).map((node) => {
             const isHovered = hoveredBiome === node.id;
             const isSolved = isBiomeSolved(node.id);
@@ -186,7 +186,7 @@ export default function MiniMap() {
             );
           })}
 
-          {/* Central Farm Hub Node - Click to travel there */}
+          {/* Bayer Farm Hub Node - Click to travel there */}
           <g
             className={isFarmUnlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-65'}
             onClick={() => handleSelectBiome('clearing')}

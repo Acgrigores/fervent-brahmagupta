@@ -40,7 +40,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('produce_bread', '/assets/crops/produce_bread.png');
   scene.load.image('produce_coffee_cup', '/assets/crops/produce_coffee_cup.png');
 
-  // Oakvale Town Sprites, NPC Buildings & Full People
+  // Honeybrook Town Sprites, NPC Buildings & Full People
   scene.load.image('barn', '/assets/sprites/barn.png');
   scene.load.image('florist', '/assets/sprites/florist.png');
   (['npc_bldg_1', 'npc_bldg_2', 'npc_bldg_3', 'npc_bldg_4', 'npc_bldg_5'] as const).forEach((key) => {

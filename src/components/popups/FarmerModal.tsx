@@ -305,7 +305,7 @@ export default function FarmerModal() {
     if (hasSeedsInBag) {
       adviceLine = `You already have ${seedInfo?.name || 'those seeds'} in your bag! Head to the farm and click the empty plot to plant them and open the path to ${biomeInfo.name}.`;
     } else if (isPrecedingGrown) {
-      adviceLine = `${seedInfo?.precedingCropName} can now grow! Visit Oakvale Farm Supply to buy ${seedInfo?.name} for $${seedInfo?.cost}.`;
+      adviceLine = `${seedInfo?.precedingCropName} can now grow! Visit Honeybrook Farm Supply to buy ${seedInfo?.name} for $${seedInfo?.cost}.`;
     } else {
       adviceLine = `Seeds for ${crop.name} stay locked at Farm Supply until ${seedInfo?.precedingCropName} can grow on your farm.`;
     }
@@ -320,7 +320,7 @@ export default function FarmerModal() {
   } else if (isGrowing) {
     adviceLine = `${crop.name} is sprouting at optimal 2x production with ${harm.shortUpgradeName}! ${formattedTime} remaining until harvest.`;
   } else {
-    adviceLine = `${crop.name} is flourishing at full 2x optimal yield thanks to ${harm.shortUpgradeName}! Harvest it on the farm and sell it in Oakvale Town.`;
+    adviceLine = `${crop.name} is flourishing at full 2x optimal yield thanks to ${harm.shortUpgradeName}! Harvest it on the farm and sell it in Honeybrook Town.`;
   }
 
   const clampedConsultLeft = isPortrait
