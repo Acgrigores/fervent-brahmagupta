@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useGameState, CROP_SEED_CATALOG } from '@/context/GameStateContext';
+import { useGameState, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG } from '@/context/GameStateContext';
+import { FARM_CROPS } from '@/data/animals';
 import {
   SHOP_DIALOGUES,
   ShopBuildingId,
@@ -9,6 +10,12 @@ import {
 } from '@/data/dialogues';
 import GrandmaDialogueOverlay from '@/components/town/GrandmaDialogueOverlay';
 import { sounds } from '@/utils/soundEffects';
+import {
+  WalkableRect,
+  isPointOnWalkablePath,
+  getClosestPointOnWalkablePath,
+  findPath,
+} from '@/game/scene/pathfinding';
 import {
   ArrowLeft,
   X,
@@ -49,17 +56,40 @@ interface ShopThemeConfig {
   fixtures: CounterFixture[];
 }
 
-// Check if a player point (px, py in %) collides with any solid counter/fixture
-function hitsAnyFixture(px: number, py: number, fixtures: CounterFixture[]): boolean {
-  const padX = 2.5;
-  const padY = 2.2;
-  return fixtures.some(
-    (f) =>
-      px >= f.box.x1 - padX &&
-      px <= f.box.x2 + padX &&
-      py >= f.box.y1 - padY &&
-      py <= f.box.y2 + padY
-  );
+// Walkable floor regions in shop percentage coordinates (0-100)
+const SHOP_WALKABLE_POLYS: WalkableRect[] = [
+  // Main interior customer floor (clears left/right 3.5% walls and top 24% wall)
+  { x: 6.8, y: 29.5, width: 86.4, height: 59.0 },
+  // Center front exit doorway threshold
+  { x: 45.0, y: 86.0, width: 10.0, height: 8.5 },
+];
+
+// Build padded solid collision rectangles for counters, display tables, and the employee area behind the counter
+function getShopObstacles(fixtures: CounterFixture[]): WalkableRect[] {
+  const padX = 3.5;
+  const padTop = 1.5;
+  const padBottom = 3.8;
+
+  return fixtures.map((f) => {
+    if (f.id === 'main_counter') {
+      // Extend main service counter collision up to the back wall so the player cannot walk behind it or into the shopkeeper
+      const x = f.box.x1 - padX;
+      const y = 24;
+      return {
+        x,
+        y,
+        width: f.box.x2 - f.box.x1 + padX * 2,
+        height: f.box.y2 + padBottom - y,
+      };
+    }
+
+    return {
+      x: f.box.x1 - padX,
+      y: f.box.y1 - padTop,
+      width: f.box.x2 - f.box.x1 + padX * 2,
+      height: f.box.y2 - f.box.y1 + padTop + padBottom,
+    };
+  });
 }
 
 export default function TownBuildingModal() {
@@ -76,12 +106,18 @@ export default function TownBuildingModal() {
     sellSunflowersToFlorist,
     cropPlots,
     ownedSeeds,
+    ownedUpgrades,
     canCropGrow,
     buyCropSeed,
+    buyCropUpgrade,
+    farmSupplyTab,
+    setFarmSupplyTab,
     testHarvestCrop,
     addTownMoney,
     hasFarmerRetired,
     drinkCoffee,
+    speedBoostUntil,
+    isNonShopPopupOpen,
     customCharacterDataUrl,
     customCharacterBlinkDataUrl,
   } = useGameState();
@@ -119,10 +155,23 @@ export default function TownBuildingModal() {
   const farmerPosRef = useRef(farmerPos);
   farmerPosRef.current = farmerPos;
 
-  const targetPosRef = useRef<{ x: number; y: number } | null>(null);
+  const shopWaypointsRef = useRef<{ x: number; y: number }[]>([]);
   const keysPressedRef = useRef<Set<string>>(new Set());
   const openedAtRef = useRef<number>(0);
   const lastStepSoundRef = useRef<number>(0);
+  const speedBoostUntilRef = useRef<number | null>(speedBoostUntil);
+  speedBoostUntilRef.current = speedBoostUntil;
+
+  const isShopPopupOpen = activeSpeaker !== null || isNonShopPopupOpen;
+  const isShopPopupOpenRef = useRef<boolean>(isShopPopupOpen);
+  isShopPopupOpenRef.current = isShopPopupOpen;
+
+  useEffect(() => {
+    if (isShopPopupOpen) {
+      shopWaypointsRef.current = [];
+      keysPressedRef.current.clear();
+    }
+  }, [isShopPopupOpen]);
 
   // Listen to Grandma's in-world viewport coordinates so she stays where she is
   useEffect(() => {
@@ -145,9 +194,9 @@ export default function TownBuildingModal() {
       const startPos = { x: 50, y: 78, flip: false };
       setFarmerPos(startPos);
       farmerPosRef.current = startPos;
-      targetPosRef.current = null;
+      shopWaypointsRef.current = [];
       keysPressedRef.current.clear();
-      setActiveSpeaker(null);
+      setActiveSpeaker(activeTownBuilding === 'farm_supply' ? 'shopkeeper' : null);
     }
   }, [activeTownBuilding]);
 
@@ -415,8 +464,9 @@ export default function TownBuildingModal() {
           const unlockedCount = CROP_SEED_CATALOG.filter(
             (s) => ownedSeeds[s.biome] || cropPlots[s.biome]?.planted
           ).length;
+          const upgradesBought = CROP_UPGRADE_CATALOG.filter((u) => ownedUpgrades[u.biome]).length;
           return {
-            name: 'OAKVALE FARM SUPPLY & SEEDS',
+            name: 'OAKVALE FARM SUPPLY, SEEDS & BAYER UPGRADES',
             wallBg: '#ffedd5',
             wallAccent: '#fed7aa',
             wainscotBg: '#7c2d12',
@@ -428,13 +478,13 @@ export default function TownBuildingModal() {
             counterBorder: '#2e1005',
             pillBg: '#b45309',
             personSprite: '/assets/sprites/person_supply.png',
-            stockCount: unlockedCount,
-            unitLabel: 'Seeds Unlocked',
+            stockCount: unlockedCount + upgradesBought,
+            unitLabel: 'Seeds & Upgrades',
             emblemSrc: '/assets/crops/produce_wheat.png',
             fixtures: [
               {
                 id: 'main_counter',
-                label: 'Seed & Supply Counter',
+                label: 'Seed & Bayer Agronomy Counter',
                 box: { x1: 31, y1: 34, x2: 69, y2: 44 },
                 items: [
                   { src: '/assets/crops/produce_wheat.png', alt: 'Wheat Seeds', active: true },
@@ -445,7 +495,7 @@ export default function TownBuildingModal() {
               },
               {
                 id: 'left_table',
-                label: 'Rice & Apple Crates',
+                label: 'Crop Seed Crates',
                 box: { x1: 12, y1: 52, x2: 27, y2: 66 },
                 items: [
                   { src: '/assets/crops/produce_apple.png', alt: 'Apple Crate', active: true },
@@ -454,11 +504,11 @@ export default function TownBuildingModal() {
               },
               {
                 id: 'right_table',
-                label: 'Roast & Grain Sample Bin',
+                label: 'Bayer Crop Science Upgrades',
                 box: { x1: 73, y1: 52, x2: 88, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_coffee.png', alt: 'Coffee Sample', active: true },
-                  { src: '/assets/crops/produce_wheat.png', alt: 'Wheat Bundle', active: true },
+                  { src: '/assets/crops/produce_coffee.png', alt: 'FieldView Tech', active: true },
+                  { src: '/assets/crops/produce_wheat.png', alt: 'CoverCrops Kit', active: true },
                 ],
               },
             ],
@@ -466,23 +516,41 @@ export default function TownBuildingModal() {
         }
       }
     },
-    [townFoodSupply, cropInventory, ownedSeeds, cropPlots]
+    [townFoodSupply, cropInventory, ownedSeeds, ownedUpgrades, cropPlots]
   );
 
   const theme = buildShopTheme(shopId);
 
-  // Keyboard (WASD / Arrow Keys) & click-to-walk movement loop inside the shop
+  // Keyboard (WASD / Arrow Keys) & obstacle-avoiding click-to-walk movement loop inside the shop
   useEffect(() => {
     if (!isShop) return;
 
+    const obstacles = getShopObstacles(theme.fixtures);
+    const isWalkable = (px: number, py: number) =>
+      isPointOnWalkablePath(SHOP_WALKABLE_POLYS, px, py, 0, obstacles, 0);
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      const activeTag = (document.activeElement?.tagName || '').toLowerCase();
+      if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') {
+        return;
+      }
+
       const k = e.key.toLowerCase();
+      if (k === 'escape') {
+        if (activeSpeaker !== null) {
+          setActiveSpeaker(null);
+        } else if (!isShopPopupOpenRef.current) {
+          closeTownBuilding();
+        }
+        return;
+      }
+
+      if (isShopPopupOpenRef.current) return;
+
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
         keysPressedRef.current.add(k);
-        targetPosRef.current = null;
-      } else if (k === 'escape') {
-        closeTownBuilding();
+        shopWaypointsRef.current = [];
       }
     };
 
@@ -500,6 +568,13 @@ export default function TownBuildingModal() {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
+      if (isShopPopupOpenRef.current) {
+        shopWaypointsRef.current = [];
+        keysPressedRef.current.clear();
+        animId = requestAnimationFrame(tick);
+        return;
+      }
+
       const keys = keysPressedRef.current;
       let vx = 0;
       let vy = 0;
@@ -509,58 +584,88 @@ export default function TownBuildingModal() {
       if (keys.has('s') || keys.has('arrowdown')) vy += 1;
 
       const cur = farmerPosRef.current;
-      let nextX = cur.x;
-      let nextY = cur.y;
+      let finalX = cur.x;
+      let finalY = cur.y;
       let flip = cur.flip;
-      let moved = false;
+      let attemptedMove = false;
 
-      const speed = 28; // % per second
+      // Actual speed boost multiplier is 1.5x (UI displays 2x speed)
+      const isCoffeeBoosted = Boolean(
+        speedBoostUntilRef.current && Date.now() < speedBoostUntilRef.current
+      );
+      const speed = isCoffeeBoosted ? 28 * 1.5 : 28; // % per second
 
       if (vx !== 0 || vy !== 0) {
-        const len = Math.hypot(vx, vy);
-        nextX += (vx / len) * speed * dt;
-        nextY += (vy / len) * speed * dt;
+        attemptedMove = true;
         if (vx < 0) flip = true;
         if (vx > 0) flip = false;
-        moved = true;
-      } else if (targetPosRef.current) {
-        const dx = targetPosRef.current.x - cur.x;
-        const dy = targetPosRef.current.y - cur.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 1.2) {
-          targetPosRef.current = null;
-        } else {
-          nextX += (dx / dist) * speed * dt;
-          nextY += (dy / dist) * speed * dt;
-          if (dx < -0.2) flip = true;
-          if (dx > 0.2) flip = false;
-          moved = true;
+
+        const len = Math.hypot(vx, vy);
+        const nvx = vx / len;
+        const nvy = vy / len;
+        const totalDist = speed * dt;
+        const subSteps = Math.max(1, Math.ceil(totalDist / 0.45));
+        const stepDist = totalDist / subSteps;
+
+        for (let i = 0; i < subSteps; i++) {
+          const candX = finalX + nvx * stepDist;
+          const candY = finalY + nvy * stepDist;
+
+          if (isWalkable(candX, candY)) {
+            finalX = candX;
+            finalY = candY;
+          } else {
+            if (nvx !== 0 && isWalkable(candX, finalY)) {
+              finalX = candX;
+            }
+            if (nvy !== 0 && isWalkable(finalX, candY)) {
+              finalY = candY;
+            }
+          }
+        }
+      } else if (shopWaypointsRef.current.length > 0) {
+        attemptedMove = true;
+        let remainingStep = speed * dt;
+
+        while (remainingStep > 0 && shopWaypointsRef.current.length > 0) {
+          const target = shopWaypointsRef.current[0];
+          const dx = target.x - finalX;
+          const dy = target.y - finalY;
+          const dist = Math.hypot(dx, dy);
+
+          if (dx < -0.05) flip = true;
+          else if (dx > 0.05) flip = false;
+
+          if (dist <= remainingStep) {
+            if (isWalkable(target.x, target.y)) {
+              finalX = target.x;
+              finalY = target.y;
+            }
+            remainingStep -= dist;
+            shopWaypointsRef.current.shift();
+          } else {
+            const nx = finalX + (dx / dist) * remainingStep;
+            const ny = finalY + (dy / dist) * remainingStep;
+            if (isWalkable(nx, ny)) {
+              finalX = nx;
+              finalY = ny;
+            } else {
+              // Stop cleanly instead of bumping or grinding against an obstacle
+              shopWaypointsRef.current = [];
+            }
+            remainingStep = 0;
+          }
         }
       }
 
-      if (moved) {
-        // Wall boundaries (left: 6%, right: 94%, top wall: 29%, bottom wall: 89% except doorway!)
-        const inDoorwayX = nextX >= 45 && nextX <= 55;
-        const maxY = inDoorwayX ? 94 : 89;
-        nextX = Math.max(6, Math.min(94, nextX));
-        nextY = Math.max(29, Math.min(maxY, nextY));
-
-        // Slide along counters/fixtures cleanly
-        let finalX = cur.x;
-        let finalY = cur.y;
-        if (!hitsAnyFixture(nextX, cur.y, theme.fixtures)) {
-          finalX = nextX;
-        }
-        if (!hitsAnyFixture(finalX, nextY, theme.fixtures)) {
-          finalY = nextY;
-        }
-
-        if (finalX !== cur.x || finalY !== cur.y || flip !== cur.flip) {
+      if (attemptedMove) {
+        const actuallyMoved = Math.hypot(finalX - cur.x, finalY - cur.y) > 0.001;
+        if (actuallyMoved || flip !== cur.flip) {
           const updated = { x: finalX, y: finalY, flip };
           farmerPosRef.current = updated;
           setFarmerPos(updated);
 
-          if (now - lastStepSoundRef.current > 260) {
+          if (actuallyMoved && now - lastStepSoundRef.current > (isCoffeeBoosted ? 190 : 260)) {
             lastStepSoundRef.current = now;
             sounds.playStep('town');
           }
@@ -589,7 +694,7 @@ export default function TownBuildingModal() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [isShop, closeTownBuilding, theme.fixtures]);
+  }, [isShop, closeTownBuilding, theme.fixtures, activeSpeaker]);
 
   if (!activeTownBuilding) return null;
 
@@ -624,15 +729,41 @@ export default function TownBuildingModal() {
     { count: theme.stockCount, cash: townMoney }
   );
 
-  // Click-to-walk on the floor
+  // Click-to-walk on the floor (blocked while any pop-up is open; routes around counters & tables)
   const handleFloorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isShopPopupOpenRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = ((e.clientX - rect.left) / rect.width) * 100;
     const clickY = ((e.clientY - rect.top) / rect.height) * 100;
-    targetPosRef.current = {
-      x: Math.max(6, Math.min(94, clickX)),
-      y: Math.max(29, Math.min(91, clickY)),
-    };
+
+    const obstacles = getShopObstacles(theme.fixtures);
+    const cur = farmerPosRef.current;
+    const startPt = isPointOnWalkablePath(SHOP_WALKABLE_POLYS, cur.x, cur.y, 0, obstacles, 0)
+      ? { x: cur.x, y: cur.y }
+      : getClosestPointOnWalkablePath(SHOP_WALKABLE_POLYS, cur.x, cur.y, obstacles, 0.4, 0.3);
+    const destPt = getClosestPointOnWalkablePath(
+      SHOP_WALKABLE_POLYS,
+      clickX,
+      clickY,
+      obstacles,
+      0.4,
+      0.3
+    );
+
+    const waypoints = findPath(
+      SHOP_WALKABLE_POLYS,
+      100,
+      100,
+      1.0,
+      startPt.x,
+      startPt.y,
+      destPt.x,
+      destPt.y,
+      obstacles,
+      0.1
+    );
+
+    shopWaypointsRef.current = waypoints;
   };
 
   return (
@@ -643,7 +774,7 @@ export default function TownBuildingModal() {
       className="fixed top-[48px] inset-x-0 bottom-0 z-30 bg-[#140702] flex flex-col select-none font-pixel overflow-hidden animate-in fade-in duration-150"
     >
       {/* Top Interior Room Header Bar */}
-      <div className="bg-[#2e1005] border-b-4 border-[#140702] px-4 py-2 flex items-center justify-between text-[#fffbeb] z-20">
+      <div className="bg-[#2e1005] border-b-4 border-[#140702] px-4 py-2 flex items-center justify-between text-[#fffbeb] z-[130]">
         <div className="flex items-center gap-3">
           <button
             onClick={() => {
@@ -670,7 +801,20 @@ export default function TownBuildingModal() {
         </div>
 
         <div className="flex items-center gap-3">
-          {shopId !== 'farm_supply' && (
+          {shopId === 'farm_supply' ? (
+            <button
+              onClick={() => {
+                sounds.playClick();
+                setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
+              }}
+              className="px-3 py-1 bg-[#14532d] hover:bg-[#166534] border-2 border-[#86efac] text-[#bbf7d0] text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#fde68a]" />
+              <span>
+                {activeSpeaker === 'shopkeeper' ? 'HIDE STORE CATALOG' : 'OPEN SEEDS & BAYER UPGRADES'}
+              </span>
+            </button>
+          ) : (
             <div
               className={`px-3 py-1 border-2 text-[10px] font-bold flex items-center gap-2 ${
                 isEmpty
@@ -748,7 +892,7 @@ export default function TownBuildingModal() {
 
         {/* LEFT EDGE WALL */}
         <div
-          className="absolute top-0 bottom-0 left-0 w-[3.5%] border-r-4 pointer-events-none z-10"
+          className="absolute top-0 bottom-0 left-0 w-[3.5%] border-r-4 pointer-events-none z-[95]"
           style={{
             backgroundColor: theme.wainscotBg,
             borderColor: theme.counterBorder,
@@ -757,7 +901,7 @@ export default function TownBuildingModal() {
 
         {/* RIGHT EDGE WALL */}
         <div
-          className="absolute top-0 bottom-0 right-0 w-[3.5%] border-l-4 pointer-events-none z-10"
+          className="absolute top-0 bottom-0 right-0 w-[3.5%] border-l-4 pointer-events-none z-[95]"
           style={{
             backgroundColor: theme.wainscotBg,
             borderColor: theme.counterBorder,
@@ -766,14 +910,14 @@ export default function TownBuildingModal() {
 
         {/* BOTTOM EDGE WALL (Left & Right segments framing the center Exit Door) */}
         <div
-          className="absolute bottom-0 left-0 w-[43%] h-[6.5%] border-t-4 pointer-events-none z-10"
+          className="absolute bottom-0 left-0 w-[43%] h-[6.5%] border-t-4 pointer-events-none z-[95]"
           style={{
             backgroundColor: theme.wainscotBg,
             borderColor: theme.counterBorder,
           }}
         />
         <div
-          className="absolute bottom-0 right-0 w-[43%] h-[6.5%] border-t-4 pointer-events-none z-10"
+          className="absolute bottom-0 right-0 w-[43%] h-[6.5%] border-t-4 pointer-events-none z-[95]"
           style={{
             backgroundColor: theme.wainscotBg,
             borderColor: theme.counterBorder,
@@ -795,7 +939,13 @@ export default function TownBuildingModal() {
               key={fixture.id}
               onClick={(e) => {
                 e.stopPropagation();
-                if (isMain) {
+                if (isNonShopPopupOpen) return;
+                if (shopId === 'farm_supply') {
+                  sounds.playClick();
+                  if (fixture.id === 'right_table') setFarmSupplyTab('upgrades');
+                  else if (fixture.id === 'left_table') setFarmSupplyTab('seeds');
+                  setActiveSpeaker('shopkeeper');
+                } else if (isMain) {
                   sounds.playClick();
                   setActiveSpeaker('shopkeeper');
                 }
@@ -805,8 +955,9 @@ export default function TownBuildingModal() {
                 top: topPct,
                 width: widthPct,
                 height: heightPct,
+                zIndex: Math.round(fixture.box.y2),
               }}
-              className="absolute flex flex-col items-center justify-end z-10"
+              className="absolute flex flex-col items-center justify-end"
               title={fixture.label}
             >
               {/* Shop Counter / Shelf Image */}
@@ -852,11 +1003,12 @@ export default function TownBuildingModal() {
         <div
           onClick={(e) => {
             e.stopPropagation();
+            if (isNonShopPopupOpen) return;
             sounds.playClick();
             setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
           }}
-          style={{ left: '50%', top: '35%' }}
-          className="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer group z-10"
+          style={{ left: '50%', top: '35%', zIndex: 35 }}
+          className="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer group"
         >
           {activeSpeaker !== 'shopkeeper' && (
             <div className="relative mb-2 px-3 py-1 rounded-[14px] bg-[#fffdf4] text-[#3b200d] border-2 border-[#5c2c16] shadow-md text-[11px] font-bold leading-none animate-bounce">
@@ -893,10 +1045,252 @@ export default function TownBuildingModal() {
         {/* ================================================================ */}
         {/* SHOPKEEPER SPEECH BUBBLE + SELL/BUY ACTIONS                      */}
         {/* ============================================================================ */}
-        {activeSpeaker === 'shopkeeper' && (
+        {activeSpeaker === 'shopkeeper' && shopId === 'farm_supply' && (
           <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
-            className="absolute left-1/2 -translate-x-1/2 top-[18%] z-30 w-[315px] sm:w-[390px] flex flex-col items-center animate-in zoom-in-95 duration-150"
+            className="absolute left-1/2 -translate-x-1/2 top-[5%] z-[120] w-[94%] max-w-[680px] max-h-[83%] flex flex-col bg-[#fffdf4] text-[#3b200d] rounded-[18px] border-[3px] border-[#5c2c16] shadow-[0_8px_0_rgba(46,16,5,0.45)] overflow-hidden animate-in zoom-in-95 duration-150"
+          >
+            {/* Shopkeeper Hank Header */}
+            <div className="px-4 py-3 bg-[#78350f] text-[#fffbeb] border-b-[3px] border-[#5c2c16] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={theme.personSprite}
+                  alt={dialogueEntry.shopkeeperName}
+                  className="w-8 h-10 object-contain bg-[#fef3c7] border-2 border-[#fde68a] rounded px-0.5 flex-shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-bold text-[#fde68a] flex flex-wrap items-center gap-2">
+                    <span>{dialogueEntry.shopkeeperName} — Oakvale Farm Store</span>
+                    <span className="px-2 py-0.5 bg-[#14532d] border border-[#86efac] text-[#bbf7d0] text-[8.5px]">
+                      Cash: ${townMoney}
+                    </span>
+                  </div>
+                  <p className="text-[9px] text-[#fed7aa] leading-snug mt-0.5 truncate">
+                    &ldquo;{shopkeeperText}&rdquo;
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => {
+                  sounds.playClick();
+                  setActiveSpeaker(null);
+                }}
+                className="p-1 pixel-btn-red text-[9px] flex-shrink-0"
+                title="Close Store Catalog"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Store Tabs: Bayer Crop Upgrades vs Crop Seeds */}
+            <div className="grid grid-cols-2 bg-[#f5e6c8] border-b-2 border-[#5c2c16]">
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playClick();
+                  setFarmSupplyTab('upgrades');
+                }}
+                className={`py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 cursor-pointer border-r border-[#5c2c16] ${
+                  farmSupplyTab === 'upgrades'
+                    ? 'bg-[#dcfce7] text-[#14532d] shadow-inner'
+                    : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
+                }`}
+              >
+                <span>🔬 BAYER CROP UPGRADES</span>
+                <span className="px-1.5 py-0.5 rounded bg-[#14532d] text-[#bbf7d0] text-[8px]">
+                  {CROP_UPGRADE_CATALOG.filter((u) => ownedUpgrades[u.biome]).length}/6
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playClick();
+                  setFarmSupplyTab('seeds');
+                }}
+                className={`py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  farmSupplyTab === 'seeds'
+                    ? 'bg-[#fef08a] text-[#451a03] shadow-inner'
+                    : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
+                }`}
+              >
+                <span>🌱 CROP SEEDS</span>
+                <span className="px-1.5 py-0.5 rounded bg-[#78350f] text-[#fde68a] text-[8px]">
+                  {CROP_SEED_CATALOG.filter((s) => ownedSeeds[s.biome] || cropPlots[s.biome]?.planted).length}/5
+                </span>
+              </button>
+            </div>
+
+            {/* Scrollable Store Body */}
+            <div className="p-3.5 overflow-y-auto space-y-2.5 flex-1 bg-[#fcf6e8]">
+              {farmSupplyTab === 'upgrades' ? (
+                <>
+                  <div className="p-2.5 bg-[#ecfdf5] border-2 border-[#15803d] text-[#14532d] text-[9.5px] leading-relaxed">
+                    <strong>🔬 Solve Plant Harm Factor #2 (Real Farming Challenges):</strong> Even after restoring a biome, each crop suffers from a real-world agronomic issue that caps production at <strong>1x (Suboptimal)</strong>. Buy Bayer Crop Science upgrades below to solve the issue and double harvest output to <strong>2x Produce (+100%)</strong>!
+                  </div>
+
+                  {CROP_UPGRADE_CATALOG.map((upgrade) => {
+                    const crop = FARM_CROPS[upgrade.biome];
+                    const isBought = Boolean(ownedUpgrades[upgrade.biome]);
+                    const isPlanted = Boolean(cropPlots[upgrade.biome]?.planted);
+                    const canAfford = townMoney >= upgrade.cost;
+                    const isBuyable = !isBought && isPlanted && canAfford;
+
+                    return (
+                      <div
+                        key={upgrade.id}
+                        className={`p-3 border-2 space-y-2 ${
+                          isBought
+                            ? 'bg-[#f0fdf4] border-[#15803d]'
+                            : isPlanted
+                            ? 'bg-[#fffbf2] border-[#5c2c16]'
+                            : 'bg-[#f5f5f4] border-[#a8a29e] opacity-90'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={crop.produceIcon || crop.icon}
+                              alt={crop.name}
+                              className="w-9 h-9 object-contain border-2 border-[#5c2c16] bg-[#fef3c7] p-1 flex-shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold text-[#2e1005] flex flex-wrap items-center gap-1.5">
+                                <span>{upgrade.bayerUpgradeName}</span>
+                                <span className="px-1.5 py-0.5 bg-[#0284c7] text-white text-[7.5px] uppercase">
+                                  {upgrade.bayerPillar}
+                                </span>
+                              </div>
+                              <div className="text-[9px] text-[#78350f] font-bold mt-0.5">
+                                Target Crop: {crop.name} • Yield Boost: {upgrade.baseYield}x → {upgrade.upgradedYield}x per Harvest
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex-shrink-0">
+                            {isBought ? (
+                              <span className="inline-block px-3 py-1.5 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
+                                ✓ ACTIVE (2x YIELD)
+                              </span>
+                            ) : !isPlanted ? (
+                              <span className="inline-block px-3 py-1.5 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#57534e] text-[9px] font-bold">
+                                🔒 Plant {crop.produceName || crop.name} First (${upgrade.cost})
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => buyCropUpgrade(upgrade.biome)}
+                                disabled={!isBuyable}
+                                className={`px-3.5 py-1.5 border-2 text-[9.5px] font-bold ${
+                                  isBuyable
+                                    ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_2px_0_#14532d] cursor-pointer'
+                                    : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
+                                }`}
+                              >
+                                {canAfford
+                                  ? `🛒 Buy Upgrade ($${upgrade.cost})`
+                                  : `Need $${upgrade.cost} (Have $${townMoney})`}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Harm Factor & Bayer Solution Explanations */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[9px] leading-relaxed pt-1 border-t border-[#ecd9ba]">
+                          <div className="p-2 bg-[#fff1f2] border border-[#fda4af] text-[#881337]">
+                            <div className="font-bold uppercase text-[8.5px] text-[#9f1239] mb-0.5">
+                              ⚠️ Harm Factor: {upgrade.problemTitle}
+                            </div>
+                            <p>{upgrade.problemExplanation}</p>
+                          </div>
+                          <div className="p-2 bg-[#f0f9ff] border border-[#7dd3fc] text-[#0c4a6e]">
+                            <div className="font-bold uppercase text-[8.5px] text-[#0369a1] mb-0.5">
+                              🔬 How Bayer Helps ({upgrade.problemCategory}):
+                            </div>
+                            <p>{upgrade.bayerSolutionExplanation}</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  <div className="p-2.5 bg-[#fefce8] border-2 border-[#ca8a04] text-[#713f12] text-[9.5px] leading-relaxed">
+                    <strong>🌱 Expand Your Eco-Farm:</strong> Unlock new seeds sequentially as each preceding crop is restored. Planting a seed on the Central Farm opens the path to its neighboring biome!
+                  </div>
+
+                  {CROP_SEED_CATALOG.map((seed) => {
+                    const isOwnedOrPlanted = Boolean(ownedSeeds[seed.biome] || cropPlots[seed.biome]?.planted);
+                    const isPlanted = Boolean(cropPlots[seed.biome]?.planted);
+                    const isUnlocked = canCropGrow(seed.precedingBiome);
+                    const canAfford = townMoney >= seed.cost;
+                    const isBuyable = !isOwnedOrPlanted && isUnlocked && canAfford;
+
+                    return (
+                      <div
+                        key={seed.id}
+                        className={`p-2.5 border-2 flex flex-wrap items-center justify-between gap-2.5 ${
+                          isOwnedOrPlanted
+                            ? 'bg-[#f0fdf4] border-[#15803d]'
+                            : isUnlocked
+                            ? 'bg-[#fffbf2] border-[#5c2c16]'
+                            : 'bg-[#f5f5f4] border-[#a8a29e] opacity-85'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <img
+                            src={seed.produceIcon}
+                            alt={seed.name}
+                            className="w-8 h-8 object-contain border border-[#5c2c16] bg-[#fef3c7] p-0.5 flex-shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[10.5px] font-bold text-[#2e1005]">
+                              {seed.icon} {seed.name}
+                            </div>
+                            <p className="text-[8.5px] text-[#78350f]">{seed.description}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex-shrink-0">
+                          {isOwnedOrPlanted ? (
+                            <span className="inline-block px-3 py-1 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
+                              {isPlanted ? '✓ PLANTED' : '✓ IN SATCHEL'}
+                            </span>
+                          ) : !isUnlocked ? (
+                            <span className="inline-block px-3 py-1 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#78716c] text-[8.5px] font-bold">
+                              🔒 Grow {seed.precedingCropName} First
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => buyCropSeed(seed.biome)}
+                              disabled={!isBuyable}
+                              className={`px-3.5 py-1.5 border-2 text-[9px] font-bold ${
+                                isBuyable
+                                  ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_2px_0_#14532d] cursor-pointer'
+                                  : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
+                              }`}
+                            >
+                              {canAfford ? `Buy Seeds ($${seed.cost})` : `Need $${seed.cost}`}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeSpeaker === 'shopkeeper' && shopId !== 'farm_supply' && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute left-1/2 -translate-x-1/2 top-[18%] z-[120] w-[315px] sm:w-[390px] flex flex-col items-center animate-in zoom-in-95 duration-150"
           >
             <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[24px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
               <div
@@ -1129,31 +1523,6 @@ export default function TownBuildingModal() {
                   )}
                 </>
               )}
-
-              {shopId === 'farm_supply' &&
-                CROP_SEED_CATALOG.filter(
-                  (seed) => !ownedSeeds[seed.biome] && !cropPlots[seed.biome]?.planted
-                ).map((seed) => {
-                  const isUnlocked = canCropGrow(seed.precedingBiome);
-                  const canAfford = townMoney >= seed.cost;
-                  const isBuyable = isUnlocked && canAfford;
-                  return (
-                    <button
-                      key={seed.id}
-                      onClick={() => buyCropSeed(seed.biome)}
-                      disabled={!isBuyable}
-                      className={`px-3 py-1.5 rounded-full border-2 text-[9px] font-bold ${
-                        isBuyable
-                          ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_3px_0_#14532d] cursor-pointer'
-                          : 'bg-[#e7e5e4] text-[#78716c] border-[#a8a29e] cursor-not-allowed'
-                      }`}
-                    >
-                      {isUnlocked
-                        ? `${seed.icon} Buy ${seed.name} ($${seed.cost})`
-                        : `🔒 ${seed.name} (Grow ${seed.precedingCropName} first)`}
-                    </button>
-                  );
-                })}
             </div>
           </div>
         )}
@@ -1165,8 +1534,9 @@ export default function TownBuildingModal() {
           style={{
             left: `${farmerPos.x}%`,
             top: `${farmerPos.y}%`,
+            zIndex: Math.round(farmerPos.y),
           }}
-          className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-20 flex flex-col items-center"
+          className="absolute -translate-x-1/2 -translate-y-full pointer-events-none flex flex-col items-center"
         >
           {customCharacterDataUrl && (
             <img
@@ -1188,10 +1558,11 @@ export default function TownBuildingModal() {
         <button
           onClick={(e) => {
             e.stopPropagation();
+            if (isShopPopupOpenRef.current) return;
             sounds.playClick();
             closeTownBuilding();
           }}
-          className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[14%] min-w-[116px] h-[9%] min-h-[44px] bg-[#451a03] hover:bg-[#78350f] border-t-4 border-x-4 border-[#2e1005] flex flex-col items-center justify-center gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.4)] z-20 group cursor-pointer"
+          className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[14%] min-w-[116px] h-[9%] min-h-[44px] bg-[#451a03] hover:bg-[#78350f] border-t-4 border-x-4 border-[#2e1005] flex flex-col items-center justify-center gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.4)] z-[96] group cursor-pointer"
           title="Walk here or click to exit back to Oakvale Town"
         >
           <div className="flex items-center gap-1.5 text-[#fde68a] text-[9.5px] font-bold">

@@ -54,9 +54,8 @@ const ADS: EcoAd[] = [
 ];
 
 export default function DummyAdBanner() {
-  const { triggerAdBoost } = useGameState();
+  const { triggerAdBoost, isAdInfoOpen: showInfo, setIsAdInfoOpen: setShowInfo } = useGameState();
   const [adIndex, setAdIndex] = useState(0);
-  const [showInfo, setShowInfo] = useState(false);
   const [boostCooldown, setBoostCooldown] = useState(false);
 
   // Rotate ads every 10 seconds
@@ -125,7 +124,12 @@ export default function DummyAdBanner() {
 
       {/* Info Modal - Pixel Art Farm Theme */}
       {showInfo && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel"
+        >
           <div className="relative w-full max-w-md pixel-panel p-5 text-[#2e1005] shadow-2xl">
             <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2.5 mb-3">
               <h3 className="font-pixel-heading text-xs text-[#5c2c16] flex items-center gap-2">

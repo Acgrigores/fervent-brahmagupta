@@ -15,12 +15,37 @@ function distanceBetween(x1: number, y1: number, x2: number, y2: number): number
   return Math.sqrt(dx * dx + dy * dy);
 }
 
+export function isPointInsideObstacle(
+  obstacles: WalkableRect[],
+  x: number,
+  y: number,
+  obstacleMargin: number = 0
+): boolean {
+  for (const obs of obstacles) {
+    if (
+      x >= obs.x - obstacleMargin &&
+      x <= obs.x + obs.width + obstacleMargin &&
+      y >= obs.y - obstacleMargin &&
+      y <= obs.y + obs.height + obstacleMargin
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isPointOnWalkablePath(
   pathPolygons: WalkableRect[],
   x: number,
   y: number,
-  margin: number = 0
+  margin: number = 0,
+  obstacles: WalkableRect[] = [],
+  obstacleMargin: number = 0
 ): boolean {
+  if (obstacles.length > 0 && isPointInsideObstacle(obstacles, x, y, obstacleMargin)) {
+    return false;
+  }
+
   for (const poly of pathPolygons) {
     const minX = poly.x - margin;
     const maxX = poly.x + poly.width + margin;
@@ -33,10 +58,93 @@ export function isPointOnWalkablePath(
   return false;
 }
 
+function pushOutOfObstacles(
+  pathPolygons: WalkableRect[],
+  obstacles: WalkableRect[],
+  x: number,
+  y: number,
+  internalMargin: number,
+  obstaclePad: number
+): { x: number; y: number } {
+  if (obstacles.length === 0 || !isPointInsideObstacle(obstacles, x, y, obstaclePad)) {
+    return { x, y };
+  }
+
+  // Generate candidate points along the padded perimeter of each overlapping obstacle
+  // and pick the closest candidate that lies cleanly on a walkable polygon outside all obstacles.
+  const candidates: { x: number; y: number }[] = [];
+
+  for (const obs of obstacles) {
+    const left = obs.x - obstaclePad - 0.5;
+    const right = obs.x + obs.width + obstaclePad + 0.5;
+    const top = obs.y - obstaclePad - 0.5;
+    const bottom = obs.y + obs.height + obstaclePad + 0.5;
+
+    const clampedX = clamp(x, left, right);
+    const clampedY = clamp(y, top, bottom);
+
+    candidates.push(
+      { x: left, y: clampedY },
+      { x: right, y: clampedY },
+      { x: clampedX, y: top },
+      { x: clampedX, y: bottom },
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: left, y: bottom },
+      { x: right, y: bottom }
+    );
+  }
+
+  let bestX = x;
+  let bestY = y;
+  let minDistSq = Number.POSITIVE_INFINITY;
+
+  for (const cand of candidates) {
+    if (
+      isPointOnWalkablePath(
+        pathPolygons,
+        cand.x,
+        cand.y,
+        -internalMargin,
+        obstacles,
+        obstaclePad
+      )
+    ) {
+      const dSq = (cand.x - x) * (cand.x - x) + (cand.y - y) * (cand.y - y);
+      if (dSq < minDistSq) {
+        minDistSq = dSq;
+        bestX = cand.x;
+        bestY = cand.y;
+      }
+    }
+  }
+
+  if (minDistSq < Number.POSITIVE_INFINITY) {
+    return { x: bestX, y: bestY };
+  }
+
+  // Fallback: relax internal polygon margin to 0 if corridor around obstacle is snug
+  for (const cand of candidates) {
+    if (isPointOnWalkablePath(pathPolygons, cand.x, cand.y, 0, obstacles, obstaclePad)) {
+      const dSq = (cand.x - x) * (cand.x - x) + (cand.y - y) * (cand.y - y);
+      if (dSq < minDistSq) {
+        minDistSq = dSq;
+        bestX = cand.x;
+        bestY = cand.y;
+      }
+    }
+  }
+
+  return { x: bestX, y: bestY };
+}
+
 export function getClosestPointOnWalkablePath(
   pathPolygons: WalkableRect[],
   x: number,
-  y: number
+  y: number,
+  obstacles: WalkableRect[] = [],
+  internalMargin: number = 4,
+  obstaclePad: number = 2
 ): { x: number; y: number } {
   if (pathPolygons.length === 0) {
     return { x, y };
@@ -48,19 +156,35 @@ export function getClosestPointOnWalkablePath(
 
   for (const poly of pathPolygons) {
     // Clamp with a small internal margin so the point is safely inside the corridor
-    const minX = poly.x + 4;
-    const maxX = poly.x + poly.width - 4;
-    const minY = poly.y + 4;
-    const maxY = poly.y + poly.height - 4;
+    const minX = poly.x + internalMargin;
+    const maxX = poly.x + poly.width - internalMargin;
+    const minY = poly.y + internalMargin;
+    const maxY = poly.y + poly.height - internalMargin;
 
     const clampedX = minX <= maxX ? clamp(x, minX, maxX) : poly.x + poly.width / 2;
     const clampedY = minY <= maxY ? clamp(y, minY, maxY) : poly.y + poly.height / 2;
 
-    const dSq = (x - clampedX) * (x - clampedX) + (y - clampedY) * (y - clampedY);
+    const adjusted = pushOutOfObstacles(
+      pathPolygons,
+      obstacles,
+      clampedX,
+      clampedY,
+      Math.min(internalMargin, 1),
+      obstaclePad
+    );
+
+    if (
+      obstacles.length > 0 &&
+      isPointInsideObstacle(obstacles, adjusted.x, adjusted.y, obstaclePad * 0.5)
+    ) {
+      continue;
+    }
+
+    const dSq = (x - adjusted.x) * (x - adjusted.x) + (y - adjusted.y) * (y - adjusted.y);
     if (dSq < minDistanceSq) {
       minDistanceSq = dSq;
-      bestX = clampedX;
-      bestY = clampedY;
+      bestX = adjusted.x;
+      bestY = adjusted.y;
     }
   }
 
@@ -73,25 +197,33 @@ export function hasDirectLineOfSight(
   y1: number,
   x2: number,
   y2: number,
-  margin: number = 0
+  margin: number = 0,
+  obstacles: WalkableRect[] = [],
+  obstacleMargin: number = 0,
+  sampleStep: number = 4
 ): boolean {
-  const dist = distanceBetween(x1, y1, x2, y2);
-  if (dist < 6) return true;
+  if (!isPointOnWalkablePath(pathPolygons, x2, y2, margin, obstacles, obstacleMargin)) {
+    return false;
+  }
 
-  const stepSize = 10;
-  const steps = Math.ceil(dist / stepSize);
+  const dist = distanceBetween(x1, y1, x2, y2);
+  if (dist < 0.001) {
+    return isPointOnWalkablePath(pathPolygons, x1, y1, margin, obstacles, obstacleMargin);
+  }
+
+  const steps = Math.max(1, Math.ceil(dist / sampleStep));
   const dx = (x2 - x1) / steps;
   const dy = (y2 - y1) / steps;
 
   for (let i = 1; i < steps; i++) {
     const sx = x1 + dx * i;
     const sy = y1 + dy * i;
-    if (!isPointOnWalkablePath(pathPolygons, sx, sy, margin)) {
+    if (!isPointOnWalkablePath(pathPolygons, sx, sy, margin, obstacles, obstacleMargin)) {
       return false;
     }
   }
 
-  return isPointOnWalkablePath(pathPolygons, x2, y2, margin);
+  return true;
 }
 
 export function findPath(
@@ -102,16 +234,32 @@ export function findPath(
   startX: number,
   startY: number,
   targetX: number,
-  targetY: number
+  targetY: number,
+  obstacles: WalkableRect[] = [],
+  obstacleMargin: number = 0
 ): { x: number; y: number }[] {
+  const sampleStep = Math.max(0.5, Math.min(4, tileSize * 0.4));
+
   // 1. Direct Line-of-Sight check (fastest path: ~0ms)
-  if (hasDirectLineOfSight(pathPolygons, startX, startY, targetX, targetY, 0)) {
+  if (
+    hasDirectLineOfSight(
+      pathPolygons,
+      startX,
+      startY,
+      targetX,
+      targetY,
+      0,
+      obstacles,
+      obstacleMargin,
+      sampleStep
+    )
+  ) {
     return [{ x: targetX, y: targetY }];
   }
 
-  // 2. Orthogonal A* Grid Pathfinding
-  const COLS = Math.ceil(canvasW / tileSize);
-  const ROWS = Math.ceil(canvasH / tileSize);
+  // 2. Orthogonal + Diagonal A* Grid Pathfinding
+  const COLS = Math.max(1, Math.ceil(canvasW / tileSize));
+  const ROWS = Math.max(1, Math.ceil(canvasH / tileSize));
   const TOTAL_CELLS = COLS * ROWS;
 
   const toCell = (x: number, y: number) => ({
@@ -122,34 +270,49 @@ export function findPath(
   const startCell = toCell(startX, startY);
   const targetCell = toCell(targetX, targetY);
 
-  if (startCell.c === targetCell.c && startCell.r === targetCell.r) {
-    return [{ x: targetX, y: targetY }];
-  }
-
+  const cellMargin = Math.min(2, tileSize * 0.15);
   const isCellWalkable = (c: number, r: number): boolean => {
     const cx = c * tileSize + tileSize / 2;
     const cy = r * tileSize + tileSize / 2;
-    return isPointOnWalkablePath(pathPolygons, cx, cy, 2);
+    return isPointOnWalkablePath(pathPolygons, cx, cy, cellMargin, obstacles, obstacleMargin);
   };
 
-  const getNearestWalkableCell = (orig: { c: number; r: number }) => {
+  const getNearestWalkableCell = (orig: { c: number; r: number }, refX: number, refY: number) => {
     if (isCellWalkable(orig.c, orig.r)) return orig;
-    for (let radius = 1; radius <= 4; radius++) {
+    let best: { c: number; r: number } | null = null;
+    let bestDistSq = Number.POSITIVE_INFINITY;
+    for (let radius = 1; radius <= 6; radius++) {
       for (let dc = -radius; dc <= radius; dc++) {
         for (let dr = -radius; dr <= radius; dr++) {
           const nc = orig.c + dc;
           const nr = orig.r + dr;
           if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && isCellWalkable(nc, nr)) {
-            return { c: nc, r: nr };
+            const cx = nc * tileSize + tileSize / 2;
+            const cy = nr * tileSize + tileSize / 2;
+            const dSq = (cx - refX) * (cx - refX) + (cy - refY) * (cy - refY);
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              best = { c: nc, r: nr };
+            }
           }
         }
       }
+      if (best) return best;
     }
     return orig;
   };
 
-  const actualStart = getNearestWalkableCell(startCell);
-  const actualTarget = getNearestWalkableCell(targetCell);
+  const actualStart = getNearestWalkableCell(startCell, startX, startY);
+  const actualTarget = getNearestWalkableCell(targetCell, targetX, targetY);
+
+  if (actualStart.c === actualTarget.c && actualStart.r === actualTarget.r) {
+    if (
+      isPointOnWalkablePath(pathPolygons, targetX, targetY, cellMargin, obstacles, obstacleMargin)
+    ) {
+      return [{ x: targetX, y: targetY }];
+    }
+    return [];
+  }
 
   const startId = actualStart.r * COLS + actualStart.c;
   const targetId = actualTarget.r * COLS + actualTarget.c;
@@ -214,11 +377,22 @@ export function findPath(
 
   gScore[startId] = 0;
   const heuristic = (c: number, r: number) =>
-    Math.abs(c - actualTarget.c) + Math.abs(r - actualTarget.r);
+    Math.hypot(c - actualTarget.c, r - actualTarget.r);
 
   let found = false;
   let iterations = 0;
-  const maxIterations = 2500;
+  const maxIterations = Math.max(5000, TOTAL_CELLS * 2);
+
+  const dirs = [
+    { dc: 1, dr: 0, cost: 1 },
+    { dc: -1, dr: 0, cost: 1 },
+    { dc: 0, dr: 1, cost: 1 },
+    { dc: 0, dr: -1, cost: 1 },
+    { dc: 1, dr: 1, cost: Math.SQRT2 },
+    { dc: 1, dr: -1, cost: Math.SQRT2 },
+    { dc: -1, dr: 1, cost: Math.SQRT2 },
+    { dc: -1, dr: -1, cost: Math.SQRT2 },
+  ];
 
   while (heapIds.length > 0 && iterations++ < maxIterations) {
     const currentId = popHeap();
@@ -234,59 +408,60 @@ export function findPath(
     const currR = Math.floor(currentId / COLS);
     const currG = gScore[currentId];
 
-    const neighbors = [
-      { c: currC + 1, r: currR },
-      { c: currC - 1, r: currR },
-      { c: currC, r: currR + 1 },
-      { c: currC, r: currR - 1 },
-    ];
-
-    for (const nb of neighbors) {
-      if (nb.c < 0 || nb.c >= COLS || nb.r < 0 || nb.r >= ROWS) continue;
-      const nbId = nb.r * COLS + nb.c;
+    for (const d of dirs) {
+      const nc = currC + d.dc;
+      const nr = currR + d.dr;
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+      const nbId = nr * COLS + nc;
       if (inClosed[nbId]) continue;
-      if (!isCellWalkable(nb.c, nb.r)) continue;
+      if (!isCellWalkable(nc, nr)) continue;
 
-      const tentativeG = currG + 1;
+      // Prevent diagonal corner-cutting past blocked orthogonal neighbors
+      if (d.dc !== 0 && d.dr !== 0) {
+        if (!isCellWalkable(currC + d.dc, currR) || !isCellWalkable(currC, currR + d.dr)) {
+          continue;
+        }
+      }
+
+      const tentativeG = currG + d.cost;
       if (tentativeG < gScore[nbId]) {
         cameFrom[nbId] = currentId;
         gScore[nbId] = tentativeG;
-        const fScore = tentativeG + heuristic(nb.c, nb.r);
+        const fScore = tentativeG + heuristic(nc, nr);
         pushHeap(nbId, fScore);
       }
     }
   }
 
   if (!found) {
-    return [{ x: targetX, y: targetY }];
+    return [];
   }
 
-  // Reconstruct path
-  const rawPoints: { x: number; y: number }[] = [];
+  // Reconstruct path, preserving cell centers so corners around obstacles are never clipped
+  const cellPoints: { x: number; y: number }[] = [];
   let curr = targetId;
   while (curr !== -1) {
     const c = curr % COLS;
     const r = Math.floor(curr / COLS);
-    rawPoints.push({ x: c * tileSize + tileSize / 2, y: r * tileSize + tileSize / 2 });
+    cellPoints.push({ x: c * tileSize + tileSize / 2, y: r * tileSize + tileSize / 2 });
     if (curr === startId) break;
     curr = cameFrom[curr];
   }
-  rawPoints.reverse();
+  cellPoints.reverse();
 
-  if (rawPoints.length <= 1) {
-    return [{ x: targetX, y: targetY }];
-  }
+  const rawPoints: { x: number; y: number }[] = [
+    { x: startX, y: startY },
+    ...cellPoints,
+    { x: targetX, y: targetY },
+  ];
 
-  rawPoints[0] = { x: startX, y: startY };
-  rawPoints[rawPoints.length - 1] = { x: targetX, y: targetY };
-
-  // 3. String-Pulling / Line-of-Sight smoothing
+  // 3. String-Pulling / Line-of-Sight smoothing (respecting obstacles)
   const smoothed: { x: number; y: number }[] = [];
   let currentIndex = 0;
 
   while (currentIndex < rawPoints.length - 1) {
     let furthestVisible = currentIndex + 1;
-    for (let k = rawPoints.length - 1; k > currentIndex; k--) {
+    for (let k = rawPoints.length - 1; k > currentIndex + 1; k--) {
       if (
         hasDirectLineOfSight(
           pathPolygons,
@@ -294,7 +469,10 @@ export function findPath(
           rawPoints[currentIndex].y,
           rawPoints[k].x,
           rawPoints[k].y,
-          0
+          cellMargin * 0.5,
+          obstacles,
+          obstacleMargin,
+          sampleStep
         )
       ) {
         furthestVisible = k;

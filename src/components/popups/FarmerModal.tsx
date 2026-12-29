@@ -30,8 +30,10 @@ export default function FarmerModal() {
     setCurrentBiome,
     cropPlots,
     ownedSeeds,
+    ownedUpgrades,
     canCropGrow,
-    openTownBuilding,
+    openFarmSupply,
+    openCropModal,
     forceGrowCrop,
     openQuestModal,
     quests,
@@ -75,9 +77,10 @@ export default function FarmerModal() {
   const isWaterPledgeCompleted = Boolean(quests?.find((q) => q.id === 'quest_clearing')?.completed);
   const isFarmGrassRestored = (restoration['clearing'] || 0) >= 80 || isWaterPledgeCompleted;
 
-  // Compute only what we can currently do, limited to 3 options.
-  // If there is an extra slot (< 3), offer to encourage Barnaby to try Grandma's cookies.
-  const rawActionableOptions: ConsultTopic[] = [];
+  // Compute all actionable crop & farm questions (including suboptimal production!).
+  // Prioritize planted crops with suboptimal yield or active ecological crises first.
+  const suboptimalOptions: ConsultTopic[] = [];
+  const otherActionableOptions: ConsultTopic[] = [];
   for (const biomeKey of FARM_CROP_ORDER) {
     // Prairie Wheat & Prairie are closed off until the farm grass is fixed.
     if (biomeKey === 'grasslands' && !isFarmGrassRestored) continue;
@@ -85,22 +88,28 @@ export default function FarmerModal() {
     const plot = cropPlots[biomeKey];
     const isPlanted = Boolean(plot?.planted);
     const hasSeedsInBag = Boolean(ownedSeeds[biomeKey]);
+    const hasUpgrade = Boolean(ownedUpgrades[biomeKey]);
     const seedInfo = CROP_SEED_CATALOG.find((s) => s.biome === biomeKey);
     const isPrecedingGrown = seedInfo ? canCropGrow(seedInfo.precedingBiome) : true;
     const isFlourished = (restoration[biomeKey] || 0) >= 80;
     const isGrowing = isPlanted && plot?.status === 'growing';
 
     const isUnlocked = isPlanted || hasSeedsInBag || isPrecedingGrown;
-    const needsAction = !isPlanted || !isFlourished || isGrowing;
+    const needsAction = !isPlanted || !isFlourished || !hasUpgrade || isGrowing;
     if (isUnlocked && needsAction) {
-      rawActionableOptions.push(biomeKey);
+      if (isPlanted && isFlourished && !hasUpgrade) {
+        suboptimalOptions.push(biomeKey);
+      } else {
+        otherActionableOptions.push(biomeKey);
+      }
     }
   }
+  const rawActionableOptions: ConsultTopic[] = [...suboptimalOptions, ...otherActionableOptions];
   if (!isWaterPledgeCompleted) {
     rawActionableOptions.push('water_pledge');
   }
 
-  const availableOptions: ConsultTopic[] = rawActionableOptions.slice(0, 3);
+  const availableOptions: ConsultTopic[] = [...rawActionableOptions];
   if (availableOptions.length < 3) {
     availableOptions.push('grandma_cookies');
   }
@@ -128,6 +137,9 @@ export default function FarmerModal() {
     return (
       <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
         <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
           style={{ left: clampedLeft, top: clampedTop, transform: 'translate(-50%, -100%)' }}
           className="pointer-events-auto fixed w-[340px] sm:w-[390px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
         >
@@ -225,6 +237,8 @@ export default function FarmerModal() {
   };
   const isPlanted = Boolean(currentPlot.planted);
   const hasSeedsInBag = Boolean(ownedSeeds[selectedCrop]);
+  const hasUpgrade = Boolean(ownedUpgrades[selectedCrop]);
+  const harm = crop.agronomicHarm;
   const seedInfo = CROP_SEED_CATALOG.find((s) => s.biome === selectedCrop);
   const isPrecedingGrown = seedInfo ? canCropGrow(seedInfo.precedingBiome) : true;
   const isGrowing = isPlanted && currentPlot.status === 'growing';
@@ -256,12 +270,18 @@ export default function FarmerModal() {
     } else {
       adviceLine = `Seeds for ${crop.name} stay locked at Farm Supply until ${seedInfo?.precedingCropName} can grow on your farm.`;
     }
+  } else if (!isFlourished) {
+    adviceLine = !hasUpgrade
+      ? `${crop.name} faces two harm factors: first, ${biomeInfo.name} is in crisis—talk to ${guardianAnimal?.name || 'its guardian'} to revive growth! Second, ${harm.problemShort.toLowerCase()} makes production suboptimal (1x)—buy ${harm.bayerUpgradeName} ($${harm.cost}) at Farm Supply to double yield to 2x!`
+      : `${crop.name} already has ${harm.shortUpgradeName} ready for 2x yield, but it's still withering because ${biomeInfo.name} needs help! Travel there and talk to ${guardianAnimal?.name || 'the guardian'} to restore the ecosystem.`;
+  } else if (!hasUpgrade) {
+    adviceLine = isGrowing
+      ? `Sprouts mature in ${formattedTime}, but watch out: ${harm.farmerSuboptimalAdvice}`
+      : harm.farmerSuboptimalAdvice;
   } else if (isGrowing) {
-    adviceLine = `${crop.name} is sprouting! ${formattedTime} remaining until harvest.`;
-  } else if (isFlourished) {
-    adviceLine = `${crop.name} is flourishing! Harvest it on the farm and sell it in Oakvale Town.`;
+    adviceLine = `${crop.name} is sprouting at optimal 2x production with ${harm.shortUpgradeName}! ${formattedTime} remaining until harvest.`;
   } else {
-    adviceLine = `${crop.name} is withering because ${biomeInfo.name} needs help! Travel there and talk to ${guardianAnimal?.name || 'the guardian'} to restore the ecosystem.`;
+    adviceLine = `${crop.name} is flourishing at full 2x optimal yield thanks to ${harm.shortUpgradeName}! Harvest it on the farm and sell it in Oakvale Town.`;
   }
 
   const clampedConsultLeft = `clamp(210px, ${consultScreenPos.x}px, calc(100vw - 210px))`;
@@ -270,6 +290,9 @@ export default function FarmerModal() {
   return (
     <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
       <div
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         style={{ left: clampedConsultLeft, top: clampedConsultTop, transform: 'translate(-50%, -100%)' }}
         className="pointer-events-auto fixed w-[355px] sm:w-[410px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
       >
@@ -294,8 +317,8 @@ export default function FarmerModal() {
             &ldquo;{FARMER_CONSULT_GREETING}&rdquo;
           </p>
 
-          {/* Actionable Dialogue Options (max 3) */}
-          <div className="flex flex-col gap-1.5 my-2">
+          {/* Actionable Dialogue Options (scrollable if >3 crops need attention) */}
+          <div className="flex flex-col gap-1.5 my-2 max-h-[126px] overflow-y-auto pr-1">
             {availableOptions.map((topic) => {
               const isSelected = selectedTopic === topic;
               if (topic === 'water_pledge') {
@@ -339,6 +362,17 @@ export default function FarmerModal() {
                 );
               }
               const c = FARM_CROPS[topic];
+              const tPlot = cropPlots[topic];
+              const tPlanted = Boolean(tPlot?.planted);
+              const tFlourished = (restoration[topic] || 0) >= 80;
+              const tUpgraded = Boolean(ownedUpgrades[topic]);
+              const labelText = !tPlanted
+                ? `Ask how to plant ${c.produceName || c.name}`
+                : tFlourished && !tUpgraded
+                ? `⚠️ Why is ${c.produceName || c.name} production suboptimal?`
+                : !tFlourished && !tUpgraded
+                ? `🥀 Why is ${c.produceName || c.name} dying & suboptimal?`
+                : `Ask about ${c.produceName || c.name}`;
               return (
                 <button
                   key={topic}
@@ -354,7 +388,7 @@ export default function FarmerModal() {
                   }`}
                 >
                   <img src={c.produceIcon || c.icon} alt="" className="w-3.5 h-3.5 object-contain flex-shrink-0" />
-                  <span className="truncate">Ask about {c.produceName || c.name}</span>
+                  <span className="truncate">{labelText}</span>
                 </button>
               );
             })}
@@ -414,11 +448,23 @@ export default function FarmerModal() {
                   onClick={() => {
                     sounds.playClick();
                     closeFarmerConsultModal();
-                    openTownBuilding('farm_supply');
+                    openFarmSupply('seeds');
                   }}
                   className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
                 >
-                  🛒 Visit Farm Supply
+                  🛒 Buy Seeds at Farm Supply
+                </button>
+              )}
+              {isPlanted && !hasUpgrade && (
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    closeFarmerConsultModal();
+                    openFarmSupply('upgrades');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] text-[9.5px] font-bold cursor-pointer"
+                >
+                  🔬 Buy {harm.shortUpgradeName} (${harm.cost})
                 </button>
               )}
               {isPlanted && !isFlourished && (
@@ -431,6 +477,18 @@ export default function FarmerModal() {
                   className="px-3.5 py-1.5 rounded-full bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-2 border-[#14532d] shadow-[0_3px_0_#14532d] text-[9.5px] font-bold cursor-pointer"
                 >
                   🧭 Go to {biomeInfo.name}
+                </button>
+              )}
+              {isPlanted && (
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    closeFarmerConsultModal();
+                    openCropModal(selectedCrop);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[#e0f2fe] hover:bg-[#bae6fd] text-[#0c4a6e] border-2 border-[#0369a1] shadow-[0_3px_0_#0369a1] text-[9.5px] font-bold cursor-pointer"
+                >
+                  📖 Harm Factors Info
                 </button>
               )}
               {isGrowing && (

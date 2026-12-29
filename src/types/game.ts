@@ -72,6 +72,7 @@ export interface CropInfo {
   produceIcon?: string;
   produceName?: string;
   biomeDisplayName?: string;
+  agronomicHarm: CropAgronomicHarm;
 }
 
 export type CropHarvestStatus = 'empty' | 'crisis' | 'grown' | 'growing';
@@ -143,6 +144,26 @@ export interface CharityOrg {
 }
 
 export type HairLength = 'short' | 'medium' | 'long';
+
+export type FarmSupplyTab = 'upgrades' | 'seeds';
+
+export interface CropAgronomicHarm {
+  id: string;
+  biome: FarmCropBiome;
+  cropKey: CropInventoryKey;
+  problemTitle: string;
+  problemShort: string;
+  problemCategory: string;
+  problemExplanation: string;
+  bayerUpgradeName: string;
+  shortUpgradeName: string;
+  bayerPillar: string;
+  bayerSolutionExplanation: string;
+  farmerSuboptimalAdvice: string;
+  cost: number;
+  baseYield: number;
+  upgradedYield: number;
+}
 
 export interface CharacterConfig {
   skinColor: string;

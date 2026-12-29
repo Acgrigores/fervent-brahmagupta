@@ -13,8 +13,11 @@ import {
   CropInventory,
   TownFoodSupply,
   CropSeedItem,
+  CropAgronomicHarm,
+  FarmSupplyTab,
   CharacterConfig,
 } from '@/types/game';
+import { FARM_CROPS } from '@/data/animals';
 
 export const CROP_PROGRESSION_ORDER: FarmCropBiome[] = [
   'grasslands',
@@ -24,6 +27,10 @@ export const CROP_PROGRESSION_ORDER: FarmCropBiome[] = [
   'reefs',
   'tundra',
 ];
+
+export const CROP_UPGRADE_CATALOG: CropAgronomicHarm[] = CROP_PROGRESSION_ORDER.map(
+  (biome) => FARM_CROPS[biome].agronomicHarm
+);
 
 export const CROP_SEED_CATALOG: CropSeedItem[] = [
   {
@@ -151,7 +158,12 @@ export interface GameStateContextType {
   isFarmerConsultOpen: boolean;
   openFarmerConsultModal: () => void;
   closeFarmerConsultModal: () => void;
+  isTestHarvestOpen: boolean;
+  setIsTestHarvestOpen: (open: boolean) => void;
+  isAdInfoOpen: boolean;
+  setIsAdInfoOpen: (open: boolean) => void;
   isAnyPopupOpen: boolean;
+  isNonShopPopupOpen: boolean;
   notification: string | null;
   setNotification: (msg: string | null) => void;
   resetGame: () => void;
@@ -185,10 +197,16 @@ export interface GameStateContextType {
   openTownBuilding: (building: TownBuildingId) => void;
   closeTownBuilding: () => void;
   ownedSeeds: Partial<Record<FarmCropBiome, boolean>>;
+  ownedUpgrades: Partial<Record<FarmCropBiome, boolean>>;
   canCropGrow: (biome: FarmCropBiome) => boolean;
   isBiomePathUnlocked: (biome: BiomeId) => boolean;
   buyCropSeed: (biome: FarmCropBiome) => boolean;
+  buyCropUpgrade: (biome: FarmCropBiome) => boolean;
+  getCropHarvestYield: (biome: FarmCropBiome) => number;
   plantCropSeed: (biome: FarmCropBiome) => boolean;
+  farmSupplyTab: FarmSupplyTab;
+  setFarmSupplyTab: (tab: FarmSupplyTab) => void;
+  openFarmSupply: (tab?: FarmSupplyTab) => void;
 
   // Character Customization
   characterConfig: CharacterConfig;

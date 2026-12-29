@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { useGameState, CROP_SEED_CATALOG } from '@/context/GameStateContext';
+import { useGameState, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG } from '@/context/GameStateContext';
+import { FARM_CROPS } from '@/data/animals';
 import { CropInventoryKey } from '@/types/game';
 import { sounds } from '@/utils/soundEffects';
 import { X, Backpack, DollarSign, Sprout } from 'lucide-react';
@@ -27,10 +28,12 @@ export default function InventoryModal() {
     setIsInventoryOpen,
     cropInventory,
     ownedSeeds,
+    ownedUpgrades,
     cropPlots,
     townMoney,
     drinkCoffee,
     speedBoostUntil,
+    openCropModal,
   } = useGameState();
 
   if (!isInventoryOpen) return null;
@@ -185,6 +188,52 @@ export default function InventoryModal() {
                     <span className="text-[8.5px] font-bold uppercase flex-shrink-0">
                       {isPlanted ? 'Planted' : isOwned ? 'In Satchel' : 'Not Owned'}
                     </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bayer Crop Upgrades & Harm Factor Status */}
+          <div className="pt-2 border-t-2 border-[#ecd9ba]">
+            <h4 className="text-[10px] font-bold text-[#5c2c16] uppercase tracking-wide mb-2 flex items-center gap-1.5">
+              <span>🔬 Bayer Crop Science Upgrades &amp; Harm Factors</span>
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {CROP_UPGRADE_CATALOG.map((upgrade) => {
+                const crop = FARM_CROPS[upgrade.biome];
+                const isUpgraded = Boolean(ownedUpgrades[upgrade.biome]);
+                const isPlanted = Boolean(cropPlots[upgrade.biome]?.planted);
+                return (
+                  <div
+                    key={upgrade.id}
+                    className={`p-2 border-2 text-[9px] flex items-center justify-between gap-2 ${
+                      isUpgraded
+                        ? 'bg-[#f0fdf4] border-[#15803d] text-[#14532d]'
+                        : isPlanted
+                        ? 'bg-[#fffbeb] border-[#d97706] text-[#78350f]'
+                        : 'bg-[#f5f5f4] border-[#d6d3d1] text-[#78716c]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">{crop.produceName || crop.name}</div>
+                      <div className="text-[8px] truncate">
+                        {isUpgraded
+                          ? `✓ ${upgrade.shortUpgradeName} (2x Yield)`
+                          : `⚠️ ${upgrade.problemShort} (1x Yield)`}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playClick();
+                        setIsInventoryOpen(false);
+                        openCropModal(upgrade.biome);
+                      }}
+                      className="px-2 py-1 border border-[#5c2c16] bg-[#fef3c7] hover:bg-[#fde68a] text-[#451a03] text-[8px] font-bold flex-shrink-0 cursor-pointer"
+                    >
+                      Inspect
+                    </button>
                   </div>
                 );
               })}

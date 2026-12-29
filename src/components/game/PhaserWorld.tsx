@@ -50,6 +50,7 @@ export default function PhaserWorld() {
     openTownBuilding,
     setIsBarnModalOpen,
     ownedSeeds,
+    ownedUpgrades,
     plantCropSeed,
     isBiomePathUnlocked,
     speedBoostUntil,
@@ -130,6 +131,7 @@ export default function PhaserWorld() {
     openTownBuilding,
     setIsBarnModalOpen,
     ownedSeeds,
+    ownedUpgrades,
     plantCropSeed,
     isBiomePathUnlocked,
     speedBoostUntil,
@@ -165,6 +167,7 @@ export default function PhaserWorld() {
   stateRef.current.openTownBuilding = openTownBuilding;
   stateRef.current.setIsBarnModalOpen = setIsBarnModalOpen;
   stateRef.current.ownedSeeds = ownedSeeds;
+  stateRef.current.ownedUpgrades = ownedUpgrades;
   stateRef.current.plantCropSeed = plantCropSeed;
   stateRef.current.isBiomePathUnlocked = isBiomePathUnlocked;
   stateRef.current.speedBoostUntil = speedBoostUntil;
@@ -188,22 +191,9 @@ export default function PhaserWorld() {
       }
 
       const s = stateRef.current;
-      const isAnyModalOpen = Boolean(
-        s.activeDialogueAnimal ||
-        s.activeQuestModal ||
-        s.activeCropModal ||
-        s.activeTownBuilding ||
-        s.isPremiseOpen ||
-        s.isProfileOpen ||
-        s.isQuestsOpen ||
-        s.isSettingsOpen ||
-        s.isHelpOpen ||
-        s.isFarmerIntroOpen ||
-        s.isFarmerConsultOpen
-      );
 
-      // In mini-games & modals, revert strictly to normal behavior
-      if (isAnyModalOpen) {
+      // In mini-games & modals/popups of any kind, revert strictly to normal behavior
+      if (s.isAnyPopupOpen) {
         return;
       }
 
@@ -297,7 +287,7 @@ export default function PhaserWorld() {
         scene.rebuildCurrentRoom(restoration);
       }
     }
-  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, ownedSeeds, isNemoGuidedHome, hasInteractedWithMarlin, hasFarmerRetired]);
+  }, [restoration, quests, globalFlourish, cropPlots, cropInventory, ownedSeeds, ownedUpgrades, isNemoGuidedHome, hasInteractedWithMarlin, hasFarmerRetired]);
 
   useEffect(() => {
     let isMounted = true;
@@ -337,7 +327,7 @@ export default function PhaserWorld() {
           },
           scene: [GardenscapesWorldScene],
           scale: {
-            mode: Phaser.Scale.FIT,
+            mode: Phaser.Scale.ENVELOP,
             autoCenter: Phaser.Scale.CENTER_BOTH,
           },
         };
@@ -402,12 +392,17 @@ export default function PhaserWorld() {
       {/* HTML5 Canvas Stretching Edge-to-Edge Horizontally across the entire screen without beige borders */}
       <div
         ref={containerRef}
-        className="w-full h-full flex items-center justify-center overflow-hidden border-y-4 border-[#3e1a06] bg-[#1c1917] shadow-inner [&>canvas]:!w-full [&>canvas]:!h-full [&>canvas]:!object-cover [&>canvas]:![image-rendering:auto]"
+        className="relative w-full h-full overflow-hidden border-y-4 border-[#3e1a06] bg-[#1c1917] shadow-inner [&>canvas]:!max-w-none [&>canvas]:![image-rendering:auto]"
         style={{ cursor: "url('/assets/sprout_cursor.svg') 2 4, auto" }}
       />
 
       {/* Retro Zoom Controls Overlay */}
-      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 pixel-panel p-1 shadow-lg bg-[#fef3c7]/95 border-2 border-[#5c2c16]">
+      <div
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        className="absolute bottom-4 right-4 z-30 flex items-center gap-1 pixel-panel p-1 shadow-lg bg-[#fef3c7]/95 border-2 border-[#5c2c16]"
+      >
         <button
           type="button"
           onClick={() => handleZoomChange(-0.2)}
@@ -436,9 +431,12 @@ export default function PhaserWorld() {
         </button>
       </div>
 
-      {/* Proximity Interaction Prompt (Retro Pixel Art Dialog Plaque — excluded for town buildings) */}
-      {activeNearbyHotspot && activeNearbyHotspot.type !== 'town_building' && activeNearbyHotspot.id !== 'town_gate_farm' && activeNearbyHotspot.id !== 'portal_town' && activeNearbyHotspot.id !== 'marlin_reef' && activeNearbyHotspot.id !== 'nemo_lost_lake' && (
+      {/* Proximity Interaction Prompt (Retro Pixel Art Dialog Plaque — excluded for town buildings & hidden when any popup is open) */}
+      {!isAnyPopupOpen && activeNearbyHotspot && activeNearbyHotspot.type !== 'town_building' && activeNearbyHotspot.id !== 'town_gate_farm' && activeNearbyHotspot.id !== 'portal_town' && activeNearbyHotspot.id !== 'marlin_reef' && activeNearbyHotspot.id !== 'nemo_lost_lake' && (
         <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
           className="absolute z-30 animate-bounce"
           style={hotspotScreenPos ? {
             // Anchor popup centered above the portal sprite.

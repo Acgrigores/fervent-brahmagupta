@@ -30,6 +30,7 @@ export const GRANDMA_FARMER_CRUSH_DIALOGUES: string[] = [
 export const FARMER_INTRO_DIALOGUES: string[] = [
   "Howdy, neighbor! I've tended this Central Eco-Farm for forty years, but lately I can't get any of my crops to grow anymore. Something's wrong in all the surrounding biomes.",
   "I'm retiring to relax by the pool in Oakvale Town, and I'm giving the whole farm to you! Restore the biomes to revive the crops, sell harvest in town, and buy new seeds at Farm Supply.",
+  "Keep an eye out: every crop has TWO harm factors—its biome crisis AND a real farming challenge like depleted uncycled soil or wind lodging that makes yields suboptimal. Ask me by the town pool anytime and I'll tell you which Bayer upgrade to buy at Farm Supply!",
 ];
 
 export const FARMER_CONSULT_GREETING =
@@ -87,11 +88,11 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
   },
   farm_supply: {
     shopkeeperName: 'Shopkeeper Hank',
-    shopkeeperRole: 'Seed Merchant',
+    shopkeeperRole: 'Seed & Bayer Agronomy Merchant',
     shopkeeperEmpty:
-      'Howdy! You have ${cash} in Town Cash. I sell seeds for each new crop as your farm grows!',
+      'Howdy! You have ${cash} in Town Cash. I stock seeds for new plots AND Bayer Crop Science upgrades to cure on-farm harm factors and double your harvest yields!',
     shopkeeperStocked:
-      'Howdy! You have ${cash} in Town Cash. I sell seeds for each new crop as your farm grows!',
+      'Howdy! You have ${cash} in Town Cash. Browse our Crop Seeds or pick up Bayer Crop Science upgrades to solve suboptimal yields and double production!',
   },
 };
 
