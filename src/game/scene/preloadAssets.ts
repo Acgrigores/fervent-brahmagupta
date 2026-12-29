@@ -68,7 +68,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('person_supply', '/assets/sprites/person_supply.png');
   scene.load.image('town_fountain', '/assets/sprites/town_fountain.png');
   scene.load.image('town_pool', '/assets/sprites/town_pool.png');
-  scene.load.image('street_lamp', '/assets/sprites/street_lamp.png');
+  scene.load.image('sidewalk_light', '/assets/sprites/sidewalk_light.png');
   scene.load.image('town_bush', '/assets/sprites/town_bush.png');
   scene.load.image('farm_arrow_sign', '/assets/sprites/farm_arrow_sign.png');
   scene.load.image('town_arrow_sign', '/assets/sprites/town_arrow_sign.png');
