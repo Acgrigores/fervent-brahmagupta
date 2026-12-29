@@ -40,12 +40,12 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('produce_coffee', '/assets/crops/produce_coffee.png');
   scene.load.image('produce_wheat', '/assets/crops/produce_wheat.png');
   scene.load.image('produce_sunflower', '/assets/crops/produce_sunflower.png');
-  scene.load.image('produce_melon', '/assets/crops/produce_melon.png');
   scene.load.image('produce_rice', '/assets/crops/produce_rice.png');
   scene.load.image('produce_bread', '/assets/crops/produce_bread.png');
   scene.load.image('produce_coffee_cup', '/assets/crops/produce_coffee_cup.png');
 
   // Oakvale Town Sprites, NPC Buildings & Full People
+  scene.load.image('barn', '/assets/sprites/barn.png');
   scene.load.image('florist', '/assets/sprites/florist.png');
   (['npc_bldg_1', 'npc_bldg_2', 'npc_bldg_3', 'npc_bldg_4', 'npc_bldg_5'] as const).forEach((key) => {
     scene.load.image(key, `/assets/sprites/${key}.png`);
@@ -99,6 +99,8 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('path_lake', '/assets/paths/path_lake.png');
   scene.load.image('path_forest', '/assets/paths/path_forest.png');
   scene.load.image('path_tundra', '/assets/paths/path_tundra.png');
+  scene.load.image('path_tundra_ice', '/assets/paths/path_tundra_ice.png');
+  scene.load.image('path_tundra_melted', '/assets/paths/path_tundra_melted.png');
   scene.load.image('path_grasslands', '/assets/paths/path_grasslands.png');
   scene.load.image('path_desert', '/assets/paths/path_desert.png');
   scene.load.image('path_reefs', '/assets/paths/path_reefs.png');

@@ -37,6 +37,7 @@ interface ShopThemeConfig {
   wainscotBg: string;
   floorBg: string;
   floorTileBorder: string;
+  floorImage: string;
   counterBg: string;
   counterTop: string;
   counterBorder: string;
@@ -166,6 +167,7 @@ export default function TownBuildingModal() {
             wainscotBg: '#92400e',
             floorBg: '#b45309',
             floorTileBorder: '#78350f',
+            floorImage: '/assets/interiors/floor_wood.jpg',
             counterBg: '#78350f',
             counterTop: '#fcd34d',
             counterBorder: '#451a03',
@@ -215,6 +217,7 @@ export default function TownBuildingModal() {
             wainscotBg: '#451a03',
             floorBg: '#573620',
             floorTileBorder: '#3b200d',
+            floorImage: '/assets/interiors/floor_wood.jpg',
             counterBg: '#292524',
             counterTop: '#d6d3d1',
             counterBorder: '#1c1917',
@@ -264,6 +267,7 @@ export default function TownBuildingModal() {
             wainscotBg: '#166534',
             floorBg: '#a16207',
             floorTileBorder: '#713f12',
+            floorImage: '/assets/interiors/floor_wood.jpg',
             counterBg: '#14532d',
             counterTop: '#86efac',
             counterBorder: '#052e16',
@@ -314,6 +318,7 @@ export default function TownBuildingModal() {
             wainscotBg: '#0e7490',
             floorBg: '#334155',
             floorTileBorder: '#1e293b',
+            floorImage: '/assets/interiors/floor_wood.jpg',
             counterBg: '#dc2626',
             counterTop: '#f8fafc',
             counterBorder: '#7f1d1d',
@@ -364,6 +369,7 @@ export default function TownBuildingModal() {
             wainscotBg: '#0f766e',
             floorBg: '#854d0e',
             floorTileBorder: '#713f12',
+            floorImage: '/assets/interiors/floor_wood.jpg',
             counterBg: '#0f766e',
             counterTop: '#fef08a',
             counterBorder: '#134e4a',
@@ -416,6 +422,7 @@ export default function TownBuildingModal() {
             wainscotBg: '#7c2d12',
             floorBg: '#9a3412',
             floorTileBorder: '#5c2c16',
+            floorImage: '/assets/interiors/floor_wood.jpg',
             counterBg: '#78350f',
             counterTop: '#fde68a',
             counterBorder: '#2e1005',
@@ -438,10 +445,10 @@ export default function TownBuildingModal() {
               },
               {
                 id: 'left_table',
-                label: 'Grain & Melon Crates',
+                label: 'Rice & Apple Crates',
                 box: { x1: 12, y1: 52, x2: 27, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_melon.png', alt: 'Melon Crate', active: true },
+                  { src: '/assets/crops/produce_apple.png', alt: 'Apple Crate', active: true },
                   { src: '/assets/crops/produce_rice.png', alt: 'Rice Crate', active: true },
                 ],
               },
@@ -692,11 +699,9 @@ export default function TownBuildingModal() {
         className="relative flex-1 w-full h-full overflow-hidden cursor-pointer"
         style={{
           backgroundColor: theme.floorBg,
-          backgroundImage: `
-            linear-gradient(to right, ${theme.floorTileBorder}33 2px, transparent 2px),
-            linear-gradient(to bottom, ${theme.floorTileBorder}33 2px, transparent 2px)
-          `,
-          backgroundSize: '48px 48px',
+          backgroundImage: `url(${theme.floorImage})`,
+          backgroundSize: '280px auto',
+          backgroundRepeat: 'repeat',
         }}
       >
         {/* TOP WALL (0% - 24%) */}
@@ -804,13 +809,9 @@ export default function TownBuildingModal() {
               className="absolute flex flex-col items-center justify-end z-10"
               title={fixture.label}
             >
-              {/* Generated Pixel-Art Counter / Shelf Image */}
+              {/* Shop Counter / Shelf Image */}
               <img
-                src={
-                  isMain
-                    ? '/assets/interiors/shop_counter_wood.png'
-                    : '/assets/interiors/shop_shelf_produce.png'
-                }
+                src="/assets/interiors/shop_shelf_produce.png"
                 alt={fixture.label}
                 className="w-full h-full object-fill drop-shadow-[0_6px_6px_rgba(0,0,0,0.45)] pointer-events-none"
               />

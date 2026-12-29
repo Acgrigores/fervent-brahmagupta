@@ -171,8 +171,8 @@ export interface GameStateContextType {
   townFoodSupplyPercent: number;
   sellWheatToBakery: (count?: number) => boolean;
   sellCoffeeToCafe: (count?: number) => boolean;
-  sellProduceToGrocer: (cropKey: 'corn' | 'apple' | 'sunflower' | 'melon' | 'rice', count?: number) => boolean;
-  sellToDiner: (cropKey: 'corn' | 'apple' | 'sunflower' | 'melon' | 'rice' | 'wheat', count?: number) => boolean;
+  sellProduceToGrocer: (cropKey: 'corn' | 'apple' | 'sunflower' | 'rice', count?: number) => boolean;
+  sellToDiner: (cropKey: 'corn' | 'apple' | 'sunflower' | 'rice' | 'wheat', count?: number) => boolean;
   sellSunflowersToFlorist: (count?: number) => boolean;
   sellCropToFarm: (cropKey: CropInventoryKey, count?: number) => boolean;
   speedBoostUntil: number | null;
@@ -246,7 +246,6 @@ export const defaultInventory: CropInventory = {
   apple: 0,
   coffee_beans: 0,
   sunflower: 0,
-  melon: 0,
   rice: 0,
 };
 
@@ -256,7 +255,6 @@ export const defaultTownFoodSupply: TownFoodSupply = {
   apple: 0,
   coffee_beans: 0,
   sunflower: 0,
-  melon: 0,
   rice: 0,
   breadBaked: 0,
   coffeeBrewed: 0,

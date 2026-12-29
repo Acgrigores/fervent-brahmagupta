@@ -929,7 +929,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       apple: 'Sunfire Oasis Apples',
       coffee_beans: 'Canopy Coffee Beans',
       sunflower: 'Coastal Flowers',
-      melon: 'Arid Sugar Melons',
       rice: 'Coastal Tidal Rice',
     };
     setNotification(`🧪 Harvested 1x ${cropNames[cropKey]}! Added to Inventory.`);
@@ -1056,13 +1055,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return true;
   }, [cropInventory.coffee_beans]);
 
-  const sellProduceToGrocer = useCallback((cropKey: 'corn' | 'apple' | 'sunflower' | 'melon' | 'rice', count: number = 1): boolean => {
+  const sellProduceToGrocer = useCallback((cropKey: 'corn' | 'apple' | 'sunflower' | 'rice', count: number = 1): boolean => {
     if ((cropInventory[cropKey] || 0) < count) return false;
     const prices: Record<string, number> = {
       corn: 12,
       apple: 14,
       sunflower: 12,
-      melon: 15,
       rice: 14,
     };
     const earned = count * (prices[cropKey] || 12);
@@ -1080,13 +1078,12 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     return true;
   }, [cropInventory]);
 
-  const sellToDiner = useCallback((cropKey: 'corn' | 'apple' | 'sunflower' | 'melon' | 'rice' | 'wheat', count: number = 1): boolean => {
+  const sellToDiner = useCallback((cropKey: 'corn' | 'apple' | 'sunflower' | 'rice' | 'wheat', count: number = 1): boolean => {
     if ((cropInventory[cropKey] || 0) < count) return false;
     const prices: Record<string, number> = {
       corn: 14,
       apple: 16,
       sunflower: 13,
-      melon: 16,
       rice: 15,
       wheat: 15,
     };
@@ -1094,7 +1091,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       corn: 'Golden Corn Chowder',
       apple: 'Caramelized Apple Tart',
       sunflower: 'Sunflower Crunch Bowl',
-      melon: 'Sweet Melon Parfait',
       rice: 'Savory Coastal Rice Skillet',
       wheat: 'Fluffy Country Flapjacks',
     };
@@ -1121,7 +1117,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       apple: 16,
       coffee_beans: 18,
       sunflower: 13,
-      melon: 16,
       rice: 15,
     };
     const labels: Record<CropInventoryKey, string> = {
@@ -1130,7 +1125,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       apple: 'Oasis Apples',
       coffee_beans: 'Coffee Beans',
       sunflower: 'Flowers',
-      melon: 'Sugar Melons',
       rice: 'Tidal Rice',
     };
     const earned = count * prices[cropKey];

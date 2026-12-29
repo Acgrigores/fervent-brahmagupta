@@ -20,35 +20,35 @@ interface StoryTheme {
 const STORY_THEMES: StoryTheme[] = [
   {
     id: 'monarch_meadow',
-    label: 'Monarch Meadow',
+    label: 'Goldenrod & Pollinators',
     badge: 'GRASSLANDS POLLINATOR STORY',
-    headline: 'SAVE THE PRAIRIE BUTTERFLIES',
+    headline: 'SAVE THE PRAIRIE POLLINATORS',
     bgTop: '#0284c7',
     bgBottom: '#15803d',
     accent: '#fde047',
-    imageSrc: '/assets/grass_flourish.png',
+    imageSrc: '/assets/prairie/prairie_1.jpg',
     spriteSrc: '/assets/sprites/butterfly.png',
   },
   {
     id: 'wildflower_buffer',
-    label: 'Wildflower Buffer',
+    label: 'Black-Eyed Susan Meadow',
     badge: 'WILDFLOWER CORRIDOR',
     headline: 'PLANT NATIVE PRAIRIE BLOOMS',
     bgTop: '#7c3aed',
     bgBottom: '#065f46',
     accent: '#fb923c',
-    imageSrc: '/assets/biomes/grasslands.jpg',
+    imageSrc: '/assets/prairie/prairie_2.jpg',
     spriteSrc: '/assets/crops/produce_sunflower.png',
   },
   {
     id: 'bee_sanctuary',
-    label: 'Prairie Sanctuary',
+    label: 'Prairie Pollinator Garden',
     badge: 'POLLINATOR ACTION',
     headline: 'NO POLLINATORS, NO HARVEST',
     bgTop: '#d97706',
     bgBottom: '#166534',
     accent: '#fef08a',
-    imageSrc: '/assets/grass_flourish.png',
+    imageSrc: '/assets/prairie/prairie_3.jpg',
     spriteSrc: '/assets/crops/crop_grasslands_flourish.png',
   },
 ];
@@ -135,18 +135,33 @@ export default function GrasslandsFarmingModal() {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
-      // Background biome photo/art in upper-middle frame
+      // Background biome photo/art in upper-middle frame (center-cropped cover fit)
       if (bgImg) {
         ctx.save();
-        ctx.globalAlpha = 0.85;
+        ctx.globalAlpha = 0.9;
+        const targetX = 24;
         const targetY = 130;
+        const targetW = W - 48;
         const targetH = 420;
-        ctx.drawImage(bgImg, 24, targetY, W - 48, targetH);
+        const imgAspect = bgImg.width / bgImg.height;
+        const boxAspect = targetW / targetH;
+        let sx = 0;
+        let sy = 0;
+        let sw = bgImg.width;
+        let sh = bgImg.height;
+        if (imgAspect > boxAspect) {
+          sw = bgImg.height * boxAspect;
+          sx = (bgImg.width - sw) / 2;
+        } else {
+          sh = bgImg.width / boxAspect;
+          sy = (bgImg.height - sh) / 2;
+        }
+        ctx.drawImage(bgImg, sx, sy, sw, sh, targetX, targetY, targetW, targetH);
         ctx.restore();
 
         ctx.strokeStyle = theme.accent;
         ctx.lineWidth = 6;
-        ctx.strokeRect(24, targetY, W - 48, targetH);
+        ctx.strokeRect(targetX, targetY, targetW, targetH);
       }
 
       // Top badge
@@ -310,9 +325,9 @@ export default function GrasslandsFarmingModal() {
                       }`}
                     >
                       <img
-                        src={t.spriteSrc}
+                        src={t.imageSrc}
                         alt={t.label}
-                        className="w-9 h-9 object-contain border border-[#5c2c16] bg-[#fef3c7] p-0.5"
+                        className="w-11 h-11 object-cover border border-[#5c2c16] bg-[#fef3c7] shrink-0"
                       />
                       <div>
                         <div className="text-[11px]">{t.label}</div>

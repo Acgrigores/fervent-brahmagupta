@@ -350,7 +350,7 @@ export default function TopNavHUD() {
             <div className="mt-3 p-2 bg-[#f5ebe0] border border-[#7f5539] text-[9.5px]">
               <span className="font-bold text-[#5c2c16]">Your Current Inventory: </span>
               <span>
-                🌾 {cropInventory.wheat} Wheat • ☕ {cropInventory.coffee_beans} Coffee • 🌽 {cropInventory.corn} Corn • 🌻 {cropInventory.sunflower} Sunflower • 🍈 {cropInventory.melon} Melon • 🍚 {cropInventory.rice} Rice • 💵 ${townMoney} Cash
+                🌾 {cropInventory.wheat} Wheat • ☕ {cropInventory.coffee_beans} Coffee • 🌽 {cropInventory.corn} Corn • 🍎 {cropInventory.apple} Apple • 🌻 {cropInventory.sunflower} Sunflower • 🍚 {cropInventory.rice} Rice • 💵 ${townMoney} Cash
               </span>
             </div>
           </div>
@@ -399,7 +399,7 @@ export default function TopNavHUD() {
                   <button type="button" onClick={() => testHarvestCrop('coffee_beans')} className="pixel-btn py-1 text-[8.5px]">☕ +1 Coffee</button>
                   <button type="button" onClick={() => testHarvestCrop('wheat')} className="pixel-btn py-1 text-[8.5px]">🌾 +1 Wheat</button>
                   <button type="button" onClick={() => testHarvestCrop('sunflower')} className="pixel-btn py-1 text-[8.5px]">🌻 +1 Sunflwr</button>
-                  <button type="button" onClick={() => testHarvestCrop('melon')} className="pixel-btn py-1 text-[8.5px]">🍈 +1 Melon</button>
+                  <button type="button" onClick={() => testHarvestCrop('apple')} className="pixel-btn py-1 text-[8.5px]">🍎 +1 Apple</button>
                   <button type="button" onClick={() => testHarvestCrop('rice')} className="pixel-btn py-1 text-[8.5px]">🍚 +1 Rice</button>
                 </div>
                 <button

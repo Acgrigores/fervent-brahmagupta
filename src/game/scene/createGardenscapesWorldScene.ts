@@ -1061,7 +1061,6 @@ export function createGardenscapesWorldScene(
       apple: 0,
       coffee_beans: 0,
       sunflower: 0,
-      melon: 0,
       rice: 0,
     };
 
@@ -1477,7 +1476,7 @@ export function createGardenscapesWorldScene(
     this.roomTimers.push(orchardLeafTimer);
 
     // Barn & Silo (clickable with hover glow - opens Red Barn Crop Market)
-    const barn = this.add.image(w / 2 + 350, 120, 'npc_bldg_1');
+    const barn = this.add.image(w / 2 + 350, 120, 'barn');
     barn.setDisplaySize(150, 150);
     this.makeClickableAndGlow(barn, () => {
       sounds.playClick();
@@ -1531,9 +1530,25 @@ export function createGardenscapesWorldScene(
 
   private renderBiomePaths(textureKey?: string) {
     const isDockPath = textureKey === 'path_lake' || textureKey === 'path_reefs';
-    const straightKey = isDockPath ? textureKey! : 'path_straight';
-    const straightHeight = isDockPath ? 409 : 242;
-    const CORE_STROKE_PX = isDockPath ? 250 : 145;
+    const isTundraIcePath = textureKey === 'path_tundra_ice' || textureKey === 'path_tundra_melted';
+    const isCustomStraightPath = isDockPath || isTundraIcePath;
+    const straightKey = isCustomStraightPath ? textureKey! : 'path_straight';
+    const straightHeight =
+      textureKey === 'path_tundra_ice'
+        ? 355
+        : textureKey === 'path_tundra_melted'
+          ? 532
+          : isDockPath
+            ? 409
+            : 242;
+    const CORE_STROKE_PX =
+      textureKey === 'path_tundra_ice'
+        ? 310
+        : textureKey === 'path_tundra_melted'
+          ? 400
+          : isDockPath
+            ? 250
+            : 145;
     const TURN_ARM_PX = 220;
 
     type Span = {
@@ -1608,8 +1623,8 @@ export function createGardenscapesWorldScene(
       if (len <= 2) return;
       const scale = thickness / CORE_STROKE_PX;
       const fullSegLen = 1024 * scale;
-      // Slight overlap on bridge segments eliminates 1px semi-transparent edge gaps
-      const overlap = isDockPath ? 8 * scale : 0;
+      // Slight overlap on custom/bridge segments eliminates 1px semi-transparent edge gaps
+      const overlap = isCustomStraightPath ? 8 * scale : 0;
       const stepLen = Math.max(1, fullSegLen - overlap);
 
       let cursor = a;
@@ -1623,7 +1638,7 @@ export function createGardenscapesWorldScene(
         );
         img.setOrigin(0.5, 0.5).setScale(scale);
         if (!isHoriz) img.setAngle(90);
-        if (!isDockPath && segIndex % 2 === 1) img.setFlipX(true);
+        if (!isCustomStraightPath && segIndex % 2 === 1) img.setFlipX(true);
         this.worldContainer.add(img);
         cursor += stepLen;
         segIndex++;
@@ -1642,7 +1657,7 @@ export function createGardenscapesWorldScene(
         img.setOrigin(0.5, 0.5).setScale(scale);
         img.setCrop(cropX, 0, cropW, straightHeight);
         if (!isHoriz) img.setAngle(90);
-        if (!isDockPath && segIndex % 2 === 1) img.setFlipX(true);
+        if (!isCustomStraightPath && segIndex % 2 === 1) img.setFlipX(true);
         this.worldContainer.add(img);
       }
     };
@@ -1696,7 +1711,8 @@ export function createGardenscapesWorldScene(
       scaleY: number;
     }> = [];
 
-    mergedHorizSpans.forEach((h) => {
+    if (!isCustomStraightPath) {
+      mergedHorizSpans.forEach((h) => {
       mergedVertSpans.forEach((v) => {
         const cx = v.center;
         const cy = h.center;
@@ -1782,7 +1798,8 @@ export function createGardenscapesWorldScene(
           ]);
         }
       });
-    });
+      });
+    }
 
     // Render all straight segments (with junction cuts) and turns — no stretched plaza rects
     mergedHorizSpans.forEach(drawSpanWithCuts);
@@ -2606,7 +2623,7 @@ export function createGardenscapesWorldScene(
         new Phaser.Geom.Rectangle(w / 2 - 460, 340, 920, 70),
       ];
     } else if (biome === 'tundra') {
-      pathKey = 'path_tundra';
+      pathKey = isRestored ? 'path_tundra_ice' : 'path_tundra_melted';
       this.pathPolygons = [
         new Phaser.Geom.Rectangle(w / 2 - 40, 140, 80, 670),
         new Phaser.Geom.Rectangle(w / 2 - 460, 340, 920, 70),

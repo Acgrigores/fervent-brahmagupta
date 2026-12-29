@@ -4,7 +4,7 @@ export type FarmCropBiome = Exclude<BiomeId, 'clearing' | 'town'>;
 
 export type TownBuildingId = 'bakery' | 'grandma' | 'grocer' | 'diner' | 'coffee_shop' | 'florist' | 'farm_supply';
 
-export type CropInventoryKey = 'wheat' | 'corn' | 'apple' | 'coffee_beans' | 'sunflower' | 'melon' | 'rice';
+export type CropInventoryKey = 'wheat' | 'corn' | 'apple' | 'coffee_beans' | 'sunflower' | 'rice';
 
 export type CropInventory = Record<CropInventoryKey, number>;
 
@@ -14,7 +14,6 @@ export interface TownFoodSupply {
   apple: number;
   coffee_beans: number;
   sunflower: number;
-  melon: number;
   rice: number;
   breadBaked: number;
   coffeeBrewed: number;
