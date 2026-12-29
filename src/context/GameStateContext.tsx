@@ -504,7 +504,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     soundEnabled: true,
     geminiApiKey: '',
     reducedMotion: false,
-    vrMode: false,
   });
 
   // Load from local storage

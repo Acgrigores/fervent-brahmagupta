@@ -382,7 +382,6 @@ export default function PhaserWorld() {
 
         if (isMounted) {
           phaserGameRef.current = new Phaser.Game(config);
-          (window as any).__sowGoodPhaserGame = phaserGameRef.current;
         }
 
         let lastScaleW = initDims.scaleW;
@@ -392,9 +391,13 @@ export default function PhaserWorld() {
         const handleResize = () => {
           if (!containerRef.current || !phaserGameRef.current) return;
           const { scaleW, scaleH, worldW, isVertical } = computeDimensions();
-          phaserGameRef.current.scale.resize(scaleW, scaleH);
+          if (typeof phaserGameRef.current.scale.setGameSize === 'function') {
+            phaserGameRef.current.scale.setGameSize(scaleW, scaleH);
+          } else {
+            phaserGameRef.current.scale.resize(scaleW, scaleH);
+          }
           const scene = phaserGameRef.current.scene.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance;
-          if (scene && typeof scene.rebuildCurrentRoom === 'function') {
+          if (scene && (scene as any).worldContainer && typeof scene.rebuildCurrentRoom === 'function') {
             const worldChanged = !isVertical || scene.canvasW !== worldW || lastWorldW !== worldW || lastIsVertical !== isVertical;
             scene.canvasW = worldW;
             scene.cameras.main.setSize(scaleW, scaleH);
@@ -418,9 +421,8 @@ export default function PhaserWorld() {
         let resizeObserver: ResizeObserver | null = null;
         if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
           resizeObserver = new ResizeObserver(() => {
-            if (typeof window === 'undefined' || window.innerHeight <= window.innerWidth) return;
-            const { scaleW } = computeDimensions();
-            if (Math.abs(scaleW - lastScaleW) >= 2) {
+            const { scaleW, isVertical } = computeDimensions();
+            if (isVertical !== lastIsVertical || (isVertical && Math.abs(scaleW - lastScaleW) >= 2)) {
               handleResize();
             }
           });
@@ -503,9 +505,6 @@ export default function PhaserWorld() {
       isMounted = false;
       cleanupPromise?.then((cleanup) => cleanup?.());
       if (phaserGameRef.current) {
-        if ((window as any).__sowGoodPhaserGame === phaserGameRef.current) {
-          delete (window as any).__sowGoodPhaserGame;
-        }
         phaserGameRef.current.destroy(true);
         phaserGameRef.current = null;
       }

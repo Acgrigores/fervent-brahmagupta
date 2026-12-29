@@ -434,6 +434,7 @@ export function createGardenscapesWorldScene(
     if (newRestoration) {
       this.restorationData = newRestoration;
     }
+    if (!this.worldContainer) return;
     this.buildRoom(this.currentRoomId);
   }
 
@@ -601,6 +602,7 @@ export function createGardenscapesWorldScene(
   }
 
   private buildRoom(biome: BiomeId) {
+    if (!this.worldContainer) return;
     const previousTownNpcSnapshots = new Map<number, TownWalkingNpcSnapshot>();
     if (biome === 'town' && this.activeTownNpcs.length > 0) {
       for (const npc of this.activeTownNpcs) {

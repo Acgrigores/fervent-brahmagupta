@@ -120,7 +120,6 @@ export interface GameSettings {
   soundEnabled: boolean;
   geminiApiKey: string;
   reducedMotion: boolean;
-  vrMode?: boolean;
 }
 
 export interface CharityOrg {

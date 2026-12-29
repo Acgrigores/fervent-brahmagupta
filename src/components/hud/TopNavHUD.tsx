@@ -8,7 +8,6 @@ import {
   Volume2,
   VolumeX,
   Settings,
-  Sparkles,
   RotateCcw,
   X,
   FlaskConical,
@@ -17,12 +16,10 @@ import {
   Bug,
   Unlock,
   HeartPulse,
-  Glasses,
 } from 'lucide-react';
 
 export default function TopNavHUD() {
   const {
-    globalFlourish,
     restoration,
     totalCoins,
     townMoney,
@@ -95,24 +92,6 @@ export default function TopNavHUD() {
             <h1 className="font-pixel-heading text-xs portrait:text-[9.5px] tracking-wider text-[#fde68a] drop-shadow-[1px_1px_0px_#2e1005]">
               SOW GOOD
             </h1>
-          </div>
-        </div>
-
-        {/* Global Flourish Bar (Middle) */}
-        <div className="flex-1 max-w-xs md:max-w-md hidden sm:flex portrait:flex portrait:min-w-[76px] flex-col gap-1 portrait:gap-0.5">
-          <div className="flex items-center justify-between text-[10px] portrait:text-[8px] drop-shadow-[1px_1px_0px_#2e1005]">
-            <span className="text-[#fde68a] flex items-center gap-1 portrait:gap-0.5">
-              <Sparkles className="w-3 h-3 portrait:w-2.5 portrait:h-2.5 text-[#fbbf24]" />
-              <span>FLOURISH:</span>
-            </span>
-            <span className="font-bold text-[#86efac]">{globalFlourish}%</span>
-          </div>
-
-          <div className="w-full bg-[#2e1005] h-3 portrait:h-2 border-2 border-[#1a0802] p-0.5 shadow-inner">
-            <div
-              className="h-full transition-all duration-500 bg-gradient-to-r from-[#ea580c] via-[#eab308] to-[#22c55e]"
-              style={{ width: `${globalFlourish}%` }}
-            />
           </div>
         </div>
 
@@ -401,7 +380,7 @@ export default function TopNavHUD() {
             </div>
 
             <form onSubmit={handleSaveSettings} className="space-y-4 text-[10px]">
-              <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2.5">
+              <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-stone-700 font-medium">Audio, Steps & Biome Music:</span>
                   <input
@@ -409,49 +388,6 @@ export default function TopNavHUD() {
                     checked={settings.soundEnabled}
                     onChange={(e) => updateSettings({ soundEnabled: e.target.checked })}
                     className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
-                  />
-                </div>
-
-                <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-stone-800 font-bold flex items-center gap-1.5">
-                      <Glasses className="w-3.5 h-3.5 text-[#b45309]" />
-                      <span>VR Mode (Google Cardboard):</span>
-                    </div>
-                    <p className="text-[8px] text-stone-600 leading-tight mt-0.5">
-                      Split-screen 3D stereo + head tracking &amp; gaze tap on phone
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(settings.vrMode)}
-                    onChange={(e) => {
-                      const nextVr = e.target.checked;
-                      sounds.playClick();
-                      if (nextVr) {
-                        try {
-                          const DOE = (window as any).DeviceOrientationEvent;
-                          if (typeof DOE?.requestPermission === 'function') {
-                            DOE.requestPermission().catch(() => {});
-                          }
-                        } catch {}
-                        try {
-                          document.documentElement.requestFullscreen?.()?.catch?.(() => {});
-                          (screen.orientation as any)?.lock?.('landscape')?.catch?.(() => {});
-                        } catch {}
-                        updateSettings({ vrMode: true });
-                        setIsSettingsOpen(false);
-                      } else {
-                        try {
-                          if (document.fullscreenElement) {
-                            document.exitFullscreen?.()?.catch?.(() => {});
-                          }
-                          (screen.orientation as any)?.unlock?.();
-                        } catch {}
-                        updateSettings({ vrMode: false });
-                      }
-                    }}
-                    className="accent-amber-600 w-4 h-4 rounded cursor-pointer flex-shrink-0"
                   />
                 </div>
               </div>
