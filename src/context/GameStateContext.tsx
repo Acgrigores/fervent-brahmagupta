@@ -67,7 +67,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [townFoodSupply, setTownFoodSupply] = useState<TownFoodSupply>(defaultTownFoodSupply);
   const [ownedSeeds, setOwnedSeeds] = useState<Partial<Record<FarmCropBiome, boolean>>>({});
   const [ownedUpgrades, setOwnedUpgrades] = useState<Partial<Record<FarmCropBiome, boolean>>>({});
-  const [farmSupplyTab, setFarmSupplyTab] = useState<FarmSupplyTab>('upgrades');
+  const [farmSupplyTab, setFarmSupplyTab] = useState<FarmSupplyTab>('seeds');
+  const [farmSupplyOpenDirect, setFarmSupplyOpenDirect] = useState(false);
   const [speedBoostUntil, setSpeedBoostUntil] = useState<number | null>(null);
   const [activeTownBuilding, setActiveTownBuildingState] = useState<TownBuildingId | null>(null);
 
@@ -277,13 +278,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         completeGrandmaIntro();
       }
     }
+    setFarmSupplyOpenDirect(false);
     activeTownBuildingRef.current = building;
     setActiveTownBuildingState(building);
   }, [checkIsAnyPopupOpen, dismissNonBlockingPopups, completeGrandmaIntro]);
 
-  const openFarmSupply = useCallback((tab: FarmSupplyTab = 'upgrades') => {
+  const openFarmSupply = useCallback((tab: FarmSupplyTab = 'seeds') => {
     sounds.playClick();
     setFarmSupplyTab(tab);
+    setFarmSupplyOpenDirect(true);
     setCurrentBiomeState('town');
     sounds.setBiome('town');
     activeTownBuildingRef.current = 'farm_supply';
@@ -1477,7 +1480,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setTownFoodSupply(defaultTownFoodSupply);
     setOwnedSeeds({});
     setOwnedUpgrades({});
-    setFarmSupplyTab('upgrades');
+    setFarmSupplyTab('seeds');
+    setFarmSupplyOpenDirect(false);
     setSpeedBoostUntil(null);
     setCharacterConfig(DEFAULT_CHARACTER_CONFIG);
     setHasPickedCharacter(false);
@@ -1611,6 +1615,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         plantCropSeed,
         farmSupplyTab,
         setFarmSupplyTab,
+        farmSupplyOpenDirect,
+        setFarmSupplyOpenDirect,
         openFarmSupply,
         characterConfig,
         customCharacterDataUrl,

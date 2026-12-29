@@ -28,6 +28,7 @@ import {
   X,
   MessageCircle,
   DoorOpen,
+  Info,
 } from 'lucide-react';
 
 interface RectBox {
@@ -119,6 +120,8 @@ export default function TownBuildingModal() {
     buyCropUpgrade,
     farmSupplyTab,
     setFarmSupplyTab,
+    farmSupplyOpenDirect,
+    setFarmSupplyOpenDirect,
     testHarvestCrop,
     isGrandmaBarnabyMode,
     completeGrandmaIntro,
@@ -150,6 +153,11 @@ export default function TownBuildingModal() {
   }, [activeTownBuilding, customCharacterBlinkDataUrl]);
 
   const [activeSpeaker, setActiveSpeaker] = useState<'shopkeeper' | null>(null);
+  const [farmSupplyView, setFarmSupplyView] = useState<'dialogue' | 'shop'>('dialogue');
+  const [hankDialogStep, setHankDialogStep] = useState(0);
+  const [hasCompletedHankDialogue, setHasCompletedHankDialogue] = useState(false);
+  const [selectedSeedId, setSelectedSeedId] = useState<string | null>(null);
+  const [selectedUpgradeId, setSelectedUpgradeId] = useState<string | null>(null);
   const [grandmaScreenPos, setGrandmaScreenPos] = useState<{ x: number; y: number }>({
     x: 980,
     y: 250,
@@ -170,6 +178,8 @@ export default function TownBuildingModal() {
   const lastStepSoundRef = useRef<number>(0);
   const speedBoostUntilRef = useRef<number | null>(speedBoostUntil);
   speedBoostUntilRef.current = speedBoostUntil;
+  const farmSupplyOpenDirectRef = useRef<boolean>(farmSupplyOpenDirect);
+  farmSupplyOpenDirectRef.current = farmSupplyOpenDirect;
 
   const isShop = Boolean(activeTownBuilding && activeTownBuilding !== 'grandma');
   const shopId = (isShop ? activeTownBuilding : 'bakery') as ShopBuildingId;
@@ -248,9 +258,36 @@ export default function TownBuildingModal() {
       farmerPosRef.current = startPos;
       shopWaypointsRef.current = [];
       keysPressedRef.current.clear();
-      setActiveSpeaker(activeTownBuilding === 'farm_supply' ? 'shopkeeper' : null);
+      if (activeTownBuilding === 'farm_supply') {
+        setHankDialogStep(0);
+        setSelectedSeedId(null);
+        setSelectedUpgradeId(null);
+        if (farmSupplyOpenDirectRef.current) {
+          setHasCompletedHankDialogue(true);
+          setFarmSupplyView('shop');
+          setActiveSpeaker('shopkeeper');
+          setFarmSupplyOpenDirect(false);
+        } else {
+          setHasCompletedHankDialogue(false);
+          setFarmSupplyView('dialogue');
+          setActiveSpeaker(null);
+        }
+      } else {
+        setActiveSpeaker(null);
+      }
     }
-  }, [activeTownBuilding]);
+  }, [activeTownBuilding, setFarmSupplyOpenDirect]);
+
+  useEffect(() => {
+    if (activeTownBuilding === 'farm_supply' && farmSupplyOpenDirect) {
+      setHasCompletedHankDialogue(true);
+      setSelectedSeedId(null);
+      setSelectedUpgradeId(null);
+      setFarmSupplyView('shop');
+      setActiveSpeaker('shopkeeper');
+      setFarmSupplyOpenDirect(false);
+    }
+  }, [activeTownBuilding, farmSupplyOpenDirect, setFarmSupplyOpenDirect]);
 
   // Build shop theme & fixtures (memoized per render from live inventory/supply)
   const buildShopTheme = useCallback(
@@ -533,31 +570,56 @@ export default function TownBuildingModal() {
             fixtures: [
               {
                 id: 'main_counter',
-                label: 'Seed & Bayer Agronomy Counter',
-                box: { x1: 31, y1: 34, x2: 69, y2: 44 },
+                label: '',
+                box: { x1: 35, y1: 34, x2: 65, y2: 45 },
+                items: [],
+              },
+              {
+                id: 'crate_wheat',
+                label: 'Prairie Wheat',
+                box: { x1: 8, y1: 33, x2: 26, y2: 47 },
                 items: [
-                  { src: '/assets/crops/produce_wheat.png', alt: 'Wheat Seeds', active: true },
-                  { src: '/assets/crops/produce_corn.png', alt: 'Corn Seeds', active: true },
-                  { src: '/assets/crops/produce_coffee.png', alt: 'Coffee Seeds', active: true },
-                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Sunflower Seeds', active: true },
+                  { src: '/assets/crops/produce_wheat.png', alt: 'Prairie Wheat', active: true },
                 ],
               },
               {
-                id: 'left_table',
-                label: 'Crop Seed Crates',
-                box: { x1: 12, y1: 52, x2: 27, y2: 66 },
+                id: 'crate_corn',
+                label: 'Sweet Corn',
+                box: { x1: 8, y1: 51, x2: 26, y2: 65 },
                 items: [
-                  { src: '/assets/crops/produce_apple.png', alt: 'Apple Crate', active: true },
-                  { src: '/assets/crops/produce_rice.png', alt: 'Rice Crate', active: true },
+                  { src: '/assets/crops/produce_corn.png', alt: 'Sweet Corn', active: true },
                 ],
               },
               {
-                id: 'right_table',
-                label: 'Bayer Crop Science Upgrades',
-                box: { x1: 73, y1: 52, x2: 88, y2: 66 },
+                id: 'crate_apple',
+                label: 'Oasis Apples',
+                box: { x1: 8, y1: 69, x2: 26, y2: 83 },
                 items: [
-                  { src: '/assets/crops/produce_coffee.png', alt: 'FieldView Tech', active: true },
-                  { src: '/assets/crops/produce_wheat.png', alt: 'CoverCrops Kit', active: true },
+                  { src: '/assets/crops/produce_apple.png', alt: 'Oasis Apples', active: true },
+                ],
+              },
+              {
+                id: 'crate_coffee',
+                label: 'Coffee Beans',
+                box: { x1: 74, y1: 33, x2: 92, y2: 47 },
+                items: [
+                  { src: '/assets/crops/produce_coffee.png', alt: 'Coffee Beans', active: true },
+                ],
+              },
+              {
+                id: 'crate_rice',
+                label: 'Tidal Rice',
+                box: { x1: 74, y1: 51, x2: 92, y2: 65 },
+                items: [
+                  { src: '/assets/crops/produce_rice.png', alt: 'Tidal Rice', active: true },
+                ],
+              },
+              {
+                id: 'crate_tundra',
+                label: 'Tundra Flowers',
+                box: { x1: 74, y1: 69, x2: 92, y2: 83 },
+                items: [
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Tundra Flowers', active: true },
                 ],
               },
             ],
@@ -870,13 +932,23 @@ export default function TownBuildingModal() {
             <button
               onClick={() => {
                 sounds.playClick();
-                setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
+                if (activeSpeaker === 'shopkeeper' && farmSupplyView === 'shop') {
+                  setActiveSpeaker(null);
+                } else {
+                  setSelectedSeedId(null);
+                  setSelectedUpgradeId(null);
+                  setHasCompletedHankDialogue(true);
+                  setFarmSupplyView('shop');
+                  setActiveSpeaker('shopkeeper');
+                }
               }}
               className="px-3 py-1 portrait:px-2 portrait:py-0.5 bg-[#14532d] hover:bg-[#166534] border-2 border-[#86efac] text-[#bbf7d0] text-[10px] portrait:text-[8.5px] font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <MessageCircle className="w-3.5 h-3.5 portrait:w-3 portrait:h-3 text-[#fde68a]" />
               <span>
-                {activeSpeaker === 'shopkeeper' ? 'HIDE STORE CATALOG' : 'OPEN SEEDS & BAYER UPGRADES'}
+                {activeSpeaker === 'shopkeeper' && farmSupplyView === 'shop'
+                  ? 'HIDE STORE CATALOG'
+                  : 'OPEN SEEDS & BAYER UPGRADES'}
               </span>
             </button>
           ) : (
@@ -1007,8 +1079,28 @@ export default function TownBuildingModal() {
                 if (isBlockingNonShopPopupOpen) return;
                 if (shopId === 'farm_supply') {
                   sounds.playClick();
-                  if (fixture.id === 'right_table') setFarmSupplyTab('upgrades');
-                  else if (fixture.id === 'left_table') setFarmSupplyTab('seeds');
+                  setSelectedSeedId(null);
+                  setSelectedUpgradeId(null);
+                  const crateSeedMap: Record<string, string> = {
+                    crate_corn: 'seed_lake',
+                    crate_apple: 'seed_desert',
+                    crate_coffee: 'seed_forest',
+                    crate_rice: 'seed_reefs',
+                    crate_tundra: 'seed_tundra',
+                  };
+                  if (fixture.id === 'crate_wheat') {
+                    const wheatUpgrade = CROP_UPGRADE_CATALOG.find((u) => u.biome === 'grasslands');
+                    setFarmSupplyTab('upgrades');
+                    setSelectedUpgradeId(wheatUpgrade?.id ?? null);
+                    setFarmSupplyView('shop');
+                  } else if (crateSeedMap[fixture.id]) {
+                    setFarmSupplyTab('seeds');
+                    setSelectedSeedId(crateSeedMap[fixture.id]);
+                    setFarmSupplyView('shop');
+                  } else {
+                    setFarmSupplyView('dialogue');
+                    setHankDialogStep(0);
+                  }
                   setActiveSpeaker('shopkeeper');
                 } else if (isMain) {
                   sounds.playClick();
@@ -1022,22 +1114,22 @@ export default function TownBuildingModal() {
                 height: heightPct,
                 zIndex: Math.round(fixture.box.y2),
               }}
-              className="absolute flex flex-col items-center justify-end"
-              title={fixture.label}
+              className="absolute flex flex-col items-center justify-end cursor-pointer"
+              title={fixture.label || undefined}
             >
               {/* Shop Counter / Shelf Image */}
               <img
                 src="/assets/interiors/shop_shelf_produce.png"
-                alt={fixture.label}
+                alt={fixture.label || 'Shop Counter'}
                 className="w-full h-full object-fill drop-shadow-[0_6px_6px_rgba(0,0,0,0.45)] pointer-events-none"
               />
 
               {/* Generated Produce Items Displayed on the Counter / Shelf */}
-              <div className="absolute inset-x-2 portrait:inset-x-0.5 top-[10%] h-[58%] flex items-center justify-around pointer-events-none">
+              <div className="absolute inset-x-2 portrait:inset-x-0.5 top-[8%] h-[62%] flex items-center justify-around pointer-events-none">
                 {fixture.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className={`w-7 h-7 sm:w-9 sm:h-9 portrait:w-4 portrait:h-4 rounded flex items-center justify-center ${
+                    className={`w-9 h-9 sm:w-12 sm:h-12 portrait:w-6 portrait:h-6 rounded flex items-center justify-center ${
                       item.active ? '' : 'opacity-25'
                     }`}
                   >
@@ -1045,7 +1137,7 @@ export default function TownBuildingModal() {
                       <img
                         src={item.src}
                         alt={item.alt}
-                        className="w-7 h-7 sm:w-8 sm:h-8 portrait:w-4 portrait:h-4 object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]"
+                        className="w-9 h-9 sm:w-11 sm:h-11 portrait:w-5 portrait:h-5 object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]"
                       />
                     ) : (
                       <span className="text-[9px] text-[#3b200d] font-bold">•</span>
@@ -1055,9 +1147,11 @@ export default function TownBuildingModal() {
               </div>
 
               {/* Subtle Wood Plaque Label */}
-              <span className="absolute -bottom-2.5 px-2 py-0.5 portrait:px-1 rounded bg-[#2e1005]/90 border border-[#fde68a]/60 text-[7px] sm:text-[7.5px] portrait:text-[5.5px] font-bold text-[#fde68a] tracking-wide whitespace-nowrap pointer-events-none">
-                {fixture.label}
-              </span>
+              {fixture.label && (
+                <span className="absolute -bottom-3.5 px-2.5 py-0.5 portrait:px-1 rounded bg-[#2e1005]/90 border border-[#fde68a]/70 text-[9px] sm:text-[10.5px] portrait:text-[6.5px] font-bold text-[#fde68a] tracking-wide whitespace-nowrap pointer-events-none shadow-sm">
+                  {fixture.label}
+                </span>
+              )}
             </div>
           );
         })}
@@ -1102,7 +1196,7 @@ export default function TownBuildingModal() {
             alt={dialogueEntry.shopkeeperName}
             className="w-16 h-24 sm:w-20 sm:h-28 object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)] group-hover:scale-105 transition-transform"
           />
-          <span className="px-2 py-0.5 rounded-full bg-[#2e1005] text-[#fde68a] border border-[#fde68a] text-[8px] font-bold -mt-1">
+          <span className="relative z-10 px-2 py-0.5 rounded-full bg-[#2e1005] text-[#fde68a] border border-[#fde68a] text-[8px] font-bold -mt-5 sm:-mt-6">
             {dialogueEntry.shopkeeperName}
           </span>
         </div>
@@ -1110,245 +1204,587 @@ export default function TownBuildingModal() {
         {/* ================================================================ */}
         {/* SHOPKEEPER SPEECH BUBBLE + SELL/BUY ACTIONS                      */}
         {/* ============================================================================ */}
-        {activeSpeaker === 'shopkeeper' && shopId === 'farm_supply' && (
-          <div
-            onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-            className="absolute left-1/2 -translate-x-1/2 top-[5%] portrait:top-[2%] z-[120] w-[94%] max-w-[680px] max-h-[83%] portrait:max-h-[87%] flex flex-col bg-[#fffdf4] text-[#3b200d] rounded-[18px] border-[3px] border-[#5c2c16] shadow-[0_8px_0_rgba(46,16,5,0.45)] overflow-hidden animate-in zoom-in-95 duration-150"
-          >
-            {/* Shopkeeper Hank Header */}
-            <div className="px-4 py-3 portrait:px-2.5 portrait:py-2 bg-[#78350f] text-[#fffbeb] border-b-[3px] border-[#5c2c16] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={theme.personSprite}
-                  alt={dialogueEntry.shopkeeperName}
-                  className="w-8 h-10 object-contain bg-[#fef3c7] border-2 border-[#fde68a] rounded px-0.5 flex-shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[10.5px] font-bold text-[#fde68a] flex flex-wrap items-center gap-2">
-                    <span>{dialogueEntry.shopkeeperName} — Honeybrook Farm Store</span>
-                    <span className="px-2 py-0.5 bg-[#14532d] border border-[#86efac] text-[#bbf7d0] text-[8.5px]">
-                      Cash: ${townMoney}
+        {activeSpeaker === 'shopkeeper' && shopId === 'farm_supply' && farmSupplyView === 'dialogue' && (() => {
+          const hankLines = [
+            shopkeeperText,
+            'Start with Crop Seeds to unlock new plots on your farm, or browse Bayer Crop Science upgrades to double your harvest yields!',
+          ];
+          const clampedStep = Math.min(hankDialogStep, hankLines.length - 1);
+          const isLastStep = clampedStep >= hankLines.length - 1;
+          const placeOnLeft = farmerPos.x > 55;
+          const openSeedShop = () => {
+            sounds.playClick();
+            setHasCompletedHankDialogue(true);
+            setSelectedSeedId(null);
+            setSelectedUpgradeId(null);
+            setFarmSupplyTab('seeds');
+            setFarmSupplyView('shop');
+          };
+
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className={`absolute top-[9%] z-[120] w-[36%] min-w-[215px] max-w-[300px] flex flex-col animate-in zoom-in-95 duration-150 ${
+                placeOnLeft ? 'right-[56%] items-end' : 'left-[56%] items-start'
+              }`}
+            >
+              <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[22px] border-[3px] border-[#5c2c16] px-4 pt-4 pb-3.5 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
+                <div
+                  style={{ backgroundColor: theme.pillBg }}
+                  className="absolute -top-3.5 left-4 px-2.5 py-0.5 rounded-full text-[#fffbeb] border-2 border-[#3b200d] text-[9px] font-bold shadow-sm"
+                >
+                  {dialogueEntry.shopkeeperName}
+                </div>
+
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    setActiveSpeaker(null);
+                  }}
+                  className="absolute top-2 right-2.5 w-5 h-5 rounded-full bg-[#f5e6c8] hover:bg-[#fca5a5] text-[#5c2c16] flex items-center justify-center cursor-pointer"
+                  title="Close"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+
+                <p className="text-[10px] leading-relaxed pr-3">
+                  &ldquo;{hankLines[clampedStep]}&rdquo;
+                </p>
+
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[8px] font-bold text-[#78350f]/70">
+                      {clampedStep + 1} / {hankLines.length}
                     </span>
+                    <button
+                      type="button"
+                      onClick={openSeedShop}
+                      className="text-[8px] font-bold text-[#78350f] hover:text-[#2e1005] underline cursor-pointer"
+                    >
+                      Skip to Shop
+                    </button>
                   </div>
-                  <p className="text-[9px] text-[#fed7aa] leading-snug mt-0.5 truncate portrait:whitespace-normal portrait:line-clamp-2">
-                    &ldquo;{shopkeeperText}&rdquo;
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      if (isLastStep) {
+                        openSeedShop();
+                      } else {
+                        setHankDialogStep((prev) => prev + 1);
+                      }
+                    }}
+                    className="text-[9px] font-bold text-[#15803d] hover:text-[#14532d] flex items-center gap-1 cursor-pointer animate-pulse"
+                  >
+                    <span>{isLastStep ? 'Open Shop' : 'Next'}</span>
+                    <span>▸</span>
+                  </button>
+                </div>
+
+                {/* Side Pointer Tail toward Hank (center) */}
+                {placeOnLeft ? (
+                  <>
+                    <div
+                      className="absolute top-[42%] -right-3.5 -translate-y-1/2 w-0 h-0"
+                      style={{
+                        borderTop: '9px solid transparent',
+                        borderBottom: '9px solid transparent',
+                        borderLeft: '14px solid #5c2c16',
+                      }}
+                    />
+                    <div
+                      className="absolute top-[42%] -right-[10px] -translate-y-1/2 w-0 h-0"
+                      style={{
+                        borderTop: '7px solid transparent',
+                        borderBottom: '7px solid transparent',
+                        borderLeft: '11px solid #fffdf4',
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className="absolute top-[42%] -left-3.5 -translate-y-1/2 w-0 h-0"
+                      style={{
+                        borderTop: '9px solid transparent',
+                        borderBottom: '9px solid transparent',
+                        borderRight: '14px solid #5c2c16',
+                      }}
+                    />
+                    <div
+                      className="absolute top-[42%] -left-[10px] -translate-y-1/2 w-0 h-0"
+                      style={{
+                        borderTop: '7px solid transparent',
+                        borderBottom: '7px solid transparent',
+                        borderRight: '11px solid #fffdf4',
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+
+              {(isLastStep || hasCompletedHankDialogue) && (
+                <button
+                  type="button"
+                  onClick={openSeedShop}
+                  className="mt-2.5 px-3.5 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] active:translate-y-0.5 text-[9px] font-bold flex items-center gap-1.5 cursor-pointer animate-pulse"
+                >
+                  <span>Open Seed Store Inventory</span>
+                  <span>▸</span>
+                </button>
+              )}
+            </div>
+          );
+        })()}
+
+        {activeSpeaker === 'shopkeeper' && shopId === 'farm_supply' && farmSupplyView === 'shop' && (() => {
+          const selectedSeed = selectedSeedId
+            ? CROP_SEED_CATALOG.find((s) => s.id === selectedSeedId) || null
+            : null;
+          const selectedUpgrade = selectedUpgradeId
+            ? CROP_UPGRADE_CATALOG.find((u) => u.id === selectedUpgradeId) || null
+            : null;
+
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute left-1/2 -translate-x-1/2 top-[5%] portrait:top-[2%] z-[120] w-[94%] max-w-[680px] max-h-[83%] portrait:max-h-[87%] flex flex-col bg-[#fffdf4] text-[#3b200d] rounded-[18px] border-[3px] border-[#5c2c16] shadow-[0_8px_0_rgba(46,16,5,0.45)] overflow-hidden animate-in zoom-in-95 duration-150"
+            >
+              {/* Shopkeeper Hank Header */}
+              <div className="px-4 py-2.5 portrait:px-2.5 portrait:py-2 bg-[#78350f] text-[#fffbeb] border-b-[3px] border-[#5c2c16] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={theme.personSprite}
+                    alt={dialogueEntry.shopkeeperName}
+                    className="w-8 h-10 object-contain bg-[#fef3c7] border-2 border-[#fde68a] rounded px-0.5 flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] font-bold text-[#fde68a] flex flex-wrap items-center gap-2">
+                      <span>Honeybrook Farm Store</span>
+                      <span className="px-2 py-0.5 bg-[#14532d] border border-[#86efac] text-[#bbf7d0] text-[8.5px]">
+                        Cash: ${townMoney}
+                      </span>
+                    </div>
+                    <p className="text-[8.5px] text-[#fed7aa] mt-0.5">
+                      Click any crop card for details
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      setSelectedSeedId(null);
+                      setSelectedUpgradeId(null);
+                      setHankDialogStep(0);
+                      setFarmSupplyView('dialogue');
+                    }}
+                    className="px-2 py-1 rounded bg-[#5c2c16] hover:bg-[#451a03] border border-[#fde68a] text-[#fde68a] text-[8.5px] font-bold flex items-center gap-1 cursor-pointer"
+                    title="Talk to Hank"
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    <span className="hidden sm:inline">Talk</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      sounds.playClick();
+                      setSelectedSeedId(null);
+                      setSelectedUpgradeId(null);
+                      setActiveSpeaker(null);
+                    }}
+                    className="p-1 pixel-btn-red text-[9px] flex-shrink-0 cursor-pointer"
+                    title="Close Store Catalog"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 
-              <button
-                onClick={() => {
-                  sounds.playClick();
-                  setActiveSpeaker(null);
-                }}
-                className="p-1 pixel-btn-red text-[9px] flex-shrink-0"
-                title="Close Store Catalog"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+              {/* Store Tabs: Crop Seeds FIRST, Bayer Crop Upgrades SECOND */}
+              <div className="grid grid-cols-2 bg-[#f5e6c8] border-b-2 border-[#5c2c16]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playClick();
+                    setSelectedSeedId(null);
+                    setSelectedUpgradeId(null);
+                    setFarmSupplyTab('seeds');
+                  }}
+                  className={`py-2 px-3 portrait:px-1.5 portrait:py-1.5 text-[10px] portrait:text-[8.5px] font-bold flex items-center justify-center gap-1.5 portrait:gap-1 cursor-pointer border-r border-[#5c2c16] ${
+                    farmSupplyTab === 'seeds'
+                      ? 'bg-[#fef08a] text-[#451a03] shadow-inner'
+                      : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
+                  }`}
+                >
+                  <span>CROP SEEDS</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#78350f] text-[#fde68a] text-[8px]">
+                    {CROP_SEED_CATALOG.filter((s) => ownedSeeds[s.biome] || cropPlots[s.biome]?.planted).length}/5
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playClick();
+                    setSelectedSeedId(null);
+                    setSelectedUpgradeId(null);
+                    setFarmSupplyTab('upgrades');
+                  }}
+                  className={`py-2 px-3 portrait:px-1.5 portrait:py-1.5 text-[10px] portrait:text-[8.5px] font-bold flex items-center justify-center gap-1.5 portrait:gap-1 cursor-pointer ${
+                    farmSupplyTab === 'upgrades'
+                      ? 'bg-[#dcfce7] text-[#14532d] shadow-inner'
+                      : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
+                  }`}
+                >
+                  <span>BAYER CROP UPGRADES</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#14532d] text-[#bbf7d0] text-[8px]">
+                    {CROP_UPGRADE_CATALOG.filter((u) => ownedUpgrades[u.biome]).length}/6
+                  </span>
+                </button>
+              </div>
 
-            {/* Store Tabs: Bayer Crop Upgrades vs Crop Seeds */}
-            <div className="grid grid-cols-2 bg-[#f5e6c8] border-b-2 border-[#5c2c16]">
-              <button
-                type="button"
-                onClick={() => {
-                  sounds.playClick();
-                  setFarmSupplyTab('upgrades');
-                }}
-                className={`py-2 px-3 portrait:px-1.5 portrait:py-1.5 text-[10px] portrait:text-[8.5px] font-bold flex items-center justify-center gap-1.5 portrait:gap-1 cursor-pointer border-r border-[#5c2c16] ${
-                  farmSupplyTab === 'upgrades'
-                    ? 'bg-[#dcfce7] text-[#14532d] shadow-inner'
-                    : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
-                }`}
-              >
-                <span>BAYER CROP UPGRADES</span>
-                <span className="px-1.5 py-0.5 rounded bg-[#14532d] text-[#bbf7d0] text-[8px]">
-                  {CROP_UPGRADE_CATALOG.filter((u) => ownedUpgrades[u.biome]).length}/6
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sounds.playClick();
-                  setFarmSupplyTab('seeds');
-                }}
-                className={`py-2 px-3 portrait:px-1.5 portrait:py-1.5 text-[10px] portrait:text-[8.5px] font-bold flex items-center justify-center gap-1.5 portrait:gap-1 cursor-pointer ${
-                  farmSupplyTab === 'seeds'
-                    ? 'bg-[#fef08a] text-[#451a03] shadow-inner'
-                    : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
-                }`}
-              >
-                <span>CROP SEEDS</span>
-                <span className="px-1.5 py-0.5 rounded bg-[#78350f] text-[#fde68a] text-[8px]">
-                  {CROP_SEED_CATALOG.filter((s) => ownedSeeds[s.biome] || cropPlots[s.biome]?.planted).length}/5
-                </span>
-              </button>
-            </div>
+              {/* Scrollable Store Body */}
+              <div className="p-3.5 overflow-y-auto flex-1 bg-[#fcf6e8]">
+                {farmSupplyTab === 'seeds' ? (
+                  selectedSeed ? (
+                    (() => {
+                      const isOwnedOrPlanted = Boolean(ownedSeeds[selectedSeed.biome] || cropPlots[selectedSeed.biome]?.planted);
+                      const isPlanted = Boolean(cropPlots[selectedSeed.biome]?.planted);
+                      const isUnlocked = canCropGrow(selectedSeed.precedingBiome);
+                      const canAfford = townMoney >= selectedSeed.cost;
+                      const isBuyable = !isOwnedOrPlanted && isUnlocked && canAfford;
 
-            {/* Scrollable Store Body */}
-            <div className="p-3.5 overflow-y-auto space-y-2.5 flex-1 bg-[#fcf6e8]">
-              {farmSupplyTab === 'upgrades' ? (
-                <>
-                  <div className="p-2.5 bg-[#ecfdf5] border-2 border-[#15803d] text-[#14532d] text-[9.5px] leading-relaxed">
-                    <strong>Solve Plant Harm Factor #2 (Real Farming Challenges):</strong> Even after restoring a biome, each crop suffers from a real-world agronomic issue that caps production at <strong>1x (Suboptimal)</strong>. Buy Bayer Crop Science upgrades below to solve the issue and double harvest output to <strong>2x Produce (+100%)</strong>!
-                  </div>
+                      return (
+                        <div className="space-y-3 animate-in fade-in duration-150">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sounds.playClick();
+                              setSelectedSeedId(null);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#f5e6c8] hover:bg-[#fde68a] border-2 border-[#5c2c16] text-[#2e1005] text-[9px] font-bold cursor-pointer"
+                          >
+                            <ArrowLeft className="w-3 h-3" />
+                            <span>Back to Seeds</span>
+                          </button>
 
-                  {CROP_UPGRADE_CATALOG.map((upgrade) => {
-                    const crop = FARM_CROPS[upgrade.biome];
-                    const isBought = Boolean(ownedUpgrades[upgrade.biome]);
-                    const isPlanted = Boolean(cropPlots[upgrade.biome]?.planted);
-                    const canAfford = townMoney >= upgrade.cost;
-                    const isBuyable = !isBought && isPlanted && canAfford;
-
-                    return (
-                      <div
-                        key={upgrade.id}
-                        className={`p-3 border-2 space-y-2 ${
-                          isBought
-                            ? 'bg-[#f0fdf4] border-[#15803d]'
-                            : isPlanted
-                            ? 'bg-[#fffbf2] border-[#5c2c16]'
-                            : 'bg-[#f5f5f4] border-[#a8a29e] opacity-90'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <img
-                              src={crop.produceIcon || crop.icon}
-                              alt={crop.name}
-                              className="w-9 h-9 object-contain border-2 border-[#5c2c16] bg-[#fef3c7] p-1 flex-shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-bold text-[#2e1005] flex flex-wrap items-center gap-1.5">
-                                <span>{upgrade.bayerUpgradeName}</span>
-                                <span className="px-1.5 py-0.5 bg-[#0284c7] text-white text-[7.5px] uppercase">
-                                  {upgrade.bayerPillar}
-                                </span>
+                          <div className="p-4 bg-[#fffbf2] border-2 border-[#5c2c16] flex flex-col sm:flex-row items-center gap-4">
+                            <div className="w-24 h-24 bg-[#fef3c7] border-2 border-[#5c2c16] flex items-center justify-center p-2 flex-shrink-0">
+                              <img
+                                src={selectedSeed.produceIcon}
+                                alt={selectedSeed.name}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                            <div className="flex-1 text-center sm:text-left space-y-2">
+                              <div className="text-[12px] font-bold text-[#2e1005]">
+                                {selectedSeed.name}
                               </div>
-                              <div className="text-[9px] text-[#78350f] font-bold mt-0.5">
-                                Target Crop: {crop.name} • Yield Boost: {upgrade.baseYield}x → {upgrade.upgradedYield}x per Harvest
+                              <p className="text-[9.5px] text-[#78350f] leading-relaxed">
+                                {selectedSeed.description}
+                              </p>
+                              <div className="pt-1">
+                                {isOwnedOrPlanted ? (
+                                  <span className="inline-block px-3 py-1.5 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
+                                    {isPlanted ? 'PLANTED' : 'IN SATCHEL'}
+                                  </span>
+                                ) : !isUnlocked ? (
+                                  <span className="inline-block px-3 py-1.5 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#57534e] text-[9px] font-bold">
+                                    Grow {selectedSeed.precedingCropName} First (${selectedSeed.cost})
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => buyCropSeed(selectedSeed.biome)}
+                                    disabled={!isBuyable}
+                                    className={`px-4 py-1.5 border-2 text-[9.5px] font-bold ${
+                                      isBuyable
+                                        ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_2px_0_#14532d] cursor-pointer'
+                                        : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
+                                    }`}
+                                  >
+                                    {canAfford ? `Buy Seeds ($${selectedSeed.cost})` : `Need $${selectedSeed.cost} (Have $${townMoney})`}
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {CROP_SEED_CATALOG.map((seed) => {
+                        const isOwnedOrPlanted = Boolean(ownedSeeds[seed.biome] || cropPlots[seed.biome]?.planted);
+                        const isPlanted = Boolean(cropPlots[seed.biome]?.planted);
+                        const isUnlocked = canCropGrow(seed.precedingBiome);
+                        const canAfford = townMoney >= seed.cost;
+                        const isBuyable = !isOwnedOrPlanted && isUnlocked && canAfford;
 
-                          <div className="flex-shrink-0">
+                        return (
+                          <div
+                            key={seed.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              sounds.playClick();
+                              setSelectedSeedId(seed.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                sounds.playClick();
+                                setSelectedSeedId(seed.id);
+                              }
+                            }}
+                            className={`relative p-2.5 border-2 flex flex-col items-center text-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5 ${
+                              isOwnedOrPlanted
+                                ? 'bg-[#f0fdf4] border-[#15803d]'
+                                : isUnlocked
+                                ? 'bg-[#fffbf2] border-[#5c2c16] hover:bg-[#fef9c3]'
+                                : 'bg-[#f5f5f4] border-[#a8a29e] opacity-90 hover:opacity-100'
+                            }`}
+                          >
+                            <span
+                              className="absolute top-1.5 right-1.5 text-[#78350f]/60"
+                              title="View details"
+                            >
+                              <Info className="w-3 h-3" />
+                            </span>
+
+                            <div className="w-16 h-16 bg-[#fef3c7] border-2 border-[#5c2c16]/70 flex items-center justify-center p-1.5">
+                              <img
+                                src={seed.produceIcon}
+                                alt={seed.name}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+
+                            <div className="text-[9.5px] font-bold text-[#2e1005] leading-tight min-h-[24px] flex items-center justify-center">
+                              {seed.name.replace(/ Seeds$/, '')}
+                            </div>
+
+                            <div className="w-full mt-auto pt-0.5">
+                              {isOwnedOrPlanted ? (
+                                <span className="inline-block w-full py-1 bg-[#bbf7d0] border border-[#15803d] text-[#052e16] text-[8px] font-bold">
+                                  {isPlanted ? 'PLANTED' : 'IN SATCHEL'}
+                                </span>
+                              ) : !isUnlocked ? (
+                                <span className="inline-block w-full py-1 bg-[#e7e5e4] border border-[#a8a29e] text-[#57534e] text-[8px] font-bold">
+                                  LOCKED • ${seed.cost}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    buyCropSeed(seed.biome);
+                                  }}
+                                  disabled={!isBuyable}
+                                  className={`w-full py-1 border-2 text-[8.5px] font-bold ${
+                                    isBuyable
+                                      ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] cursor-pointer'
+                                      : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
+                                  }`}
+                                >
+                                  Buy ${seed.cost}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : selectedUpgrade ? (
+                  (() => {
+                    const crop = FARM_CROPS[selectedUpgrade.biome];
+                    const isBought = Boolean(ownedUpgrades[selectedUpgrade.biome]);
+                    const isPlanted = Boolean(cropPlots[selectedUpgrade.biome]?.planted);
+                    const canAfford = townMoney >= selectedUpgrade.cost;
+                    const isBuyable = !isBought && isPlanted && canAfford;
+
+                    return (
+                      <div className="space-y-3 animate-in fade-in duration-150">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sounds.playClick();
+                            setSelectedUpgradeId(null);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#f5e6c8] hover:bg-[#dcfce7] border-2 border-[#5c2c16] text-[#2e1005] text-[9px] font-bold cursor-pointer"
+                        >
+                          <ArrowLeft className="w-3 h-3" />
+                          <span>Back to Upgrades</span>
+                        </button>
+
+                        <div className="p-3.5 bg-[#fffbf2] border-2 border-[#5c2c16] space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-16 h-16 bg-[#fef3c7] border-2 border-[#5c2c16] flex items-center justify-center p-1.5 flex-shrink-0">
+                                <img
+                                  src={crop.produceIcon || crop.icon}
+                                  alt={crop.name}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-bold text-[#2e1005] flex flex-wrap items-center gap-1.5">
+                                  <span>{selectedUpgrade.bayerUpgradeName}</span>
+                                  <span className="px-1.5 py-0.5 bg-[#0284c7] text-white text-[7.5px] uppercase">
+                                    {selectedUpgrade.bayerPillar}
+                                  </span>
+                                </div>
+                                <div className="text-[9px] text-[#78350f] font-bold mt-0.5">
+                                  {crop.name} • Yield Boost: {selectedUpgrade.baseYield}x → {selectedUpgrade.upgradedYield}x per Harvest
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex-shrink-0">
+                              {isBought ? (
+                                <span className="inline-block px-3 py-1.5 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
+                                  ACTIVE (2x YIELD)
+                                </span>
+                              ) : !isPlanted ? (
+                                <span className="inline-block px-3 py-1.5 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#57534e] text-[9px] font-bold">
+                                  Plant {crop.produceName || crop.name} First (${selectedUpgrade.cost})
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => buyCropUpgrade(selectedUpgrade.biome)}
+                                  disabled={!isBuyable}
+                                  className={`px-3.5 py-1.5 border-2 text-[9.5px] font-bold ${
+                                    isBuyable
+                                      ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_2px_0_#14532d] cursor-pointer'
+                                      : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
+                                  }`}
+                                >
+                                  {canAfford
+                                    ? `Buy Upgrade ($${selectedUpgrade.cost})`
+                                    : `Need $${selectedUpgrade.cost} (Have $${townMoney})`}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[9px] leading-relaxed pt-2 border-t border-[#ecd9ba]">
+                            <div className="p-2.5 bg-[#fff1f2] border border-[#fda4af] text-[#881337]">
+                              <div className="font-bold uppercase text-[8.5px] text-[#9f1239] mb-1">
+                                Harm Factor: {selectedUpgrade.problemTitle}
+                              </div>
+                              <p>{selectedUpgrade.problemExplanation}</p>
+                            </div>
+                            <div className="p-2.5 bg-[#f0f9ff] border border-[#7dd3fc] text-[#0c4a6e]">
+                              <div className="font-bold uppercase text-[8.5px] text-[#0369a1] mb-1">
+                                How Bayer Helps ({selectedUpgrade.problemCategory}):
+                              </div>
+                              <p>{selectedUpgrade.bayerSolutionExplanation}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {CROP_UPGRADE_CATALOG.map((upgrade) => {
+                      const crop = FARM_CROPS[upgrade.biome];
+                      const isBought = Boolean(ownedUpgrades[upgrade.biome]);
+                      const isPlanted = Boolean(cropPlots[upgrade.biome]?.planted);
+                      const canAfford = townMoney >= upgrade.cost;
+                      const isBuyable = !isBought && isPlanted && canAfford;
+
+                      return (
+                        <div
+                          key={upgrade.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            sounds.playClick();
+                            setSelectedUpgradeId(upgrade.id);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              sounds.playClick();
+                              setSelectedUpgradeId(upgrade.id);
+                            }
+                          }}
+                          className={`relative p-2.5 border-2 flex flex-col items-center text-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5 ${
+                            isBought
+                              ? 'bg-[#f0fdf4] border-[#15803d]'
+                              : isPlanted
+                              ? 'bg-[#fffbf2] border-[#5c2c16] hover:bg-[#ecfdf5]'
+                              : 'bg-[#f5f5f4] border-[#a8a29e] opacity-90 hover:opacity-100'
+                          }`}
+                        >
+                          <span
+                            className="absolute top-1.5 right-1.5 text-[#78350f]/60"
+                            title="View details"
+                          >
+                            <Info className="w-3 h-3" />
+                          </span>
+
+                          <div className="w-16 h-16 bg-[#fef3c7] border-2 border-[#5c2c16]/70 flex items-center justify-center p-1.5">
+                            <img
+                              src={crop.produceIcon || crop.icon}
+                              alt={crop.name}
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+
+                          <div className="space-y-0.5">
+                            <div className="text-[9.5px] font-bold text-[#2e1005] leading-tight">
+                              {crop.produceName || crop.name}
+                            </div>
+                            <span className="inline-block px-1.5 py-0.5 bg-[#0284c7] text-white text-[7px] uppercase">
+                              {upgrade.baseYield}x → {upgrade.upgradedYield}x Yield
+                            </span>
+                          </div>
+
+                          <div className="w-full mt-auto pt-0.5">
                             {isBought ? (
-                              <span className="inline-block px-3 py-1.5 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
-                                ACTIVE (2x YIELD)
+                              <span className="inline-block w-full py-1 bg-[#bbf7d0] border border-[#15803d] text-[#052e16] text-[8px] font-bold">
+                                ACTIVE (2x)
                               </span>
                             ) : !isPlanted ? (
-                              <span className="inline-block px-3 py-1.5 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#57534e] text-[9px] font-bold">
-                                Plant {crop.produceName || crop.name} First (${upgrade.cost})
+                              <span className="inline-block w-full py-1 bg-[#e7e5e4] border border-[#a8a29e] text-[#57534e] text-[8px] font-bold">
+                                PLANT FIRST
                               </span>
                             ) : (
                               <button
-                                onClick={() => buyCropUpgrade(upgrade.biome)}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  buyCropUpgrade(upgrade.biome);
+                                }}
                                 disabled={!isBuyable}
-                                className={`px-3.5 py-1.5 border-2 text-[9.5px] font-bold ${
+                                className={`w-full py-1 border-2 text-[8.5px] font-bold ${
                                   isBuyable
-                                    ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_2px_0_#14532d] cursor-pointer'
+                                    ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] cursor-pointer'
                                     : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
                                 }`}
                               >
-                                {canAfford
-                                  ? `Buy Upgrade ($${upgrade.cost})`
-                                  : `Need $${upgrade.cost} (Have $${townMoney})`}
+                                Buy ${upgrade.cost}
                               </button>
                             )}
                           </div>
                         </div>
-
-                        {/* Harm Factor & Bayer Solution Explanations */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[9px] leading-relaxed pt-1 border-t border-[#ecd9ba]">
-                          <div className="p-2 bg-[#fff1f2] border border-[#fda4af] text-[#881337]">
-                            <div className="font-bold uppercase text-[8.5px] text-[#9f1239] mb-0.5">
-                              Harm Factor: {upgrade.problemTitle}
-                            </div>
-                            <p>{upgrade.problemExplanation}</p>
-                          </div>
-                          <div className="p-2 bg-[#f0f9ff] border border-[#7dd3fc] text-[#0c4a6e]">
-                            <div className="font-bold uppercase text-[8.5px] text-[#0369a1] mb-0.5">
-                              How Bayer Helps ({upgrade.problemCategory}):
-                            </div>
-                            <p>{upgrade.bayerSolutionExplanation}</p>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </>
-              ) : (
-                <>
-                  <div className="p-2.5 bg-[#fefce8] border-2 border-[#ca8a04] text-[#713f12] text-[9.5px] leading-relaxed">
-                    <strong>Expand Your Eco-Farm:</strong> Unlock new seeds sequentially as each preceding crop is restored. Planting a seed on Bayer Farm opens the path to its neighboring biome!
+                      );
+                    })}
                   </div>
-
-                  {CROP_SEED_CATALOG.map((seed) => {
-                    const isOwnedOrPlanted = Boolean(ownedSeeds[seed.biome] || cropPlots[seed.biome]?.planted);
-                    const isPlanted = Boolean(cropPlots[seed.biome]?.planted);
-                    const isUnlocked = canCropGrow(seed.precedingBiome);
-                    const canAfford = townMoney >= seed.cost;
-                    const isBuyable = !isOwnedOrPlanted && isUnlocked && canAfford;
-
-                    return (
-                      <div
-                        key={seed.id}
-                        className={`p-2.5 border-2 flex flex-wrap items-center justify-between gap-2.5 ${
-                          isOwnedOrPlanted
-                            ? 'bg-[#f0fdf4] border-[#15803d]'
-                            : isUnlocked
-                            ? 'bg-[#fffbf2] border-[#5c2c16]'
-                            : 'bg-[#f5f5f4] border-[#a8a29e] opacity-85'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <img
-                            src={seed.produceIcon}
-                            alt={seed.name}
-                            className="w-8 h-8 object-contain border border-[#5c2c16] bg-[#fef3c7] p-0.5 flex-shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-[10.5px] font-bold text-[#2e1005]">
-                              {seed.name}
-                            </div>
-                            <p className="text-[8.5px] text-[#78350f]">{seed.description}</p>
-                          </div>
-                        </div>
-
-                        <div className="flex-shrink-0">
-                          {isOwnedOrPlanted ? (
-                            <span className="inline-block px-3 py-1 bg-[#bbf7d0] border-2 border-[#15803d] text-[#052e16] text-[9px] font-bold">
-                              {isPlanted ? 'PLANTED' : 'IN SATCHEL'}
-                            </span>
-                          ) : !isUnlocked ? (
-                            <span className="inline-block px-3 py-1 bg-[#e7e5e4] border-2 border-[#a8a29e] text-[#78716c] text-[8.5px] font-bold">
-                              Grow {seed.precedingCropName} First
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => buyCropSeed(seed.biome)}
-                              disabled={!isBuyable}
-                              className={`px-3.5 py-1.5 border-2 text-[9px] font-bold ${
-                                isBuyable
-                                  ? 'bg-[#bbf7d0] hover:bg-[#86efac] text-[#052e16] border-[#14532d] shadow-[0_2px_0_#14532d] cursor-pointer'
-                                  : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5] cursor-not-allowed'
-                              }`}
-                            >
-                              {canAfford ? `Buy Seeds ($${seed.cost})` : `Need $${seed.cost}`}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {activeSpeaker === 'shopkeeper' && shopId !== 'farm_supply' && (
           <div

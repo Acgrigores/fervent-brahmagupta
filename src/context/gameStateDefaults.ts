@@ -227,6 +227,8 @@ export interface GameStateContextType {
   plantCropSeed: (biome: FarmCropBiome) => boolean;
   farmSupplyTab: FarmSupplyTab;
   setFarmSupplyTab: (tab: FarmSupplyTab) => void;
+  farmSupplyOpenDirect: boolean;
+  setFarmSupplyOpenDirect: (direct: boolean) => void;
   openFarmSupply: (tab?: FarmSupplyTab) => void;
 
   // Character Customization

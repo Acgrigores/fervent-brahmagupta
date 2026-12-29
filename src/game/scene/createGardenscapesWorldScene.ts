@@ -3360,71 +3360,33 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 7. FARM RETURN GATEWAY (Clear gateway back to Bayer Farm)
-  private createFarmReturnPortal(x: number, y: number) {
-    const container = this.add.container(x, y);
-
-    // 1. Subtle, static opaque light on ground (no glowing/pulsing polygons)
-    const subtleLight = this.add.ellipse(0, 10, 64, 20, 0xfef3c7, 0.2);
-
-    // 2. Rustic farm wooden gateway arch posts
-    const postLeft = this.add.rectangle(-24, 2, 8, 36, 0x451a03).setStrokeStyle(1.5, 0x2e1005);
-    const postRight = this.add.rectangle(24, 2, 8, 36, 0x451a03).setStrokeStyle(1.5, 0x2e1005);
-    const archBeam = this.add.rectangle(0, -14, 58, 7, 0x78350f).setStrokeStyle(1.5, 0x451a03);
-    const crossRail = this.add.rectangle(0, 12, 54, 4.5, 0x78350f);
-
-    // 3. Brass farm lantern hanging on central crook with soft static light
-    const crook = this.add.rectangle(0, -18, 3, 7, 0x292524);
-    const lanternBody = this.add.rectangle(0, -9, 8, 10, 0xb45309).setStrokeStyle(1, 0x78350f);
-    const flame = this.add.circle(0, -9, 3.5, 0xfef08a);
-    const halo = this.add.circle(0, -9, 8, 0xfde68a, 0.25);
-
-    // 4. Fresh green farm sprouts at gate base
-    const sprout1 = this.add.ellipse(-20, 16, 5, 9, 0x4ade80).setRotation(0.4);
-    const sprout2 = this.add.ellipse(20, 16, 5, 9, 0x22c55e).setRotation(-0.4);
-    const sprout3 = this.add.ellipse(0, -23, 4, 8, 0x86efac).setRotation(0.2);
-
-    // 5. Single clear illuminated wooden plaque sign "TO FARM"
-    const signBg = this.add.rectangle(0, -31, 98, 20, 0x3e1a06).setStrokeStyle(2, 0xfde68a);
-    const signText = this.add.text(0, -31, 'TO FARM', {
-      fontFamily: 'Press Start 2P, monospace',
-      fontSize: '8px',
-      color: '#fef08a',
-    }).setOrigin(0.5, 0.5);
-
-    container.add([
-      subtleLight,
-      postLeft,
-      postRight,
-      archBeam,
-      crossRail,
-      crook,
-      lanternBody,
-      halo,
-      flame,
-      sprout1,
-      sprout2,
-      sprout3,
-      signBg,
-      signText,
-    ]);
+  // 7. FARM RETURN SIGN (Matches the village wooden arrow "FARM" sign)
+  private createFarmReturnPortal(x: number, y: number, direction: 'left' | 'right' = 'right') {
+    const signY = Math.max(82, y);
+    const textureKey = direction === 'left' ? 'town_arrow_sign' : 'farm_arrow_sign';
+    const labelOffsetX = direction === 'left' ? 5 : -5;
 
     const triggerReturn = () => {
       sounds.playClick();
       bridge.stateRef.current.setCurrentBiome('clearing');
     };
 
-    container.setSize(100, 56);
-    container.setInteractive({ useHandCursor: true });
-    container.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
-      event?.stopPropagation?.();
-      pointer.event?.stopPropagation?.();
-      this.ignorePathClickUntil = this.time.now + 250;
-      if (this.isMovementBlockedByPopup()) return;
-      triggerReturn();
-    });
+    const farmArrowSign = this.add.image(x, signY, textureKey);
+    farmArrowSign.setDisplaySize(88, 73).setOrigin(0.5, 1.0);
+    this.makeClickableAndGlow(farmArrowSign, triggerReturn, { glowRadius: 96 });
 
-    this.worldContainer.add(container);
+    const farmArrowLabel = this.add.text(x + labelOffsetX, signY - 51, 'FARM', {
+      fontSize: '10px',
+      fontStyle: 'bold',
+      fontFamily: "'Silkscreen', monospace",
+      color: '#ffffff',
+      stroke: '#140702',
+      strokeThickness: 1.5,
+      shadow: { offsetX: 0.5, offsetY: 0.8, color: '#140702', blur: 0, fill: true },
+      resolution: 3,
+    }).setOrigin(0.5);
+
+    this.worldContainer.add([farmArrowSign, farmArrowLabel]);
 
     this.currentHotspots.push({
       id: 'gate_clearing',
@@ -3536,15 +3498,15 @@ export function createGardenscapesWorldScene(
       }
     }
 
-    // 6. Return to Bayer Farm Portal placed at exit edge (Rustic farm gateway)
+    // 6. Return to Bayer Farm Sign placed at exit edge (matching village FARM arrow sign)
     if (biome === 'lake') {
-      this.createFarmReturnPortal(w - 70, 375);
+      this.createFarmReturnPortal(w - 70, 375, 'right');
     } else if (biome === 'grasslands') {
-      this.createFarmReturnPortal(70, 375);
+      this.createFarmReturnPortal(70, 375, 'left');
     } else if (biome === 'forest' || biome === 'tundra') {
-      this.createFarmReturnPortal(w / 2, 715);
+      this.createFarmReturnPortal(w / 2, 715, 'right');
     } else if (biome === 'reefs' || biome === 'desert') {
-      this.createFarmReturnPortal(w / 2, 35);
+      this.createFarmReturnPortal(w / 2, 35, 'right');
     }
   }
 
