@@ -41,7 +41,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
   scene.load.image('produce_apple', '/assets/crops/produce_apple.png');
   scene.load.image('produce_coffee', '/assets/crops/produce_coffee.png');
   scene.load.image('produce_wheat', '/assets/crops/produce_wheat.png');
-  scene.load.image('produce_sunflower', '/assets/crops/produce_sunflower.png');
+  scene.load.image('produce_tundra_flower', '/assets/crops/produce_tundra_flower.png');
   scene.load.image('produce_rice', '/assets/crops/produce_rice.png');
   scene.load.image('produce_bread', '/assets/crops/produce_bread.png');
   scene.load.image('produce_coffee_cup', '/assets/crops/produce_coffee_cup.png');

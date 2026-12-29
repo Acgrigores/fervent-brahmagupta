@@ -88,7 +88,7 @@ export const CROP_SEED_CATALOG: CropSeedItem[] = [
     name: 'Tundra Flower Seeds',
     cost: 70,
     icon: '🌻',
-    produceIcon: '/assets/crops/produce_sunflower.png',
+    produceIcon: '/assets/crops/produce_tundra_flower.png',
     description: 'Plant on the Tundra plot to open the path to Glacial Permafrost.',
     precedingBiome: 'reefs',
     precedingCropName: 'Coastal Tidal Rice',

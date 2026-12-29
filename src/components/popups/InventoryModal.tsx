@@ -19,7 +19,7 @@ const INVENTORY_CROPS: Array<{
   { key: 'apple', label: 'Oasis Apples', price: 16, icon: '/assets/crops/produce_apple.png', usedAt: 'Grocer, Diner & Red Barn' },
   { key: 'coffee_beans', label: 'Coffee Beans', price: 18, icon: '/assets/crops/produce_coffee.png', usedAt: 'Coffee Shop, Red Barn & 2x Speed' },
   { key: 'rice', label: 'Tidal Rice', price: 15, icon: '/assets/crops/produce_rice.png', usedAt: 'Grocer, Diner & Red Barn' },
-  { key: 'sunflower', label: 'Tundra Flowers', price: 13, icon: '/assets/crops/produce_sunflower.png', usedAt: 'Florist, Grocer, Diner & Red Barn' },
+  { key: 'sunflower', label: 'Tundra Flowers', price: 13, icon: '/assets/crops/produce_tundra_flower.png', usedAt: 'Florist, Grocer, Diner & Red Barn' },
 ];
 
 export default function InventoryModal() {

@@ -1075,7 +1075,7 @@ export function createGardenscapesWorldScene(
         sprite: 'florist',
         x: 858,
         y: 262,
-        emblemSprite: 'produce_sunflower',
+        emblemSprite: 'produce_tundra_flower',
         signBg: 0x115e59,
         signBorder: 0xca8a04,
         hotspotName: 'Enter Florist Shop',

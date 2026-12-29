@@ -38,7 +38,7 @@ const STORY_THEMES: StoryTheme[] = [
     bgBottom: '#065f46',
     accent: '#fb923c',
     imageSrc: '/assets/prairie/prairie_2.jpg',
-    spriteSrc: '/assets/crops/produce_sunflower.png',
+    spriteSrc: '/assets/crops/produce_tundra_flower.png',
   },
   {
     id: 'bee_sanctuary',

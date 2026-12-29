@@ -333,7 +333,7 @@ export default function TownBuildingModal() {
                 items: [
                   { src: '/assets/crops/produce_corn.png', alt: 'Sweet Corn', active: count > 0 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Oasis Apple', active: count > 0 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Flowers', active: count > 1 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Flowers', active: count > 1 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Fresh Apple', active: count > 1 },
                 ],
               },
@@ -351,7 +351,7 @@ export default function TownBuildingModal() {
                 label: 'Flower & Apple Crate',
                 box: { x1: 73, y1: 52, x2: 88, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Flowers', active: count > 0 || cropInventory.sunflower > 0 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Flowers', active: count > 0 || cropInventory.sunflower > 0 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Oasis Apples', active: count > 1 },
                 ],
               },
@@ -385,7 +385,7 @@ export default function TownBuildingModal() {
                   { src: '/assets/crops/produce_corn.png', alt: 'Corn Chowder', active: count > 0 },
                   { src: '/assets/crops/produce_apple.png', alt: 'Apple Tart', active: count > 0 },
                   { src: '/assets/crops/produce_wheat.png', alt: 'Flapjacks', active: count > 1 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Flower Special', active: count > 2 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Flower Special', active: count > 2 },
                 ],
               },
               {
@@ -426,14 +426,14 @@ export default function TownBuildingModal() {
             personSprite: '/assets/sprites/person_florist.png',
             stockCount: count,
             unitLabel: 'Bouquets Arranged',
-            emblemSrc: '/assets/crops/produce_sunflower.png',
+            emblemSrc: '/assets/crops/produce_tundra_flower.png',
             fixtures: [
               {
                 id: 'main_counter',
                 label: 'Floral Wrapping Counter',
                 box: { x1: 31, y1: 34, x2: 69, y2: 44 },
                 items: Array.from({ length: 5 }).map((_, i) => ({
-                  src: '/assets/crops/produce_sunflower.png',
+                  src: '/assets/crops/produce_tundra_flower.png',
                   alt: 'Sunflower Bouquet',
                   active: i < count,
                 })),
@@ -443,8 +443,8 @@ export default function TownBuildingModal() {
                 label: 'Sunlit Flower Stand',
                 box: { x1: 12, y1: 52, x2: 27, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Giant Sunflower', active: count > 0 || cropInventory.sunflower > 0 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Vase Display', active: count > 1 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Giant Sunflower', active: count > 0 || cropInventory.sunflower > 0 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Vase Display', active: count > 1 },
                 ],
               },
               {
@@ -452,8 +452,8 @@ export default function TownBuildingModal() {
                 label: 'Conservatory Bench',
                 box: { x1: 73, y1: 52, x2: 88, y2: 66 },
                 items: [
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Bouquet', active: count > 0 },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Bouquet', active: count > 2 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Bouquet', active: count > 0 },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Bouquet', active: count > 2 },
                 ],
               },
             ],
@@ -490,7 +490,7 @@ export default function TownBuildingModal() {
                   { src: '/assets/crops/produce_wheat.png', alt: 'Wheat Seeds', active: true },
                   { src: '/assets/crops/produce_corn.png', alt: 'Corn Seeds', active: true },
                   { src: '/assets/crops/produce_coffee.png', alt: 'Coffee Seeds', active: true },
-                  { src: '/assets/crops/produce_sunflower.png', alt: 'Sunflower Seeds', active: true },
+                  { src: '/assets/crops/produce_tundra_flower.png', alt: 'Sunflower Seeds', active: true },
                 ],
               },
               {

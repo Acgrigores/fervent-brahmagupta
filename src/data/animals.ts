@@ -184,7 +184,7 @@ export const FARM_CROPS: Record<FarmCropBiome, CropInfo> = {
     restorationSolution: 'Travel to the Glacial Tundra to petition for shutting down the coal plant and transition to clean arctic energy.',
     guardianAnimalId: 'polar_bear',
     biomeDisplayName: 'Glacial Tundra & Permafrost',
-    produceIcon: '/assets/crops/produce_sunflower.png',
+    produceIcon: '/assets/crops/produce_tundra_flower.png',
     produceName: 'Tundra Flowers',
     agronomicHarm: {
       id: 'upgrade_tundra_sunflower',
