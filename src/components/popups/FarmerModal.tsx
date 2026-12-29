@@ -45,6 +45,17 @@ export default function FarmerModal() {
 
   const [selectedTopic, setSelectedTopic] = useState<ConsultTopic>('grasslands');
   const [now, setNow] = useState(Date.now());
+  const [isPortrait, setIsPortrait] = useState(false);
+  useEffect(() => {
+    const check = () => setIsPortrait(window.innerHeight > window.innerWidth);
+    check();
+    window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', check);
+    return () => {
+      window.removeEventListener('resize', check);
+      window.removeEventListener('orientationchange', check);
+    };
+  }, []);
   const [introScreenPos, setIntroScreenPos] = useState<{ x: number; y: number }>(() => ({
     x: typeof window !== 'undefined' ? window.innerWidth * 0.5 : 500,
     y: typeof window !== 'undefined' ? window.innerHeight * 0.5 : 320,
@@ -141,8 +152,12 @@ export default function FarmerModal() {
   // 1. Retiring Farmer Intro Speech Bubble (attached to Farmer Barnaby in-world!)
   if (isFarmerIntroOpen) {
     const isLastIntroStep = introStep >= FARMER_INTRO_DIALOGUES.length - 1;
-    const clampedLeft = `clamp(200px, ${introScreenPos.x}px, calc(100vw - 200px))`;
-    const clampedTop = `clamp(250px, calc(${introScreenPos.y}px - 8px), calc(100vh - 24px))`;
+    const clampedLeft = isPortrait
+      ? `clamp(calc(min(92vw, 340px) / 2 + 8px), ${introScreenPos.x}px, calc(100vw - min(92vw, 340px) / 2 - 8px))`
+      : `clamp(200px, ${introScreenPos.x}px, calc(100vw - 200px))`;
+    const clampedTop = isPortrait
+      ? `clamp(285px, calc(${introScreenPos.y}px - 8px), calc(100dvh - 68px))`
+      : `clamp(250px, calc(${introScreenPos.y}px - 8px), calc(100vh - 24px))`;
     return (
       <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
         <div
@@ -150,7 +165,7 @@ export default function FarmerModal() {
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           style={{ left: clampedLeft, top: clampedTop, transform: 'translate(-50%, -100%)' }}
-          className="pointer-events-auto fixed w-[340px] sm:w-[390px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+          className="pointer-events-auto fixed w-[340px] sm:w-[390px] portrait:w-[min(92vw,340px)] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
         >
           <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
             <div className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full bg-[#15803d] text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm">
@@ -308,8 +323,12 @@ export default function FarmerModal() {
     adviceLine = `${crop.name} is flourishing at full 2x optimal yield thanks to ${harm.shortUpgradeName}! Harvest it on the farm and sell it in Oakvale Town.`;
   }
 
-  const clampedConsultLeft = `clamp(210px, ${consultScreenPos.x}px, calc(100vw - 210px))`;
-  const clampedConsultTop = `clamp(340px, calc(${consultScreenPos.y}px - 8px), calc(100vh - 24px))`;
+  const clampedConsultLeft = isPortrait
+    ? `clamp(calc(min(94vw, 355px) / 2 + 8px), ${consultScreenPos.x}px, calc(100vw - min(94vw, 355px) / 2 - 8px))`
+    : `clamp(210px, ${consultScreenPos.x}px, calc(100vw - 210px))`;
+  const clampedConsultTop = isPortrait
+    ? `clamp(370px, calc(${consultScreenPos.y}px - 8px), calc(100dvh - 68px))`
+    : `clamp(340px, calc(${consultScreenPos.y}px - 8px), calc(100vh - 24px))`;
 
   return (
     <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
@@ -318,7 +337,7 @@ export default function FarmerModal() {
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         style={{ left: clampedConsultLeft, top: clampedConsultTop, transform: 'translate(-50%, -100%)' }}
-        className="pointer-events-auto fixed w-[355px] sm:w-[410px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+        className="pointer-events-auto fixed w-[355px] sm:w-[410px] portrait:w-[min(94vw,355px)] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
       >
         {/* Classic Rounded Game Speech Bubble */}
         <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">

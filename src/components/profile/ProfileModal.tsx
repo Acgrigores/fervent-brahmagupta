@@ -6,7 +6,6 @@ import { CHARITIES, BIOMES_INFO } from '@/data/animals';
 import {
   X,
   Coins,
-  Award,
   Heart,
   FileCheck,
   CheckCircle,
@@ -40,12 +39,11 @@ export default function ProfileModal() {
     biomeTimeSpent,
     getBiomeMoneyRaised,
     totalMoneyRaised,
-    badges,
     actions,
     globalFlourish,
   } = useGameState();
 
-  const [activeTab, setActiveTab] = useState<'coins' | 'badges' | 'donations' | 'actions'>(profileInitialTab);
+  const [activeTab, setActiveTab] = useState<'coins' | 'donations' | 'actions'>(profileInitialTab);
 
   // Sync tab when the modal opens with a requested tab (e.g. donations from house click)
   useEffect(() => {
@@ -79,7 +77,7 @@ export default function ProfileModal() {
                 FARM TREASURY & IMPACT
               </h3>
               <p className="text-[8.5px] text-[#78350f]">
-                Coins • Auto-Allocated Donations • Badges
+                Coins • Auto-Allocated Donations • Action Log
               </p>
             </div>
           </div>
@@ -132,17 +130,6 @@ export default function ProfileModal() {
             <span>COINS ({coinEntries.length})</span>
           </button>
           <button
-            onClick={() => setActiveTab('badges')}
-            className={`flex-1 py-1.5 text-[9px] font-bold transition-all flex items-center justify-center gap-1 ${
-              activeTab === 'badges'
-                ? 'bg-[#5c2c16] text-[#fffbeb] shadow-sm'
-                : 'text-[#5c2c16] hover:bg-[#fffbf2]/60'
-            }`}
-          >
-            <Award className="w-3 h-3" />
-            <span>BADGES ({badges.filter((b) => b.unlocked).length}/{badges.length})</span>
-          </button>
-          <button
             onClick={() => setActiveTab('donations')}
             className={`flex-1 py-1.5 text-[9px] font-bold transition-all flex items-center justify-center gap-1 ${
               activeTab === 'donations'
@@ -192,41 +179,7 @@ export default function ProfileModal() {
             </div>
           )}
 
-          {/* TAB 2: BADGES */}
-          {activeTab === 'badges' && (
-            <div className="grid grid-cols-2 gap-2.5">
-              {badges.map((b) => (
-                <div
-                  key={b.id}
-                  className={`p-3 pixel-card flex items-start gap-2.5 ${
-                    b.unlocked
-                      ? 'bg-[#f0fdf4] border-[#15803d]'
-                      : 'bg-[#fffbf2] opacity-60 grayscale'
-                  }`}
-                >
-                  <div className="w-8 h-8 bg-[#fef3c7] border-2 border-[#5c2c16] flex items-center justify-center flex-shrink-0">
-                    <Award className={`w-4 h-4 ${b.unlocked ? 'text-[#b45309]' : 'text-stone-400'}`} />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-[9px] font-bold text-[#2e1005]">{b.title}</h4>
-                      <span className="text-[7.5px] px-1 py-0.2 bg-[#fef08a] border border-[#ca8a04] text-[#854d0e] font-bold uppercase">
-                        {b.rarity}
-                      </span>
-                    </div>
-                    <p className="text-[8px] text-[#5c2c16] mt-0.5 leading-normal">{b.description}</p>
-                    {b.unlocked && (
-                      <div className="text-[7.5px] text-[#15803d] font-bold mt-1 flex items-center gap-1">
-                        <CheckCircle className="w-2.5 h-2.5 text-[#16a34a]" /> Unlocked {b.unlockedAt}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* TAB 3: AUTO-ALLOCATED DONATIONS */}
+          {/* TAB 2: AUTO-ALLOCATED DONATIONS */}
           {activeTab === 'donations' && (
             <div className="space-y-3">
               <div className="p-2.5 pixel-card bg-[#f0fdf4] border-2 border-[#15803d] text-[8.5px] text-[#14532d] leading-normal flex items-start gap-2">
@@ -292,7 +245,7 @@ export default function ProfileModal() {
             </div>
           )}
 
-          {/* TAB 4: ACTIONS LOG */}
+          {/* TAB 3: ACTIONS LOG */}
           {activeTab === 'actions' && (
             <div className="space-y-2">
               {actions.length === 0 ? (

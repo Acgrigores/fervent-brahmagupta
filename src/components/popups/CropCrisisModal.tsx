@@ -343,13 +343,13 @@ export default function CropCrisisModal() {
         </div>
 
         {/* Footer Actions */}
-        <div className="p-3.5 sm:p-4 border-t-4 border-[#2e1005] bg-[#5c2c16] flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0">
+        <div className="p-3.5 sm:p-4 portrait:p-2.5 border-t-4 border-[#2e1005] bg-[#5c2c16] flex flex-wrap items-center justify-between gap-2.5 portrait:gap-2 flex-shrink-0">
           <button
             onClick={() => {
               sounds.playClick();
               closeCropModal();
             }}
-            className="pixel-btn px-3 py-2 text-[13px] font-bold text-[#fde68a]"
+            className="pixel-btn px-3 py-2 portrait:px-2.5 portrait:py-1.5 text-[13px] portrait:text-[10px] font-bold text-[#fde68a]"
           >
             STAY IN FARM
           </button>

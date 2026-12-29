@@ -152,3 +152,21 @@ a:hover,
     text-wrap: balance;
   }
 }
+
+/* Vertical / Phone Portrait Layout Safeguards (leaves horizontal layout 100% untouched) */
+@media (orientation: portrait) {
+  .fixed.inset-0.z-50 {
+    height: 100dvh;
+    padding-left: 0.625rem;
+    padding-right: 0.625rem;
+    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .fixed.inset-0.z-50 > .pixel-panel {
+    max-height: calc(100dvh - 4.75rem - env(safe-area-inset-bottom, 0px));
+  }
+
+  .fixed.inset-0.z-\[70\] {
+    height: 100dvh;
+  }
+}

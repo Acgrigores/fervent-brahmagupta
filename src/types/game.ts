@@ -107,17 +107,6 @@ export interface Quest {
   icon: string;
 }
 
-export interface Badge {
-  id: string;
-  title: string;
-  description: string;
-  icon: string;
-  biome: BiomeId | 'global';
-  unlocked: boolean;
-  unlockedAt?: string;
-  rarity: 'Common' | 'Rare' | 'Epic' | 'Legendary';
-}
-
 export interface ActionRecord {
   id: string;
   title: string;
@@ -131,6 +120,7 @@ export interface GameSettings {
   soundEnabled: boolean;
   geminiApiKey: string;
   reducedMotion: boolean;
+  vrMode?: boolean;
 }
 
 export interface CharityOrg {

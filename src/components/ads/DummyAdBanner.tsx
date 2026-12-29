@@ -73,37 +73,38 @@ export default function DummyAdBanner() {
   return (
     <>
       {/* Bottom Sticky Ad Banner - Pixel Farm Theme (Kept above modals so it never blurs out on focus) */}
-      <div className="relative z-[60] w-full bg-[#5c2c16] border-t-4 border-[#2e1005] px-3 py-2 flex items-center justify-between gap-3 select-none text-[#fffbeb] font-pixel shadow-md">
+      <div className="relative z-[60] w-full bg-[#5c2c16] border-t-4 border-[#2e1005] px-3 py-2 portrait:px-2 portrait:py-1.5 portrait:pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 portrait:gap-2 select-none text-[#fffbeb] font-pixel shadow-md">
         {/* Ad Tag & Icon */}
-        <div className="flex items-center gap-2.5 flex-1 min-w-0">
+        <div className="flex items-center gap-2.5 portrait:gap-1.5 flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            <span className="text-[8px] uppercase font-bold px-1 py-0.5 bg-[#b45309] border border-[#fde68a] text-[#fffbeb]">
+            <span className="text-[8px] portrait:text-[7.5px] uppercase font-bold px-1 py-0.5 bg-[#b45309] border border-[#fde68a] text-[#fffbeb]">
               AD
             </span>
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h4 className="text-[10px] font-bold text-[#fde68a] truncate">{currentAd.headline}</h4>
-              <span className="text-[8px] font-bold px-1.5 py-0.2 bg-[#2e1005] text-[#86efac] border border-[#15803d] hidden sm:inline-block">
+              <h4 className="text-[10px] portrait:text-[8.5px] portrait:leading-tight font-bold text-[#fde68a] truncate portrait:whitespace-normal portrait:line-clamp-2">{currentAd.headline}</h4>
+              <span className="text-[8px] font-bold px-1.5 py-0.2 bg-[#2e1005] text-[#86efac] border border-[#15803d] hidden sm:inline-block portrait:hidden">
                 {currentAd.sponsor}
               </span>
             </div>
-            <p className="text-[8.5px] text-[#fffbeb]/80 truncate hidden md:block">{currentAd.body}</p>
+            <p className="text-[8.5px] text-[#fffbeb]/80 truncate hidden md:block portrait:hidden">{currentAd.body}</p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-1.5 portrait:gap-1 flex-shrink-0">
           <button
             onClick={handleBoostClick}
             disabled={boostCooldown}
-            className={`pixel-btn-green px-2.5 py-1 text-[9px] font-bold flex items-center gap-1 ${
+            className={`pixel-btn-green px-2.5 py-1 portrait:px-1.5 portrait:py-1 text-[9px] portrait:text-[7.5px] font-bold flex items-center gap-1 ${
               boostCooldown ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
-            <Zap className="w-3 h-3 text-[#fde68a]" />
-            <span>{boostCooldown ? 'BOOST CLAIMED' : 'ECO-BOOST (+150 COINS)'}</span>
+            <Zap className="w-3 h-3 portrait:w-2.5 portrait:h-2.5 text-[#fde68a]" />
+            <span className="portrait:hidden">{boostCooldown ? 'BOOST CLAIMED' : 'ECO-BOOST (+150 COINS)'}</span>
+            <span className="hidden portrait:inline">{boostCooldown ? 'CLAIMED' : '+150 COINS'}</span>
           </button>
 
           <button

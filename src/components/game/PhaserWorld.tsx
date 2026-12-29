@@ -68,8 +68,21 @@ export default function PhaserWorld() {
   const [zoomLevel, setZoomLevel] = useState(1.38);
   const [activeNearbyHotspot, setActiveNearbyHotspot] = useState<Hotspot | null>(null);
   const [hotspotScreenPos, setHotspotScreenPos] = useState<{ x: number; y: number } | null>(null);
+  const [activeDpadDir, setActiveDpadDir] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const setHotspotScreenPosRef = useRef<((pos: { x: number; y: number } | null) => void) | null>(null);
   const onZoomChangeRef = useRef<((z: number) => void) | null>(null);
+
+  const setSceneVirtualDir = (dx: number, dy: number) => {
+    setActiveDpadDir((prev) => (prev.x === dx && prev.y === dy ? prev : { x: dx, y: dy }));
+    const scene = phaserGameRef.current?.scene?.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance | undefined;
+    scene?.setVirtualDirection?.(dx, dy);
+  };
+
+  useEffect(() => {
+    if (isMovementBlocked || isAnyPopupOpen) {
+      setSceneVirtualDir(0, 0);
+    }
+  }, [isMovementBlocked, isAnyPopupOpen]);
 
   useEffect(() => {
     onZoomChangeRef.current = (z: number) => {
@@ -327,16 +340,26 @@ export default function PhaserWorld() {
           getContainerElement: () => containerRef.current,
         });
 
-        const initialW = containerRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1400);
-        const initialH = containerRef.current?.clientHeight || 750;
-        const gameH = 750;
-        const gameW = Math.max(1400, Math.round(gameH * (initialW / (initialH || 1))));
+        const computeDimensions = () => {
+          const isVertical = typeof window !== 'undefined' && window.innerHeight > window.innerWidth;
+          const elW = containerRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1400);
+          const elH = containerRef.current?.clientHeight || 750;
+          const gameH = 750;
+          if (!isVertical) {
+            const gameW = Math.max(1400, Math.round(gameH * (elW / (elH || 1))));
+            return { scaleW: gameW, scaleH: gameH, worldW: gameW, isVertical: false };
+          }
+          const scaleW = Math.max(240, Math.min(1400, Math.round(gameH * (elW / (elH || 1)))));
+          return { scaleW, scaleH: gameH, worldW: 1400, isVertical: true };
+        };
+
+        const initDims = computeDimensions();
 
         const config: Phaser.Types.Core.GameConfig = {
           type: Phaser.AUTO,
           parent: containerRef.current,
-          width: gameW,
-          height: gameH,
+          width: initDims.scaleW,
+          height: initDims.scaleH,
           backgroundColor: '#1b4332',
           render: {
             antialias: true,
@@ -359,26 +382,94 @@ export default function PhaserWorld() {
 
         if (isMounted) {
           phaserGameRef.current = new Phaser.Game(config);
+          (window as any).__sowGoodPhaserGame = phaserGameRef.current;
         }
+
+        let lastScaleW = initDims.scaleW;
+        let lastWorldW = initDims.worldW;
+        let lastIsVertical = initDims.isVertical;
 
         const handleResize = () => {
           if (!containerRef.current || !phaserGameRef.current) return;
-          const newW = containerRef.current.clientWidth || window.innerWidth || 1400;
-          const newH = containerRef.current.clientHeight || 750;
-          const calculatedW = Math.max(1400, Math.round(750 * (newW / (newH || 1))));
-          phaserGameRef.current.scale.resize(calculatedW, 750);
+          const { scaleW, scaleH, worldW, isVertical } = computeDimensions();
+          phaserGameRef.current.scale.resize(scaleW, scaleH);
           const scene = phaserGameRef.current.scene.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance;
           if (scene && typeof scene.rebuildCurrentRoom === 'function') {
-            scene.canvasW = calculatedW;
-            scene.cameras.main.setBounds(0, 0, calculatedW, 750);
-            scene.physics.world.setBounds(0, 0, calculatedW, 750);
-            scene.rebuildCurrentRoom();
+            const worldChanged = !isVertical || scene.canvasW !== worldW || lastWorldW !== worldW || lastIsVertical !== isVertical;
+            scene.canvasW = worldW;
+            scene.cameras.main.setSize(scaleW, scaleH);
+            scene.cameras.main.setBounds(0, 0, worldW, 750);
+            scene.physics.world.setBounds(0, 0, worldW, 750);
+            if (worldChanged) {
+              scene.rebuildCurrentRoom();
+            }
             if ((scene as any).player) {
               scene.cameras.main.centerOn((scene as any).player.x, (scene as any).player.y);
             }
+            scene.broadcastNpcScreenPositions?.(true);
           }
+          lastScaleW = scaleW;
+          lastWorldW = worldW;
+          lastIsVertical = isVertical;
         };
         window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', handleResize);
+
+        let resizeObserver: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver(() => {
+            if (typeof window === 'undefined' || window.innerHeight <= window.innerWidth) return;
+            const { scaleW } = computeDimensions();
+            if (Math.abs(scaleW - lastScaleW) >= 2) {
+              handleResize();
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
+
+        // Two-finger pinch-to-zoom support for mobile touchscreens
+        const containerEl = containerRef.current;
+        let pinchStartDist: number | null = null;
+        let pinchStartZoom = 1.38;
+
+        const getTouchDistance = (touches: TouchList) => {
+          const dx = touches[0].clientX - touches[1].clientX;
+          const dy = touches[0].clientY - touches[1].clientY;
+          return Math.hypot(dx, dy);
+        };
+
+        const handleTouchStart = (e: TouchEvent) => {
+          if (e.touches.length === 2 && phaserGameRef.current) {
+            const scene = phaserGameRef.current.scene.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance | undefined;
+            if (!scene || stateRef.current.isMovementBlocked) return;
+            pinchStartDist = getTouchDistance(e.touches);
+            pinchStartZoom = scene.currentZoom || 1.38;
+            scene.suppressNextPathClick?.(400);
+          }
+        };
+
+        const handleTouchMove = (e: TouchEvent) => {
+          if (e.touches.length === 2 && pinchStartDist && pinchStartDist > 8 && phaserGameRef.current) {
+            const scene = phaserGameRef.current.scene.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance | undefined;
+            if (!scene || stateRef.current.isMovementBlocked) return;
+            e.preventDefault();
+            const curDist = getTouchDistance(e.touches);
+            const nextZoom = Math.round(pinchStartZoom * (curDist / pinchStartDist) * 100) / 100;
+            scene.applyZoom(nextZoom);
+            scene.suppressNextPathClick?.(350);
+          }
+        };
+
+        const handleTouchEnd = (e: TouchEvent) => {
+          if (e.touches.length < 2) {
+            pinchStartDist = null;
+          }
+        };
+
+        containerEl?.addEventListener('touchstart', handleTouchStart, { passive: true });
+        containerEl?.addEventListener('touchmove', handleTouchMove, { passive: false });
+        containerEl?.addEventListener('touchend', handleTouchEnd, { passive: true });
+        containerEl?.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
         const handleFarmerVisitGrandma = () => {
           const scene = phaserGameRef.current?.scene.getScene('GardenscapesWorldScene') as GardenscapesWorldSceneInstance | undefined;
@@ -394,6 +485,12 @@ export default function PhaserWorld() {
 
         return () => {
           window.removeEventListener('resize', handleResize);
+          window.removeEventListener('orientationchange', handleResize);
+          resizeObserver?.disconnect();
+          containerEl?.removeEventListener('touchstart', handleTouchStart);
+          containerEl?.removeEventListener('touchmove', handleTouchMove);
+          containerEl?.removeEventListener('touchend', handleTouchEnd);
+          containerEl?.removeEventListener('touchcancel', handleTouchEnd);
           window.removeEventListener('farmer-visit-grandma', handleFarmerVisitGrandma);
           window.removeEventListener('request-npc-screen-pos', handleRequestNpcScreenPos);
         };
@@ -406,6 +503,9 @@ export default function PhaserWorld() {
       isMounted = false;
       cleanupPromise?.then((cleanup) => cleanup?.());
       if (phaserGameRef.current) {
+        if ((window as any).__sowGoodPhaserGame === phaserGameRef.current) {
+          delete (window as any).__sowGoodPhaserGame;
+        }
         phaserGameRef.current.destroy(true);
         phaserGameRef.current = null;
       }
@@ -421,17 +521,101 @@ export default function PhaserWorld() {
         style={{ cursor: "url('/assets/sprout_cursor.svg') 2 4, auto" }}
       />
 
+      {/* Portrait-Only Retro Touch D-Pad for Smooth Phone Walking */}
+      {!isAnyPopupOpen && !isMovementBlocked && (
+        <div
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ox = e.clientX - (rect.left + rect.width / 2);
+            const oy = e.clientY - (rect.top + rect.height / 2);
+            if (Math.hypot(ox, oy) < 8) {
+              setSceneVirtualDir(0, 0);
+              return;
+            }
+            const dx = Math.abs(ox) >= Math.abs(oy) * 0.45 ? Math.sign(ox) : 0;
+            const dy = Math.abs(oy) >= Math.abs(ox) * 0.45 ? Math.sign(oy) : 0;
+            setSceneVirtualDir(dx, dy);
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            e.stopPropagation();
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ox = e.clientX - (rect.left + rect.width / 2);
+            const oy = e.clientY - (rect.top + rect.height / 2);
+            if (Math.hypot(ox, oy) < 8) {
+              setSceneVirtualDir(0, 0);
+              return;
+            }
+            const dx = Math.abs(ox) >= Math.abs(oy) * 0.45 ? Math.sign(ox) : 0;
+            const dy = Math.abs(oy) >= Math.abs(ox) * 0.45 ? Math.sign(oy) : 0;
+            setSceneVirtualDir(dx, dy);
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+            setSceneVirtualDir(0, 0);
+          }}
+          onPointerCancel={(e) => {
+            e.stopPropagation();
+            setSceneVirtualDir(0, 0);
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className="hidden portrait:grid grid-cols-3 grid-rows-3 gap-0.5 w-[92px] h-[92px] p-1 absolute bottom-3 left-3 z-30 touch-none select-none bg-[#fef3c7]/85 border-2 border-[#5c2c16] rounded-xl shadow-lg"
+          aria-label="Touch directional pad"
+        >
+          <div />
+          <div
+            className={`flex items-center justify-center rounded border border-[#b45309] text-[11px] font-bold transition-colors ${
+              activeDpadDir.y < 0 ? 'bg-[#b45309] text-[#fffbeb]' : 'bg-[#fde68a]/95 text-[#78350f]'
+            }`}
+          >
+            ▲
+          </div>
+          <div />
+          <div
+            className={`flex items-center justify-center rounded border border-[#b45309] text-[11px] font-bold transition-colors ${
+              activeDpadDir.x < 0 ? 'bg-[#b45309] text-[#fffbeb]' : 'bg-[#fde68a]/95 text-[#78350f]'
+            }`}
+          >
+            ◀
+          </div>
+          <div className="flex items-center justify-center rounded bg-[#fffbeb]/70 border border-[#d97706]/50 text-[8px] text-[#78350f]">
+            ●
+          </div>
+          <div
+            className={`flex items-center justify-center rounded border border-[#b45309] text-[11px] font-bold transition-colors ${
+              activeDpadDir.x > 0 ? 'bg-[#b45309] text-[#fffbeb]' : 'bg-[#fde68a]/95 text-[#78350f]'
+            }`}
+          >
+            ▶
+          </div>
+          <div />
+          <div
+            className={`flex items-center justify-center rounded border border-[#b45309] text-[11px] font-bold transition-colors ${
+              activeDpadDir.y > 0 ? 'bg-[#b45309] text-[#fffbeb]' : 'bg-[#fde68a]/95 text-[#78350f]'
+            }`}
+          >
+            ▼
+          </div>
+          <div />
+        </div>
+      )}
+
       {/* Retro Zoom Controls Overlay */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="absolute bottom-4 right-4 z-30 flex items-center gap-1 pixel-panel p-1 shadow-lg bg-[#fef3c7]/95 border-2 border-[#5c2c16]"
+        className="absolute bottom-4 right-4 portrait:bottom-3 portrait:right-3 z-30 flex items-center gap-1 pixel-panel p-1 shadow-lg bg-[#fef3c7]/95 border-2 border-[#5c2c16]"
       >
         <button
           type="button"
           onClick={() => handleZoomChange(-0.2)}
-          className="w-6 h-6 flex items-center justify-center font-bold text-xs bg-[#fde68a] hover:bg-[#fcd34d] active:scale-95 border border-[#b45309] text-[#78350f] transition-all"
+          className="w-6 h-6 portrait:w-8 portrait:h-8 flex items-center justify-center font-bold text-xs portrait:text-sm bg-[#fde68a] hover:bg-[#fcd34d] active:scale-95 border border-[#b45309] text-[#78350f] transition-all"
           title="Zoom Out"
           aria-label="Zoom Out"
         >
@@ -440,7 +624,7 @@ export default function PhaserWorld() {
         <button
           type="button"
           onClick={handleResetZoom}
-          className="px-1.5 h-6 flex items-center justify-center font-bold text-[9px] bg-[#fffbeb] hover:bg-[#fef3c7] border border-[#ca8a04] text-[#854d0e] transition-all"
+          className="px-1.5 h-6 portrait:h-8 portrait:px-2 flex items-center justify-center font-bold text-[9px] portrait:text-[10px] bg-[#fffbeb] hover:bg-[#fef3c7] border border-[#ca8a04] text-[#854d0e] transition-all"
           title="Reset to default zoomed-in view (160%)"
         >
           {Math.round(zoomLevel * 100)}%
@@ -448,7 +632,7 @@ export default function PhaserWorld() {
         <button
           type="button"
           onClick={() => handleZoomChange(0.2)}
-          className="w-6 h-6 flex items-center justify-center font-bold text-xs bg-[#fde68a] hover:bg-[#fcd34d] active:scale-95 border border-[#b45309] text-[#78350f] transition-all"
+          className="w-6 h-6 portrait:w-8 portrait:h-8 flex items-center justify-center font-bold text-xs portrait:text-sm bg-[#fde68a] hover:bg-[#fcd34d] active:scale-95 border border-[#b45309] text-[#78350f] transition-all"
           title="Zoom In"
           aria-label="Zoom In"
         >
@@ -462,7 +646,7 @@ export default function PhaserWorld() {
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="absolute z-30 animate-bounce"
+          className="absolute z-30 animate-bounce portrait:max-w-[calc(100%-16px)]"
           style={hotspotScreenPos ? {
             // Anchor popup centered above the portal sprite.
             // Clamp so the panel (≈220px wide, ≈70px tall) stays fully on-screen.
@@ -523,7 +707,7 @@ export default function PhaserWorld() {
                 openQuestModal(activeNearbyHotspot.questAction);
               }
             }}
-            className="pixel-panel px-5 py-2.5 flex items-center gap-3 transition-transform active:scale-95 shadow-2xl cursor-pointer bg-[#fffbeb] border-2 border-[#5c2c16]"
+            className="pixel-panel px-5 py-2.5 portrait:px-3.5 portrait:py-2 flex items-center gap-3 portrait:gap-2 transition-transform active:scale-95 shadow-2xl cursor-pointer bg-[#fffbeb] border-2 border-[#5c2c16] max-w-full"
           >
             {activeNearbyHotspot.animalId ? (
               <img

@@ -17,6 +17,7 @@ import {
   Bug,
   Unlock,
   HeartPulse,
+  Glasses,
 } from 'lucide-react';
 
 export default function TopNavHUD() {
@@ -78,12 +79,12 @@ export default function TopNavHUD() {
     <>
       {/* Top HUD Bar - Sow Good Games Banner */}
       <header
-        className="w-full bg-[#1c1917] bg-cover bg-center bg-no-repeat border-b-4 border-[#2e1005] px-3 py-2 z-30 flex items-center justify-between gap-3 select-none text-[#fffbeb] shadow-md font-pixel"
+        className="w-full bg-[#1c1917] bg-cover bg-center bg-no-repeat border-b-4 border-[#2e1005] px-3 py-2 portrait:px-2 portrait:py-1.5 z-30 flex portrait:flex-wrap items-center justify-between gap-3 portrait:gap-x-2 portrait:gap-y-1.5 select-none text-[#fffbeb] shadow-md font-pixel"
         style={{ backgroundImage: "url('/assets/sow-good-banner.png')" }}
       >
         {/* Logo & Theme Title */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-none bg-[#fffbeb] border-2 border-[#fde68a] flex items-center justify-center p-0.5 shadow-inner overflow-hidden">
+        <div className="flex items-center gap-2.5 portrait:gap-1.5">
+          <div className="w-9 h-9 portrait:w-7 portrait:h-7 rounded-none bg-[#fffbeb] border-2 border-[#fde68a] flex items-center justify-center p-0.5 shadow-inner overflow-hidden flex-shrink-0">
             <img
               src="/assets/sow-good-logo.png"
               alt="Sow Good Logo"
@@ -91,23 +92,23 @@ export default function TopNavHUD() {
             />
           </div>
           <div>
-            <h1 className="font-pixel-heading text-xs tracking-wider text-[#fde68a] drop-shadow-[1px_1px_0px_#2e1005]">
+            <h1 className="font-pixel-heading text-xs portrait:text-[9.5px] tracking-wider text-[#fde68a] drop-shadow-[1px_1px_0px_#2e1005]">
               SOW GOOD
             </h1>
           </div>
         </div>
 
         {/* Global Flourish Bar (Middle) */}
-        <div className="flex-1 max-w-xs md:max-w-md hidden sm:flex flex-col gap-1">
-          <div className="flex items-center justify-between text-[10px] drop-shadow-[1px_1px_0px_#2e1005]">
-            <span className="text-[#fde68a] flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#fbbf24]" />
+        <div className="flex-1 max-w-xs md:max-w-md hidden sm:flex portrait:flex portrait:min-w-[76px] flex-col gap-1 portrait:gap-0.5">
+          <div className="flex items-center justify-between text-[10px] portrait:text-[8px] drop-shadow-[1px_1px_0px_#2e1005]">
+            <span className="text-[#fde68a] flex items-center gap-1 portrait:gap-0.5">
+              <Sparkles className="w-3 h-3 portrait:w-2.5 portrait:h-2.5 text-[#fbbf24]" />
               <span>FLOURISH:</span>
             </span>
             <span className="font-bold text-[#86efac]">{globalFlourish}%</span>
           </div>
 
-          <div className="w-full bg-[#2e1005] h-3 border-2 border-[#1a0802] p-0.5 shadow-inner">
+          <div className="w-full bg-[#2e1005] h-3 portrait:h-2 border-2 border-[#1a0802] p-0.5 shadow-inner">
             <div
               className="h-full transition-all duration-500 bg-gradient-to-r from-[#ea580c] via-[#eab308] to-[#22c55e]"
               style={{ width: `${globalFlourish}%` }}
@@ -115,11 +116,26 @@ export default function TopNavHUD() {
           </div>
         </div>
 
+        {/* Portrait-Only Row 1 Cash & Food Summary */}
+        <div
+          className="hidden portrait:flex items-center gap-1 px-1.5 py-0.5 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[8.5px] font-bold shadow-inner flex-shrink-0"
+          title="Oakvale Town Cash & Town Food Supply Level"
+        >
+          <div className="flex items-center gap-0.5">
+            <DollarSign className="w-3 h-3 text-[#fde68a]" />
+            <span>${townMoney}</span>
+          </div>
+          <span className="text-[#fde68a]/60">|</span>
+          <span className={townFoodSupplyPercent > 0 ? 'text-[#86efac]' : 'text-[#f87171]'}>
+            {townFoodSupplyPercent}%
+          </span>
+        </div>
+
         {/* Right HUD Controls (Pixel Farm Buttons) */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 portrait:w-full portrait:justify-between portrait:gap-1 portrait:flex-wrap">
           {speedRemainingSec > 0 && (
             <div
-              className="flex items-center gap-1 px-2 py-1 bg-[#fef08a] border-2 border-[#ca8a04] text-[#451a03] text-[9.5px] font-bold shadow-inner animate-pulse"
+              className="flex items-center gap-1 px-2 py-1 portrait:px-1.5 portrait:py-0.5 bg-[#fef08a] border-2 border-[#ca8a04] text-[#451a03] text-[9.5px] portrait:text-[8px] font-bold shadow-inner animate-pulse"
               title="Coffee Rush: 2x movement speed active!"
             >
               <span>2x SPEED</span>
@@ -129,7 +145,7 @@ export default function TopNavHUD() {
 
           {/* Oakvale Town Cash & Food Supply */}
           <div
-            className="flex items-center gap-1.5 px-2.5 py-1 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[10px] font-bold shadow-inner"
+            className="flex portrait:hidden items-center gap-1.5 px-2.5 py-1 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[10px] font-bold shadow-inner"
             title="Oakvale Town Cash & Town Food Supply Level"
           >
             <div className="flex items-center gap-0.5">
@@ -148,11 +164,11 @@ export default function TopNavHUD() {
               sounds.playClick();
               setIsTestHarvestOpen(!isTestHarvestOpen);
             }}
-            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] bg-[#15803d] text-[#fffbeb] border-[#86efac] font-bold shadow-md hover:bg-[#166534]"
+            className="pixel-btn flex items-center gap-1 px-2 py-1 portrait:px-1.5 text-[10px] bg-[#15803d] text-[#fffbeb] border-[#86efac] font-bold shadow-md hover:bg-[#166534]"
             title="Open Test Harvest Menu"
           >
             <FlaskConical className="w-3.5 h-3.5 text-[#fde68a]" />
-            <span className="font-extrabold text-[#fde68a] hidden md:inline">TEST HARVEST</span>
+            <span className="font-extrabold text-[#fde68a] hidden md:inline portrait:hidden">TEST HARVEST</span>
           </button>
 
           {/* Test Unlock All Crops & Paths Button */}
@@ -161,11 +177,11 @@ export default function TopNavHUD() {
               sounds.playClick();
               testUnlockAllCropsAndPaths();
             }}
-            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] bg-[#9a3412] text-[#fffbeb] border-[#fdba74] font-bold shadow-md hover:bg-[#7c2d12]"
+            className="pixel-btn flex items-center gap-1 px-2 py-1 portrait:px-1.5 text-[10px] bg-[#9a3412] text-[#fffbeb] border-[#fdba74] font-bold shadow-md hover:bg-[#7c2d12]"
             title="Unlock All Crops & Biome Paths (Testing)"
           >
             <Unlock className="w-3.5 h-3.5 text-[#fde68a]" />
-            <span className="font-extrabold text-[#fde68a] hidden md:inline">UNLOCK ALL</span>
+            <span className="font-extrabold text-[#fde68a] hidden md:inline portrait:hidden">UNLOCK ALL</span>
           </button>
 
           {/* Toggle Health of All Biomes Button */}
@@ -176,7 +192,7 @@ export default function TopNavHUD() {
             return (
               <button
                 onClick={toggleAllBiomesHealth}
-                className={`pixel-btn flex items-center gap-1 px-2 py-1 text-[10px] font-bold shadow-md ${
+                className={`pixel-btn flex items-center gap-1 px-2 py-1 portrait:px-1.5 text-[10px] font-bold shadow-md ${
                   allBiomesHealthy
                     ? 'bg-[#0f766e] text-[#fffbeb] border-[#5eead4] hover:bg-[#115e59]'
                     : 'bg-[#7f1d1d] text-[#fffbeb] border-[#fca5a5] hover:bg-[#991b1b]'
@@ -184,7 +200,7 @@ export default function TopNavHUD() {
                 title="Toggle all biomes between Healthy and Polluted"
               >
                 <HeartPulse className="w-3.5 h-3.5 text-[#fde68a]" />
-                <span className="font-extrabold text-[#fde68a] hidden md:inline">
+                <span className="font-extrabold text-[#fde68a] hidden md:inline portrait:hidden">
                   {allBiomesHealthy ? 'BIOMES: HEALTHY' : 'BIOMES: POLLUTED'}
                 </span>
               </button>
@@ -198,12 +214,12 @@ export default function TopNavHUD() {
               sounds.playClick();
               setIsInventoryOpen(true);
             }}
-            className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-[10px]"
+            className="pixel-btn flex items-center gap-1 px-2.5 py-1 portrait:px-1.5 text-[10px] portrait:text-[9px]"
             title="Open Farmer's Inventory"
           >
             <Backpack className="w-3.5 h-3.5 text-[#fde68a]" />
-            <span className="font-bold hidden md:inline">INVENTORY</span>
-            <span className="px-1 py-0.2 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[9px] font-bold">
+            <span className="font-bold hidden md:inline portrait:hidden">INVENTORY</span>
+            <span className="px-1 py-0.2 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[9px] portrait:text-[8.5px] font-bold">
               {totalInventoryCrops}
             </span>
           </button>
@@ -215,7 +231,7 @@ export default function TopNavHUD() {
               sounds.playClick();
               setIsProfileOpen(true);
             }}
-            className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-[10px]"
+            className="pixel-btn flex items-center gap-1 px-2.5 py-1 portrait:px-1.5 text-[10px] portrait:text-[9px]"
             title="Farm Treasury & Impact"
           >
             <Coins className="w-3.5 h-3.5 text-[#fde68a]" />
@@ -228,11 +244,11 @@ export default function TopNavHUD() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => sounds.playClick()}
-            className="pixel-btn flex items-center gap-1 px-2 py-1 text-[10px]"
+            className="pixel-btn flex items-center gap-1 px-2 py-1 portrait:px-1.5 text-[10px]"
             title="Report a Bug"
           >
             <Bug className="w-3.5 h-3.5 text-[#fca5a5]" />
-            <span className="font-bold hidden md:inline">REPORT A BUG</span>
+            <span className="font-bold hidden md:inline portrait:hidden">REPORT A BUG</span>
           </a>
 
           {/* Sound Toggle Button */}
@@ -241,7 +257,7 @@ export default function TopNavHUD() {
               sounds.playClick();
               updateSettings({ soundEnabled: !settings.soundEnabled });
             }}
-            className="p-2 rounded-xl bg-white hover:bg-amber-50 border border-stone-300 text-stone-700 hover:text-stone-900 transition-all shadow-sm active:scale-95"
+            className="p-2 portrait:p-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-300 text-stone-700 hover:text-stone-900 transition-all shadow-sm active:scale-95"
             title={settings.soundEnabled ? 'Mute Audio & Biome Music' : 'Enable Audio & Biome Music'}
           >
             {settings.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#86efac]" /> : <VolumeX className="w-3.5 h-3.5 text-[#fca5a5]" />}
@@ -268,7 +284,7 @@ export default function TopNavHUD() {
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-50 flex items-start justify-center pt-14 px-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel select-none"
+          className="fixed inset-0 z-50 flex items-start justify-center pt-14 portrait:pt-20 portrait:pb-16 px-4 portrait:px-2.5 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel select-none overflow-y-auto"
         >
           <div className="relative w-full max-w-lg pixel-panel p-4 text-[#2e1005] bg-[#fffbf2] border-4 border-[#5c2c16] shadow-2xl">
             <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2 mb-3">
@@ -370,7 +386,7 @@ export default function TopNavHUD() {
           onClick={(e) => e.stopPropagation()}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-in fade-in font-pixel"
         >
-          <div className="relative w-full max-w-md pixel-panel p-5 text-[#2e1005]">
+          <div className="relative w-full max-w-md pixel-panel p-5 portrait:p-3.5 portrait:overflow-y-auto text-[#2e1005]">
             <div className="flex items-center justify-between border-b-2 border-[#5c2c16] pb-2.5 mb-4">
               <h3 className="font-pixel-heading text-xs text-[#5c2c16] flex items-center gap-2">
                 <Settings className="w-4 h-4 text-[#b45309]" />
@@ -385,7 +401,7 @@ export default function TopNavHUD() {
             </div>
 
             <form onSubmit={handleSaveSettings} className="space-y-4 text-[10px]">
-              <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2">
+              <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-stone-700 font-medium">Audio, Steps & Biome Music:</span>
                   <input
@@ -393,6 +409,49 @@ export default function TopNavHUD() {
                     checked={settings.soundEnabled}
                     onChange={(e) => updateSettings({ soundEnabled: e.target.checked })}
                     className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-stone-800 font-bold flex items-center gap-1.5">
+                      <Glasses className="w-3.5 h-3.5 text-[#b45309]" />
+                      <span>VR Mode (Google Cardboard):</span>
+                    </div>
+                    <p className="text-[8px] text-stone-600 leading-tight mt-0.5">
+                      Split-screen 3D stereo + head tracking &amp; gaze tap on phone
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.vrMode)}
+                    onChange={(e) => {
+                      const nextVr = e.target.checked;
+                      sounds.playClick();
+                      if (nextVr) {
+                        try {
+                          const DOE = (window as any).DeviceOrientationEvent;
+                          if (typeof DOE?.requestPermission === 'function') {
+                            DOE.requestPermission().catch(() => {});
+                          }
+                        } catch {}
+                        try {
+                          document.documentElement.requestFullscreen?.()?.catch?.(() => {});
+                          (screen.orientation as any)?.lock?.('landscape')?.catch?.(() => {});
+                        } catch {}
+                        updateSettings({ vrMode: true });
+                        setIsSettingsOpen(false);
+                      } else {
+                        try {
+                          if (document.fullscreenElement) {
+                            document.exitFullscreen?.()?.catch?.(() => {});
+                          }
+                          (screen.orientation as any)?.unlock?.();
+                        } catch {}
+                        updateSettings({ vrMode: false });
+                      }
+                    }}
+                    className="accent-amber-600 w-4 h-4 rounded cursor-pointer flex-shrink-0"
                   />
                 </div>
               </div>
@@ -427,7 +486,7 @@ export default function TopNavHUD() {
                   RESET PROGRESS:
                 </div>
                 <p className="text-[8px] text-[#7f1d1d] leading-tight">
-                  Wipes all saved restoration, biome coins, and unlocked badges back to Day 1.
+                  Wipes all saved restoration, biome coins, and progress back to Day 1.
                 </p>
                 <button
                   type="button"

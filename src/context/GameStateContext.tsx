@@ -6,7 +6,6 @@ import {
   AnimalId,
   CoinLedger,
   Quest,
-  Badge,
   ActionRecord,
   GameSettings,
   CropPlotState,
@@ -19,7 +18,7 @@ import {
   FarmSupplyTab,
   CharacterConfig,
 } from '@/types/game';
-import { ANIMALS, INITIAL_BADGES, INITIAL_QUESTS, FARM_CROPS } from '@/data/animals';
+import { ANIMALS, INITIAL_QUESTS, FARM_CROPS } from '@/data/animals';
 import { FARMER_INTRO_DIALOGUES, GRANDMA_DIALOGUES, getGrandmaDialogues } from '@/data/dialogues';
 import { sounds } from '@/utils/soundEffects';
 import { DEFAULT_CHARACTER_CONFIG, composeCharacterDataUrl } from '@/utils/characterSprite';
@@ -55,7 +54,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const [quests, setQuests] = useState<Quest[]>(INITIAL_QUESTS);
   const questsRef = useRef<Quest[]>(INITIAL_QUESTS);
   questsRef.current = quests;
-  const [badges, setBadges] = useState<Badge[]>(INITIAL_BADGES);
   const [actions, setActions] = useState<ActionRecord[]>([]);
   const [activeDialogueAnimal, setActiveDialogueAnimal] = useState<AnimalId | null>(null);
   const [activeQuestModal, setActiveQuestModal] = useState<Quest['actionType'] | null>(null);
@@ -74,7 +72,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   // Modals
   const [isProfileOpen, setIsProfileOpenState] = useState(false);
-  const [profileInitialTab, setProfileInitialTab] = useState<'coins' | 'badges' | 'donations' | 'actions'>('coins');
+  const [profileInitialTab, setProfileInitialTab] = useState<'coins' | 'donations' | 'actions'>('coins');
   const [isQuestsOpen, setIsQuestsOpenState] = useState(false);
   const [isSettingsOpen, setIsSettingsOpenState] = useState(false);
   const [isHelpOpen, setIsHelpOpenState] = useState(false);
@@ -261,8 +259,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     hasTalkedToGrandmaRef.current = true;
     setHasTalkedToGrandma(true);
     sounds.playBloom();
-    setNotification('Central Farm unlocked! Head east down Main Street to visit the farm.');
-    setTimeout(() => setNotification(null), 4500);
   }, []);
 
   const openTownBuilding = useCallback((building: TownBuildingId) => {
@@ -508,6 +504,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     soundEnabled: true,
     geminiApiKey: '',
     reducedMotion: false,
+    vrMode: false,
   });
 
   // Load from local storage
@@ -520,7 +517,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         if (parsed.restoration) setRestoration(capUntilQuestDone({ ...defaultRestoration, ...parsed.restoration }, parsed.quests ?? INITIAL_QUESTS));
         if (parsed.coins) setCoins(parsed.coins);
         if (parsed.quests) setQuests(parsed.quests);
-        if (parsed.badges) setBadges(parsed.badges);
         if (parsed.actions) setActions(parsed.actions);
         if (parsed.cropPlots) {
           const normalizedPlots: Record<FarmCropBiome, CropPlotState> = { ...defaultCropPlots };
@@ -633,7 +629,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           coins,
           biomeTimeSpent,
           quests,
-          badges,
           actions,
           cropPlots,
           isPipGuidedHome,
@@ -655,7 +650,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   } catch (e) {
     console.warn('Could not persist game state:', e);
   }
-}, [restoration, coins, biomeTimeSpent, quests, badges, actions, cropPlots, isPipGuidedHome, hasFarmerRetired, hasCompletedFarmerIntro, hasTalkedToGrandma, grandmaCookieGiven, townMoney, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
+}, [restoration, coins, biomeTimeSpent, quests, actions, cropPlots, isPipGuidedHome, hasFarmerRetired, hasCompletedFarmerIntro, hasTalkedToGrandma, grandmaCookieGiven, townMoney, cropInventory, townFoodSupply, ownedSeeds, ownedUpgrades, speedBoostUntil, settings, characterConfig, hasPickedCharacter]);
 
   useEffect(() => {
     saveState();
@@ -898,16 +893,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     // Reward coins
     addCoins(quest.biome, quest.rewardCoins);
 
-    // Unlock corresponding badge
-    setBadges((prev) =>
-      prev.map((b) => {
-        if (b.biome === quest.biome) {
-          return { ...b, unlocked: true, unlockedAt: new Date().toLocaleDateString() };
-        }
-        return b;
-      })
-    );
-
     // Add action record
     const newAction: ActionRecord = {
       id: `act_${Date.now()}`,
@@ -919,21 +904,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     };
     setActions((prev) => [newAction, ...prev]);
   };
-
-  // Check for World Flourish 100% completion badge
-  useEffect(() => {
-    if (globalFlourish >= 100) {
-      setBadges((prev) =>
-        prev.map((b) => {
-          if (b.id === 'badge_world_flourish' && !b.unlocked) {
-            sounds.playFanfare();
-            return { ...b, unlocked: true, unlockedAt: new Date().toLocaleDateString() };
-          }
-          return b;
-        })
-      );
-    }
-  }, [globalFlourish]);
 
   // Dummy Ad Sponsor Boost:
   // "Ads at the bottom to pay for stuff. Dummy ads for demo if not approved"
@@ -1475,7 +1445,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setCoins(defaultCoins);
     setBiomeTimeSpent(defaultBiomeTimeSpent);
     setQuests(INITIAL_QUESTS);
-    setBadges(INITIAL_BADGES);
     setActions([]);
     setCropPlots(defaultCropPlots);
     setIsPipGuidedHome(false);
@@ -1532,7 +1501,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         totalMoneyRaised,
         donationPoolDollars,
         quests,
-        badges,
         actions,
         activeDialogueAnimal,
         openDialogue,

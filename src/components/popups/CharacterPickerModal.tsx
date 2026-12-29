@@ -110,17 +110,17 @@ export default function CharacterPickerModal() {
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto bg-[#fcf6e8] flex flex-col sm:flex-row gap-5 items-center sm:items-stretch">
+        <div className="p-4 sm:p-5 portrait:p-3 overflow-y-auto bg-[#fcf6e8] flex flex-col sm:flex-row gap-5 portrait:gap-3 items-center sm:items-stretch">
           {/* Live Character Preview */}
-          <div className="w-full sm:w-48 flex-shrink-0 flex flex-col items-center justify-center p-4 pixel-card bg-gradient-to-b from-[#d9f99d] via-[#bbf7d0] to-[#86efac] border-2 border-[#15803d]">
-            <div className="relative w-32 h-44 flex items-end justify-center">
+          <div className="w-full sm:w-48 flex-shrink-0 flex flex-col items-center justify-center p-4 portrait:py-2.5 pixel-card bg-gradient-to-b from-[#d9f99d] via-[#bbf7d0] to-[#86efac] border-2 border-[#15803d]">
+            <div className="relative w-32 h-44 portrait:h-32 flex items-end justify-center">
               {/* Ground shadow */}
               <div className="absolute bottom-1 w-20 h-3.5 rounded-full bg-black/30 blur-[1px]" />
               {previewUrl ? (
                 <img
                   src={isBlinking && blinkPreviewUrl ? blinkPreviewUrl : previewUrl}
                   alt="Character Preview"
-                  className="relative z-10 max-h-40 w-auto object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.25)]"
+                  className="relative z-10 max-h-40 portrait:max-h-28 w-auto object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.25)]"
                 />
               ) : (
                 <div className="w-24 h-36 flex items-center justify-center text-[9px] text-[#14532d]">
