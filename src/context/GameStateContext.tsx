@@ -30,6 +30,7 @@ import {
   CROP_PROGRESSION_ORDER,
   CROP_SEED_CATALOG,
   CROP_UPGRADE_CATALOG,
+  CROP_GROW_DURATION_MS,
   GameStateContextType,
   defaultCoins,
   defaultRestoration,
@@ -42,7 +43,7 @@ import {
   capUntilQuestDone,
 } from './gameStateDefaults';
 
-export { CROP_SELL_PRICES, COFFEE_BEAN_PRICE, COFFEE_CUP_PRICE, CROP_PROGRESSION_ORDER, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG };
+export { CROP_SELL_PRICES, COFFEE_BEAN_PRICE, COFFEE_CUP_PRICE, CROP_PROGRESSION_ORDER, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG, CROP_GROW_DURATION_MS };
 
 const GameStateContext = createContext<GameStateContextType | undefined>(undefined);
 
@@ -529,6 +530,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
               normalizedPlots[b] = {
                 ...defaultCropPlots[b],
                 ...savedPlot,
+                growDurationMs: CROP_GROW_DURATION_MS,
                 planted: isPlanted,
                 status: isPlanted ? (savedPlot.status === 'empty' ? 'crisis' : savedPlot.status) : 'empty',
               };
@@ -915,7 +917,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     boostRestoration(currentOrGeneral, 20);
   };
 
-  // Maturation ticker: monitors crops and matures baby sprouts after 20 minutes (1,200,000 ms)
+  // Maturation ticker: monitors crops and matures baby sprouts after 3 minutes (180,000 ms)
   useEffect(() => {
     const interval = setInterval(() => {
       const now = Date.now();
@@ -963,7 +965,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     [ownedUpgrades]
   );
 
-  // Harvest fixed crop: produces grown crop and re-plants baby sprout that takes 20 mins to grow
+  // Harvest fixed crop: produces grown crop and re-plants baby sprout that takes 3 mins to grow
   const harvestCrop = useCallback((biome: FarmCropBiome): boolean => {
     const isRestored = (restoration[biome] || 0) >= 80;
     const isFarmGrassRestored = (restoration['clearing'] || 0) >= RESTORED_LEVEL;
@@ -1008,6 +1010,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         ...prev[biome],
         status: 'growing',
         plantedAt: now,
+        growDurationMs: CROP_GROW_DURATION_MS,
         harvestCount: (prev[biome]?.harvestCount || 0) + 1,
       },
     }));

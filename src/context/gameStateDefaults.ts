@@ -259,13 +259,15 @@ export const defaultRestoration: Record<BiomeId, number> = {
   reefs: 0,
 };
 
+export const CROP_GROW_DURATION_MS = 3 * 60 * 1000;
+
 export const defaultCropPlots: Record<FarmCropBiome, CropPlotState> = {
-  grasslands: { status: 'crisis', planted: true, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  lake: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  desert: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  forest: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  tundra: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
-  reefs: { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 },
+  grasslands: { status: 'crisis', planted: true, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 },
+  lake: { status: 'empty', planted: false, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 },
+  desert: { status: 'empty', planted: false, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 },
+  forest: { status: 'empty', planted: false, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 },
+  tundra: { status: 'empty', planted: false, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 },
+  reefs: { status: 'empty', planted: false, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 },
 };
 
 export const defaultBiomeTimeSpent: Record<BiomeId, number> = {

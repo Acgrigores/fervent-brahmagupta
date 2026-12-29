@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useGameState, CROP_SEED_CATALOG } from '@/context/GameStateContext';
+import { useGameState, CROP_SEED_CATALOG, CROP_GROW_DURATION_MS } from '@/context/GameStateContext';
 import { FARM_CROPS, ANIMALS, BIOMES_INFO } from '@/data/animals';
 import { FARMER_INTRO_DIALOGUES, FARMER_CONSULT_GREETING } from '@/data/dialogues';
 import { FarmCropBiome } from '@/types/game';
@@ -271,7 +271,7 @@ export default function FarmerModal() {
   const currentPlot = cropPlots[selectedCrop] || {
     status: 'empty',
     planted: false,
-    growDurationMs: 20 * 60 * 1000,
+    growDurationMs: CROP_GROW_DURATION_MS,
     harvestCount: 0,
   };
   const isPlanted = Boolean(currentPlot.planted);

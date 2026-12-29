@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useGameState, CROP_SEED_CATALOG } from '@/context/GameStateContext';
+import { useGameState, CROP_SEED_CATALOG, CROP_GROW_DURATION_MS } from '@/context/GameStateContext';
 import { FARM_CROPS, ANIMALS, BIOMES_INFO } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
 import {
@@ -48,7 +48,7 @@ export default function CropCrisisModal() {
   const isFarmGrassRestored = (restoration['clearing'] || 0) >= 80;
   const isWheatLocked = activeCropModal === 'grasslands' && (!hasFarmerRetired || !isFarmGrassRestored);
   const isWheatBlockedByDeadGrass = activeCropModal === 'grasslands' && !isFarmGrassRestored;
-  const currentPlot = cropPlots[activeCropModal] || { status: 'empty', planted: false, growDurationMs: 20 * 60 * 1000, harvestCount: 0 };
+  const currentPlot = cropPlots[activeCropModal] || { status: 'empty', planted: false, growDurationMs: CROP_GROW_DURATION_MS, harvestCount: 0 };
   const isPlanted = Boolean(currentPlot.planted);
   const hasSeedsInBag = Boolean(ownedSeeds[activeCropModal]);
   const hasUpgrade = Boolean(ownedUpgrades[activeCropModal]);
@@ -179,7 +179,7 @@ export default function CropCrisisModal() {
                     </span>
                   </div>
                   <p className="text-[10.5px] text-[#854d0e] mt-0.5">
-                    Re-planted baby version! Takes 20 minutes to reach full maturity.
+                    Re-planted baby version! Takes 3 minutes to reach full maturity.
                   </p>
                 </div>
               </div>
@@ -407,7 +407,7 @@ export default function CropCrisisModal() {
                       className="pixel-btn px-3.5 py-2 text-[12px] font-bold text-[#fde68a] flex items-center gap-1"
                       title="Skip remaining time for demo"
                     >
-                      <span>SKIP 20M (DEMO)</span>
+                      <span>SKIP 3M (DEMO)</span>
                     </button>
 
                     <button
