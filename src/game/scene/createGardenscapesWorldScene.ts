@@ -1279,6 +1279,17 @@ export function createGardenscapesWorldScene(
       buildingId: 'grandma',
     });
 
+    // 6b. Glowing Sidewalk Lights (added BEFORE south-row houses so houses layer on top)
+    // 6 lights per row (1.5x the original 4), evenly spaced & slightly smaller
+    const lampXs = [278, 436, 595, 753, 912, 1070];
+    lampXs.forEach((lx) => {
+      // North sidewalk light (off the road, centered at y = 382)
+      const nLamp = this.add.image(lx, 382, 'sidewalk_light').setDisplaySize(44, 34).setOrigin(0.5, 0.5);
+      // South grass/sidewalk light (off the road, centered at y = 496)
+      const sLamp = this.add.image(lx, 496, 'sidewalk_light').setDisplaySize(44, 34).setOrigin(0.5, 0.5);
+      this.worldContainer.add([nLamp, sLamp]);
+    });
+
     // 7. OTHER SIDE OF THE ROAD (South Side): Residential NPC Houses
     // Lights start off and turn on one-by-one as crops return (symbolizing families moving back in)
     const cropBiomes = ['lake', 'forest', 'tundra', 'grasslands', 'reefs', 'desert'] as const;
@@ -1424,17 +1435,7 @@ export function createGardenscapesWorldScene(
       });
     });
 
-    // 8. Unlit Street Lampposts Spaced Further Apart & OFF the Road!
-    const lampXs = [278, 542, 806, 1070];
-    lampXs.forEach((lx) => {
-      // North sidewalk lamppost (off the road, base at y = 382)
-      const nLamp = this.add.image(lx, 382, 'street_lamp').setDisplaySize(34, 86).setOrigin(0.5, 1.0);
-      // South grass/sidewalk lamppost (off the road, base at y = 496)
-      const sLamp = this.add.image(lx, 496, 'street_lamp').setDisplaySize(34, 86).setOrigin(0.5, 1.0);
-      this.worldContainer.add([nLamp, sLamp]);
-    });
-
-    // 9. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to the Central Farm
+    // 8. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to the Central Farm
     const triggerFarm = () => {
       sounds.playClick();
       bridge.stateRef.current.setCurrentBiome('clearing');
