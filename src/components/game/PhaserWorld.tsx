@@ -236,7 +236,7 @@ export default function PhaserWorld() {
             if (s.ownedSeeds?.[b]) {
               s.plantCropSeed(b);
             } else {
-              s.setNotification('🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.');
+              s.setNotification('🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.');
               setTimeout(() => s.setNotification(null), 4000);
             }
           } else if (isRestored && !isBaby) {
@@ -245,7 +245,7 @@ export default function PhaserWorld() {
             s.setNotification('🌱 Baby sprouts are growing! Ask the retired Farmer in town.');
             setTimeout(() => s.setNotification(null), 4000);
           } else {
-            s.setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about it.');
+            s.setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about it.');
             setTimeout(() => s.setNotification(null), 4000);
           }
         } else if (targetHotspot.type === 'quest' && targetHotspot.questAction) {
@@ -482,7 +482,7 @@ export default function PhaserWorld() {
                   if (ownedSeeds[b]) {
                     plantCropSeed(b);
                   } else {
-                    setNotification('🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.');
+                    setNotification('🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.');
                     setTimeout(() => setNotification(null), 4000);
                   }
                 } else if (isRestored && !isBaby) {
@@ -491,7 +491,7 @@ export default function PhaserWorld() {
                   setNotification('🌱 Baby sprouts are growing! Ask the retired Farmer in town.');
                   setTimeout(() => setNotification(null), 4000);
                 } else {
-                  setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about it.');
+                  setNotification('🥀 This crop won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about it.');
                   setTimeout(() => setNotification(null), 4000);
                 }
               } else if (activeNearbyHotspot.type === 'quest' && activeNearbyHotspot.questAction) {

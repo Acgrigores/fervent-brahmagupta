@@ -310,7 +310,7 @@ export default function TownBuildingModal() {
         case 'grocer': {
           const count = townFoodSupply.groceriesStocked;
           return {
-            name: 'OAKVALE GREEN GROCER',
+            name: 'HONEYBROOK GREEN GROCER',
             wallBg: '#dcfce7',
             wallAccent: '#bbf7d0',
             wainscotBg: '#166534',
@@ -466,7 +466,7 @@ export default function TownBuildingModal() {
           ).length;
           const upgradesBought = CROP_UPGRADE_CATALOG.filter((u) => ownedUpgrades[u.biome]).length;
           return {
-            name: 'OAKVALE FARM SUPPLY, SEEDS & BAYER UPGRADES',
+            name: 'HONEYBROOK FARM SUPPLY, SEEDS & BAYER UPGRADES',
             wallBg: '#ffedd5',
             wallAccent: '#fed7aa',
             wainscotBg: '#7c2d12',
@@ -699,7 +699,7 @@ export default function TownBuildingModal() {
   if (!activeTownBuilding) return null;
 
   // ============================================================================
-  // 1. GRANDMA EVELYN: STAYS RIGHT WHERE SHE IS IN OAKVALE TOWN
+  // 1. GRANDMA EVELYN: STAYS RIGHT WHERE SHE IS IN HONEYBROOK TOWN
   // ============================================================================
   if (activeTownBuilding === 'grandma') {
     return (
@@ -1062,7 +1062,7 @@ export default function TownBuildingModal() {
                 />
                 <div className="min-w-0">
                   <div className="text-[10.5px] font-bold text-[#fde68a] flex flex-wrap items-center gap-2">
-                    <span>{dialogueEntry.shopkeeperName} — Oakvale Farm Store</span>
+                    <span>{dialogueEntry.shopkeeperName} — Honeybrook Farm Store</span>
                     <span className="px-2 py-0.5 bg-[#14532d] border border-[#86efac] text-[#bbf7d0] text-[8.5px]">
                       Cash: ${townMoney}
                     </span>
@@ -1218,7 +1218,7 @@ export default function TownBuildingModal() {
               ) : (
                 <>
                   <div className="p-2.5 bg-[#fefce8] border-2 border-[#ca8a04] text-[#713f12] text-[9.5px] leading-relaxed">
-                    <strong>🌱 Expand Your Eco-Farm:</strong> Unlock new seeds sequentially as each preceding crop is restored. Planting a seed on the Central Farm opens the path to its neighboring biome!
+                    <strong>🌱 Expand Your Eco-Farm:</strong> Unlock new seeds sequentially as each preceding crop is restored. Planting a seed on Bayer Farm opens the path to its neighboring biome!
                   </div>
 
                   {CROP_SEED_CATALOG.map((seed) => {
@@ -1563,7 +1563,7 @@ export default function TownBuildingModal() {
             closeTownBuilding();
           }}
           className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[14%] min-w-[116px] h-[9%] min-h-[44px] bg-[#451a03] hover:bg-[#78350f] border-t-4 border-x-4 border-[#2e1005] flex flex-col items-center justify-center gap-0.5 shadow-[0_-4px_12px_rgba(0,0,0,0.4)] z-[96] group cursor-pointer"
-          title="Walk here or click to exit back to Oakvale Town"
+          title="Walk here or click to exit back to Honeybrook Town"
         >
           <div className="flex items-center gap-1.5 text-[#fde68a] text-[9.5px] font-bold">
             <DoorOpen className="w-3.5 h-3.5 text-[#86efac] group-hover:translate-x-0.5 transition-transform" />

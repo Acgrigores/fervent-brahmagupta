@@ -2,7 +2,7 @@ import { TownBuildingId } from '@/types/game';
 
 /**
  * ============================================================================
- * OAKVALE CHARACTER DIALOGUES
+ * HONEYBROOK CHARACTER DIALOGUES
  * ============================================================================
  * Edit the text in this file to customize what each character says by hand!
  *
@@ -30,7 +30,7 @@ export const GRANDMA_FARMER_CRUSH_DIALOGUES: string[] = [
 export const FARMER_INTRO_DIALOGUES: string[] = [
     "Hey there, neighbor! I've been running this farm for forty years, but lately the crops won’t flourish anymore. Something has gone wrong in all the biomes.",
     "I've decided to retire and relax by the pool in Honeybrook, and I'm giving the whole farm to you! Restore the biomes to save the crops, sell harvest in town, and buy new seeds at the Farm Supply shop. The town of Honeybrook is counting on you!",
-  "Keep an eye out: every crop has TWO harm factors—its biome crisis AND a real farming challenge like depleted uncycled soil or wind lodging that makes yields suboptimal. Ask me by the town pool anytime and I'll tell you which Bayer upgrade to buy at Farm Supply!",
+    "Make sure you're careful! Every crop has TWO harm factors: its biome crisis AND a real farming challenge. Pay me a visit at the Honeybrook town pool anytime and I'll tell you which Bayer upgrade to buy at Farm Supply!",
 ];
 
 export const FARMER_CONSULT_GREETING =
@@ -66,7 +66,7 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Grocer Arthur',
     shopkeeperRole: 'Market Keeper',
     shopkeeperEmpty:
-      'Oh darling, thank goodness you’re here! I just sold the last of my produce, and I have none left to give out. This is a disaster! The townspeople are so hungry! Bring Sweet Corn, Oasis Apples, or Tundraflowers to fill the bins!',
+      'Oh darling, thank goodness you’re here! I just sold the last of my produce, and I have none left to give out. This is a disaster! The townspeople are so hungry! Bring Sweet Corn, Oasis Apples, or Tundra Flowers to fill the bins!',
     shopkeeperStocked:
       'Wow darling, you’re the best! We’ve stocked {count} fresh produce crates! Have more harvest to share?',
   },
@@ -74,7 +74,7 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Chef Rosie',
     shopkeeperRole: 'Diner Cook',
     shopkeeperEmpty:
-      'Hi there, sweetie pie! I have had to turn so many hungry souls away because I’ve got no supplies left! Sell me Corn, Apples, Wheat, or Tundraflowers so I can feed these hungry customers!',
+      'Hi there, sweetie pie! I have had to turn so many hungry souls away because I’ve got no supplies left! Sell me Corn, Apples, Wheat, or Tundra Flowers so I can feed these hungry customers!',
     shopkeeperStocked:
       'Ah, thank you for the supplies, sweetie pie! We’ve served {count} hot diner meals today! The customers are calling you a hero!',
   },
@@ -82,7 +82,7 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Florist Flora',
     shopkeeperRole: 'Master Florist',
     shopkeeperEmpty:
-      'Hey, buttercup! I could really use your help. All my vases are standing empty. I have no fresh flowers left! Bring me Tundraflowers and I’ll pay you $16 per bouquet!',
+      'Hey, buttercup! I could really use your help. All my vases are standing empty. I have no fresh flowers left! Bring me Tundra Flowers and I’ll pay you $16 per bouquet!',
     shopkeeperStocked:
       'My shop is blossoming with color thanks to you! Look how bright the shop is with {count} bouquets arranged! You really are the best, buttercup!',
   },

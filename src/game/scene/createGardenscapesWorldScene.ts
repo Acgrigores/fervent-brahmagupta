@@ -398,11 +398,11 @@ export function createGardenscapesWorldScene(
           this.teleportPlayer(w - 140, 428);
           if (this.playerSprite) this.playerSprite.setFlipX(true);
         } else {
-          // Initial spawn on Oakvale Town Main Street
+          // Initial spawn on Honeybrook Town Main Street
           this.teleportPlayer(632, 428);
         }
       } else if (biome === 'clearing') {
-        // Entering Central Farm from Town or a biome:
+        // Entering Bayer Farm from Town or a biome:
         if (previousRoom === 'town') {
           // Entered from Town on the West -> spawn near the town road entrance
           this.teleportPlayer(130, 210);
@@ -431,7 +431,7 @@ export function createGardenscapesWorldScene(
           this.teleportPlayer(w / 2, 420);
         }
       } else {
-        // Entering a specific Biome from Central Farm:
+        // Entering a specific Biome from Bayer Farm:
         if (biome === 'lake') {
           // Exited Farm on Left -> enter Lake on RIGHT edge close to entrance at x = w - 70
           this.teleportPlayer(w - 70, 375);
@@ -911,7 +911,7 @@ export function createGardenscapesWorldScene(
   }
 
   // ===============================================================
-  // 🏘️ CUTE URBAN TOWN: OAKVALE (1400x750 SCREEN-WIDE)
+  // 🏘️ CUTE URBAN TOWN: HONEYBROOK (1400x750 SCREEN-WIDE)
   // ===============================================================
   private buildCuteUrbanTownRoom() {
     const w = this.canvasW;
@@ -932,7 +932,7 @@ export function createGardenscapesWorldScene(
       new Phaser.Geom.Rectangle(136, 368, 132, 128),
       // Single Smooth Horizontal Main Street running from beneath the Fountain East to the Farm
       new Phaser.Geom.Rectangle(200, 396, w - 140, 72),
-      // Short Path South to the Oakvale Town Pool
+      // Short Path South to the Honeybrook Town Pool
       new Phaser.Geom.Rectangle(1096, 468, 56, 136),
     ];
     this.walkablePolygons = [...this.pathPolygons];
@@ -1229,7 +1229,7 @@ export function createGardenscapesWorldScene(
       this.worldContainer.add(npcBldg);
     });
 
-    // 7b. OAKVALE TOWN SWIMMING POOL (South-East Park) & RETIRED FARMER
+    // 7b. HONEYBROOK TOWN SWIMMING POOL (South-East Park) & RETIRED FARMER
     const poolX = 1200;
     const poolY = 580;
 
@@ -1365,7 +1365,7 @@ export function createGardenscapesWorldScene(
       this.worldContainer.add([nLamp, sLamp]);
     });
 
-    // 9. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to the Central Farm
+    // 9. Eastern Road Edge: Generated Wooden Arrow Sign Pointing to Bayer Farm
     const triggerFarm = () => {
       sounds.playClick();
       bridge.stateRef.current.setCurrentBiome('clearing');
@@ -1430,7 +1430,7 @@ export function createGardenscapesWorldScene(
       new Phaser.Geom.Rectangle(w / 2 - 70, 350, 140, 140),
       // Core Horizontal Farm Avenue (connects West Town Connector to Central Plaza & East Desert/Grasslands junction)
       new Phaser.Geom.Rectangle(160, 390, w - 300, 60),
-      // West Town Road leading offscreen West to Oakvale Town + Connector down to Main Farm Avenue
+      // West Town Road leading offscreen West to Honeybrook Town + Connector down to Main Farm Avenue
       new Phaser.Geom.Rectangle(-60, 180, 280, 60),
       new Phaser.Geom.Rectangle(160, 180, 60, 270),
     ];
@@ -1977,7 +1977,7 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.'
+            '🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.'
           );
         }
       }, { parentContainer: container, glowRadius: 110 });
@@ -2002,7 +2002,7 @@ export function createGardenscapesWorldScene(
             this.spawnFloatingBubble(
               x,
               y - 55,
-              '🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.'
+              '🕳️ Empty plot! Buy seeds at Honeybrook Farm Supply, or ask the retired Farmer by the town pool.'
             );
           }
         },
@@ -2100,7 +2100,7 @@ export function createGardenscapesWorldScene(
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🥀 Won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about this crop.'
+          '🥀 Won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about this crop.'
         );
       }
     }, { parentContainer: container, glowRadius: 130 });
@@ -2146,7 +2146,7 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🥀 Won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about this crop.'
+            '🥀 Won\'t grow! Click the retired Farmer at the Honeybrook Town pool to ask about this crop.'
           );
         }
       },
@@ -2186,11 +2186,11 @@ export function createGardenscapesWorldScene(
     if (isUnlocked('reefs')) this.createReefsAnemonePortal(w / 2, 705);
   }
 
-  // 0. 🏘️ TOWN ROAD PORTAL (Paved cobblestone street path + wooden arrow sign leading to Oakvale)
+  // 0. 🏘️ TOWN ROAD PORTAL (Paved cobblestone street path + wooden arrow sign leading to Honeybrook)
   private createTownRoadPortal(x: number, y: number) {
     const container = this.add.container(x, y);
 
-    // Cobblestone path fading in from the western offscreen edge towards Oakvale Town
+    // Cobblestone path fading in from the western offscreen edge towards Honeybrook Town
     const townTile = this.add.image(-20, 0, 'path_straight');
     townTile.setScale(0.5).setCrop(352, 0, 320, 242);
     townTile.setAlpha(1.0, 0.0, 1.0, 0.0);
@@ -2234,7 +2234,7 @@ export function createGardenscapesWorldScene(
 
     this.registerHotspot({
       id: 'portal_town',
-      name: 'Visit Oakvale Town',
+      name: 'Visit Honeybrook Town',
       x: x + 40,
       y: y,
       type: 'gate',
@@ -2639,7 +2639,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 7. 🏡 FARM RETURN GATEWAY (Clear gateway back to Central Farm)
+  // 7. 🏡 FARM RETURN GATEWAY (Clear gateway back to Bayer Farm)
   private createFarmReturnPortal(x: number, y: number) {
     const container = this.add.container(x, y);
 
@@ -2707,7 +2707,7 @@ export function createGardenscapesWorldScene(
 
     this.currentHotspots.push({
       id: 'gate_clearing',
-      name: '🏡 Return to Central Farm',
+      name: '🏡 Return to Bayer Farm',
       x,
       y,
       iconSprite: 'npc_bldg_1',
@@ -2815,7 +2815,7 @@ export function createGardenscapesWorldScene(
       }
     }
 
-    // 6. Return to Central Farm Portal placed at exit edge (Rustic farm gateway)
+    // 6. Return to Bayer Farm Portal placed at exit edge (Rustic farm gateway)
     if (biome === 'lake') {
       this.createFarmReturnPortal(w - 70, 375);
     } else if (biome === 'grasslands') {
@@ -3316,7 +3316,7 @@ export function createGardenscapesWorldScene(
   // 🐣 MINIATURE BIOME EASTER EGGS (UNLOCKED AFTER ENVIRONMENT HEALED)
   // ===============================================================
 
-  // 🏡 CENTRAL FARM EASTER EGGS (Bouncy mushroom, season-changing orchard trees, fluttering butterflies)
+  // 🏡 BAYER FARM EASTER EGGS (Bouncy mushroom, season-changing orchard trees, fluttering butterflies)
   private spawnFarmEasterEggs(orchardTrees: Phaser.GameObjects.Image[]) {
     const w = this.canvasW;
 
@@ -4586,7 +4586,7 @@ export function createGardenscapesWorldScene(
             targetY - 82,
             [
               { text: 'Farmer Barnaby', color: '#86efac' },
-              { text: 'Best cookies in Oakvale! Back to the pool I go!' },
+              { text: 'Best cookies in Honeybrook! Back to the pool I go!' },
             ],
             2300
           );

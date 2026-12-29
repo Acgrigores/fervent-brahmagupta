@@ -346,7 +346,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setHasFarmerRetired(true);
     isFarmerIntroOpenRef.current = false;
     setIsFarmerIntroOpenState(false);
-    setNotification('🌾 You took over the Central Eco-Farm! The Farmer has retired to the Oakvale Town pool — visit him anytime with crop questions.');
+    setNotification('🌾 You took over Bayer Farm! The Farmer has retired to the Honeybrook Town pool — visit him anytime with crop questions.');
     setTimeout(() => setNotification(null), 6000);
   }, []);
 
@@ -1300,7 +1300,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     sounds.playFanfare();
     setTownMoney((prev) => prev - seed.cost);
     setOwnedSeeds((prev) => ({ ...prev, [biome]: true }));
-    setNotification(`🌱 Bought ${seed.name}! Visit the Central Farm and click the empty plot to plant it.`);
+    setNotification(`🌱 Bought ${seed.name}! Visit Bayer Farm and click the empty plot to plant it.`);
     setTimeout(() => setNotification(null), 4500);
     return true;
   }, [cropPlots, ownedSeeds, canCropGrow, townMoney]);
@@ -1318,7 +1318,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
     if (!cropPlots[biome]?.planted) {
       sounds.playBuzzer();
-      setNotification(`🔒 Plant ${crop.name} on the Central Farm first before applying ${upgrade.shortUpgradeName}!`);
+      setNotification(`🔒 Plant ${crop.name} on Bayer Farm first before applying ${upgrade.shortUpgradeName}!`);
       setTimeout(() => setNotification(null), 4000);
       return false;
     }
@@ -1356,7 +1356,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     if (cropPlots[biome]?.planted) return false;
     if (!ownedSeeds[biome]) {
       sounds.playBuzzer();
-      setNotification(`🛒 Buy seeds for ${FARM_CROPS[biome].name} at Oakvale Farm Supply first!`);
+      setNotification(`🛒 Buy seeds for ${FARM_CROPS[biome].name} at Honeybrook Farm Supply first!`);
       setTimeout(() => setNotification(null), 3500);
       return false;
     }
@@ -1415,7 +1415,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setIsCharacterPickerOpenState(true);
     setCurrentBiomeState('town');
     sounds.playBloom();
-    setNotification('Game progress successfully reset to beginning! Welcome to Oakvale Town.');
+    setNotification('Game progress successfully reset to beginning! Welcome to Honeybrook Town.');
     setTimeout(() => setNotification(null), 4000);
   };
 

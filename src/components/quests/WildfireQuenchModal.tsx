@@ -52,7 +52,7 @@ export default function WildfireQuenchModal() {
                 YOUR OWN CLIMATE INITIATIVE
               </h3>
               <p className="text-[10px] text-[#fde68a]/80 mt-0.5">
-                Central Farm • Design Your Own Initiative & Action Plan
+                Bayer Farm • Design Your Own Initiative & Action Plan
               </p>
             </div>
           </div>
@@ -148,7 +148,7 @@ export default function WildfireQuenchModal() {
           {completed && !submitted && (
             <div className="p-3 bg-[#dcfce7] border-2 border-[#16a34a] flex items-center gap-2 text-[#14532d] text-[11px] font-bold">
               <Sparkles className="w-4 h-4 text-[#16a34a]" />
-              <span>Central Farm Grass is flourishing! You can submit a new initiative anytime.</span>
+              <span>Bayer Farm Grass is flourishing! You can submit a new initiative anytime.</span>
             </div>
           )}
         </div>

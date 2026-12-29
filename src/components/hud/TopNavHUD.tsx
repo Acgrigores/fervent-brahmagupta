@@ -127,10 +127,10 @@ export default function TopNavHUD() {
             </div>
           )}
 
-          {/* Oakvale Town Cash & Food Supply */}
+          {/* Honeybrook Town Cash & Food Supply */}
           <div
             className="flex items-center gap-1.5 px-2.5 py-1 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[10px] font-bold shadow-inner"
-            title="Oakvale Town Cash & Town Food Supply Level"
+            title="Honeybrook Town Cash & Town Food Supply Level"
           >
             <div className="flex items-center gap-0.5">
               <DollarSign className="w-3.5 h-3.5 text-[#fde68a]" />
@@ -403,7 +403,7 @@ export default function TopNavHUD() {
                   <FlaskConical className="w-3.5 h-3.5 text-emerald-700" />
                   <span>TEST HARVEST TOOLS:</span>
                 </div>
-                <p className="text-[8px] text-emerald-800">Harvest crops instantly for testing Oakvale town shops:</p>
+                <p className="text-[8px] text-emerald-800">Harvest crops instantly for testing Honeybrook town shops:</p>
                 <div className="grid grid-cols-3 gap-1">
                   <button type="button" onClick={() => testHarvestCrop('corn')} className="pixel-btn py-1 text-[8.5px]">🌽 +1 Corn</button>
                   <button type="button" onClick={() => testHarvestCrop('coffee_beans')} className="pixel-btn py-1 text-[8.5px]">☕ +1 Coffee</button>
