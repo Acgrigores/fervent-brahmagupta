@@ -240,6 +240,8 @@ export function findPath(
 ): { x: number; y: number }[] {
   const sampleStep = Math.max(0.5, Math.min(4, tileSize * 0.4));
 
+  const cellMargin = Math.min(2, tileSize * 0.15);
+
   // 1. Direct Line-of-Sight check (fastest path: ~0ms)
   if (
     hasDirectLineOfSight(
@@ -248,7 +250,7 @@ export function findPath(
       startY,
       targetX,
       targetY,
-      0,
+      cellMargin,
       obstacles,
       obstacleMargin,
       sampleStep
@@ -269,8 +271,6 @@ export function findPath(
 
   const startCell = toCell(startX, startY);
   const targetCell = toCell(targetX, targetY);
-
-  const cellMargin = Math.min(2, tileSize * 0.15);
   const isCellWalkable = (c: number, r: number): boolean => {
     const cx = c * tileSize + tileSize / 2;
     const cy = r * tileSize + tileSize / 2;
@@ -449,6 +449,24 @@ export function findPath(
   }
   cellPoints.reverse();
 
+  // Drop start/end cell centers if they sit behind start or past target to prevent initial backtracking
+  if (cellPoints.length >= 2) {
+    const c0 = cellPoints[0];
+    const c1 = cellPoints[1];
+    const dotStart = (c0.x - startX) * (c1.x - startX) + (c0.y - startY) * (c1.y - startY);
+    if (dotStart <= 0) {
+      cellPoints.shift();
+    }
+  }
+  if (cellPoints.length >= 2) {
+    const cLast = cellPoints[cellPoints.length - 1];
+    const cPrev = cellPoints[cellPoints.length - 2];
+    const dotEnd = (cLast.x - targetX) * (cPrev.x - targetX) + (cLast.y - targetY) * (cPrev.y - targetY);
+    if (dotEnd <= 0) {
+      cellPoints.pop();
+    }
+  }
+
   const rawPoints: { x: number; y: number }[] = [
     { x: startX, y: startY },
     ...cellPoints,
@@ -469,7 +487,7 @@ export function findPath(
           rawPoints[currentIndex].y,
           rawPoints[k].x,
           rawPoints[k].y,
-          cellMargin * 0.5,
+          cellMargin,
           obstacles,
           obstacleMargin,
           sampleStep

@@ -534,7 +534,7 @@ class SoundEngine {
     osc.stop(t + 0.45);
   }
 
-  // 🫧 Bubble pop sound for Nemo in reef
+  // 🫧 Bubble pop sound for water & fish
   public playBubble() {
     if (!this.enabled) return;
     this.initCtx();

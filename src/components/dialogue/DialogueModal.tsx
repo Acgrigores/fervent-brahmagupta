@@ -10,7 +10,7 @@ import NanukKnockoutGame from '@/components/minigames/NanukKnockoutGame';
 import CoraliaReefGame from '@/components/minigames/CoraliaReefGame';
 import PakuLaddersGame from '@/components/minigames/PakuLaddersGame';
 import { sounds } from '@/utils/soundEffects';
-import { X, Send, Sparkles, Coins, ArrowRight, ShieldCheck } from 'lucide-react';
+import { X, Send, Sparkles, Coins, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
 
 interface ChatMessage {
   id: string;
@@ -222,7 +222,7 @@ export default function DialogueModal() {
 
           {isLoading && (
             <div className="flex items-center gap-2 text-[9px] text-[#78350f] italic">
-              <span className="animate-spin text-[#15803d]">🌀</span>
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#15803d]" />
               <span>{animal.name} is thinking...</span>
             </div>
           )}

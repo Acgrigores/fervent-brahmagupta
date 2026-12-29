@@ -109,8 +109,9 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
 
   // Miniature Biome Easter Egg Sprites
   scene.load.image('mushroom', '/assets/sprites/mushroom.png');
-  scene.load.image('nemo', '/assets/sprites/nemo.png');
-  scene.load.image('marlin', '/assets/sprites/marlin.png');
+  scene.load.image('pip', '/assets/sprites/pip.png');
+  scene.load.image('koa', '/assets/sprites/koa.png');
+  scene.load.image('fish', '/assets/sprites/fish.png');
   scene.load.image('cactus', '/assets/sprites/cactus.png');
   scene.load.image('cactus_trunk', '/assets/sprites/cactus_trunk.png');
   scene.load.image('cactus_arm', '/assets/sprites/cactus_arm.png');

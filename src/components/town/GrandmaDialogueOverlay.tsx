@@ -106,7 +106,6 @@ export default function GrandmaDialogueOverlay({
             }}
             className="mt-5 px-4 py-1.5 rounded-full bg-[#fef08a] hover:bg-[#fde047] text-[#451a03] border-2 border-[#5c2c16] shadow-[0_3px_0_#5c2c16] active:translate-y-0.5 text-[10px] font-bold flex items-center gap-1.5 animate-bounce cursor-pointer"
           >
-            <span>🍪</span>
             <span>Take Cookie (+$15)</span>
           </button>
         )}

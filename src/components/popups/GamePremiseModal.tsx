@@ -71,7 +71,6 @@ export default function GamePremiseModal() {
           {/* Narrative Hero Banner */}
           <div className="p-3.5 pixel-card bg-gradient-to-br from-[#fef3c7] via-[#fffbeb] to-[#fef08a] border-2 border-[#b45309] shadow-sm">
             <div className="flex items-start gap-3">
-              <span className="text-2xl flex-shrink-0">🌾</span>
               <div>
                 <h3 className="font-pixel-heading text-[10.5px] text-[#92400e] mb-1">
                   THE PREMISE: A DYING FARM, A BROKEN PLANET
@@ -232,7 +231,7 @@ export default function GamePremiseModal() {
         <div className="p-3 sm:p-4 border-t-4 border-[#2e1005] bg-[#5c2c16] flex flex-col sm:flex-row items-center justify-between gap-3 flex-shrink-0">
           <div className="text-[8px] text-[#fde68a]/80 text-center sm:text-left">
             <span>Re-open anytime by clicking the </span>
-            <strong className="text-[#fde68a]">❓ Guide</strong>
+            <strong className="text-[#fde68a]">Guide</strong>
             <span> button in the top HUD.</span>
           </div>
 

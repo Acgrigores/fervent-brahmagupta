@@ -19,6 +19,18 @@ import {
 } from '@/types/game';
 import { FARM_CROPS } from '@/data/animals';
 
+export const CROP_SELL_PRICES: Record<CropInventoryKey, number> = {
+  wheat: 15,
+  corn: 16,
+  apple: 17,
+  coffee_beans: 18,
+  rice: 19,
+  sunflower: 20,
+};
+
+export const COFFEE_BEAN_PRICE = CROP_SELL_PRICES.coffee_beans;
+export const COFFEE_CUP_PRICE = Math.round(COFFEE_BEAN_PRICE / 4);
+
 export const CROP_PROGRESSION_ORDER: FarmCropBiome[] = [
   'grasslands',
   'lake',
@@ -39,7 +51,7 @@ export const CROP_SEED_CATALOG: CropSeedItem[] = [
     cropKey: 'corn',
     name: 'Golden Sweet Corn Seeds',
     cost: 20,
-    icon: '🌽',
+    icon: '',
     produceIcon: '/assets/crops/produce_corn.png',
     description: 'Plant on the Lake plot to open the path to Crystal Lake.',
     precedingBiome: 'grasslands',
@@ -51,7 +63,7 @@ export const CROP_SEED_CATALOG: CropSeedItem[] = [
     cropKey: 'apple',
     name: 'Sunfire Oasis Apple Seeds',
     cost: 30,
-    icon: '🍎',
+    icon: '',
     produceIcon: '/assets/crops/produce_apple.png',
     description: 'Plant on the Desert plot to open the path to the Sunfire Savanna.',
     precedingBiome: 'lake',
@@ -63,7 +75,7 @@ export const CROP_SEED_CATALOG: CropSeedItem[] = [
     cropKey: 'coffee_beans',
     name: 'Canopy Coffee Bean Seeds',
     cost: 40,
-    icon: '☕',
+    icon: '',
     produceIcon: '/assets/crops/produce_coffee.png',
     description: 'Plant on the Forest plot to open the path to the Cloud Forest.',
     precedingBiome: 'desert',
@@ -75,7 +87,7 @@ export const CROP_SEED_CATALOG: CropSeedItem[] = [
     cropKey: 'rice',
     name: 'Coastal Tidal Rice Seeds',
     cost: 55,
-    icon: '🍚',
+    icon: '',
     produceIcon: '/assets/crops/produce_rice.png',
     description: 'Plant on the Reefs plot to open the path to the Coral Barrier.',
     precedingBiome: 'forest',
@@ -87,7 +99,7 @@ export const CROP_SEED_CATALOG: CropSeedItem[] = [
     cropKey: 'sunflower',
     name: 'Tundra Flower Seeds',
     cost: 70,
-    icon: '🌻',
+    icon: '',
     produceIcon: '/assets/crops/produce_sunflower.png',
     description: 'Plant on the Tundra plot to open the path to Glacial Permafrost.',
     precedingBiome: 'reefs',
@@ -142,15 +154,17 @@ export interface GameStateContextType {
   setIsPremiseOpen: (open: boolean) => void;
   openPremiseModal: () => void;
   closePremiseModal: () => void;
-  isNemoModalOpen: boolean;
-  setIsNemoModalOpen: (open: boolean) => void;
-  openNemoModal: () => void;
-  closeNemoModal: () => void;
-  isNemoGuidedHome: boolean;
-  guideNemoHome: (travelToReef?: boolean) => void;
-  hasInteractedWithMarlin: boolean;
-  setHasInteractedWithMarlin: (val: boolean) => void;
+  isPipModalOpen: boolean;
+  setIsPipModalOpen: (open: boolean) => void;
+  openPipModal: () => void;
+  closePipModal: () => void;
+  isPipGuidedHome: boolean;
+  guidePipHome: (travelToReef?: boolean) => void;
+  hasInteractedWithKoa: boolean;
+  setHasInteractedWithKoa: (val: boolean) => void;
   hasFarmerRetired: boolean;
+  hasCompletedFarmerIntro: boolean;
+  completeFarmerIntro: () => void;
   isFarmerIntroOpen: boolean;
   openFarmerIntroModal: () => void;
   closeFarmerIntroModal: () => void;
@@ -186,11 +200,8 @@ export interface GameStateContextType {
   sellProduceToGrocer: (cropKey: 'corn' | 'apple' | 'sunflower' | 'rice', count?: number) => boolean;
   sellToDiner: (cropKey: 'corn' | 'apple' | 'sunflower' | 'rice' | 'wheat', count?: number) => boolean;
   sellSunflowersToFlorist: (count?: number) => boolean;
-  sellCropToFarm: (cropKey: CropInventoryKey, count?: number) => boolean;
   speedBoostUntil: number | null;
-  drinkCoffee: (allowBuyWithCash?: boolean) => boolean;
-  isBarnModalOpen: boolean;
-  setIsBarnModalOpen: (open: boolean) => void;
+  drinkCoffee: () => boolean;
   isInventoryOpen: boolean;
   setIsInventoryOpen: (open: boolean) => void;
   activeTownBuilding: TownBuildingId | null;
