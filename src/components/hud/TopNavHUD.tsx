@@ -119,7 +119,7 @@ export default function TopNavHUD() {
         {/* Portrait-Only Row 1 Cash & Food Summary */}
         <div
           className="hidden portrait:flex items-center gap-1 px-1.5 py-0.5 bg-[#2e1005] border border-[#fde68a] text-[#86efac] text-[8.5px] font-bold shadow-inner flex-shrink-0"
-          title="Oakvale Town Cash & Town Food Supply Level"
+          title="Honeybrook Town Cash & Town Food Supply Level"
         >
           <div className="flex items-center gap-0.5">
             <DollarSign className="w-3 h-3 text-[#fde68a]" />
