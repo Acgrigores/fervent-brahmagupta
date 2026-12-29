@@ -294,7 +294,7 @@ export default function TopNavHUD() {
                 onClick={() => testHarvestCrop('wheat')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
-                <span className="font-bold flex items-center gap-1">🌾 Wheat</span>
+                <span className="font-bold flex items-center gap-1">Wheat</span>
                 <span className="text-[8.5px] text-stone-600 mt-1">For Bakery & Diner</span>
               </button>
 
@@ -302,7 +302,7 @@ export default function TopNavHUD() {
                 onClick={() => testHarvestCrop('corn')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
-                <span className="font-bold flex items-center gap-1">🌽 Corn</span>
+                <span className="font-bold flex items-center gap-1">Corn</span>
                 <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
               </button>
 
@@ -310,7 +310,7 @@ export default function TopNavHUD() {
                 onClick={() => testHarvestCrop('apple')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
-                <span className="font-bold flex items-center gap-1">🍎 Apples</span>
+                <span className="font-bold flex items-center gap-1">Apples</span>
                 <span className="text-[8.5px] text-stone-600 mt-1">For Grocer & Diner</span>
               </button>
 
@@ -318,7 +318,7 @@ export default function TopNavHUD() {
                 onClick={() => testHarvestCrop('coffee_beans')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
-                <span className="font-bold flex items-center gap-1">☕ Coffee Beans</span>
+                <span className="font-bold flex items-center gap-1">Coffee Beans</span>
                 <span className="text-[8.5px] text-stone-600 mt-1">Cafe & 2x Speed</span>
               </button>
 
@@ -326,7 +326,7 @@ export default function TopNavHUD() {
                 onClick={() => testHarvestCrop('sunflower')}
                 className="pixel-btn p-2 text-left flex flex-col justify-between text-[10px] bg-amber-50 hover:bg-amber-100"
               >
-                <span className="font-bold flex items-center gap-1">🌻 Flowers</span>
+                <span className="font-bold flex items-center gap-1">Flowers</span>
                 <span className="text-[8.5px] text-stone-600 mt-1">For Florist & Diner</span>
               </button>
             </div>
@@ -337,7 +337,7 @@ export default function TopNavHUD() {
                 onClick={testHarvestAllCrops}
                 className="pixel-btn flex-1 py-2 text-[10.5px] font-bold text-amber-950 bg-[#fde68a] flex items-center justify-center gap-1.5"
               >
-                <span>✨ HARVEST 1 OF EVERY CROP (+5)</span>
+                <span>HARVEST 1 OF EVERY CROP (+5)</span>
               </button>
               <button
                 onClick={() => {
@@ -355,7 +355,7 @@ export default function TopNavHUD() {
             <div className="mt-3 p-2 bg-[#f5ebe0] border border-[#7f5539] text-[9.5px]">
               <span className="font-bold text-[#5c2c16]">Your Current Inventory: </span>
               <span>
-                🌾 {cropInventory.wheat} Wheat • ☕ {cropInventory.coffee_beans} Coffee • 🌽 {cropInventory.corn} Corn • 🍎 {cropInventory.apple} Apple • 🌻 {cropInventory.sunflower} Sunflower • 🍚 {cropInventory.rice} Rice • 💵 ${townMoney} Cash
+                {cropInventory.wheat} Wheat • {cropInventory.coffee_beans} Coffee • {cropInventory.corn} Corn • {cropInventory.apple} Apple • {cropInventory.sunflower} Sunflower • {cropInventory.rice} Rice • ${townMoney} Cash
               </span>
             </div>
           </div>
@@ -405,19 +405,19 @@ export default function TopNavHUD() {
                 </div>
                 <p className="text-[8px] text-emerald-800">Harvest crops instantly for testing Oakvale town shops:</p>
                 <div className="grid grid-cols-3 gap-1">
-                  <button type="button" onClick={() => testHarvestCrop('corn')} className="pixel-btn py-1 text-[8.5px]">🌽 +1 Corn</button>
-                  <button type="button" onClick={() => testHarvestCrop('coffee_beans')} className="pixel-btn py-1 text-[8.5px]">☕ +1 Coffee</button>
-                  <button type="button" onClick={() => testHarvestCrop('wheat')} className="pixel-btn py-1 text-[8.5px]">🌾 +1 Wheat</button>
-                  <button type="button" onClick={() => testHarvestCrop('sunflower')} className="pixel-btn py-1 text-[8.5px]">🌻 +1 Sunflwr</button>
-                  <button type="button" onClick={() => testHarvestCrop('apple')} className="pixel-btn py-1 text-[8.5px]">🍎 +1 Apple</button>
-                  <button type="button" onClick={() => testHarvestCrop('rice')} className="pixel-btn py-1 text-[8.5px]">🍚 +1 Rice</button>
+                  <button type="button" onClick={() => testHarvestCrop('corn')} className="pixel-btn py-1 text-[8.5px]">+1 Corn</button>
+                  <button type="button" onClick={() => testHarvestCrop('coffee_beans')} className="pixel-btn py-1 text-[8.5px]">+1 Coffee</button>
+                  <button type="button" onClick={() => testHarvestCrop('wheat')} className="pixel-btn py-1 text-[8.5px]">+1 Wheat</button>
+                  <button type="button" onClick={() => testHarvestCrop('sunflower')} className="pixel-btn py-1 text-[8.5px]">+1 Sunflwr</button>
+                  <button type="button" onClick={() => testHarvestCrop('apple')} className="pixel-btn py-1 text-[8.5px]">+1 Apple</button>
+                  <button type="button" onClick={() => testHarvestCrop('rice')} className="pixel-btn py-1 text-[8.5px]">+1 Rice</button>
                 </div>
                 <button
                   type="button"
                   onClick={testHarvestAllCrops}
                   className="w-full pixel-btn py-1 text-[9px] font-bold text-emerald-950 bg-emerald-200 mt-1"
                 >
-                  ✨ HARVEST 1 OF EVERY CROP (+6)
+                  HARVEST 1 OF EVERY CROP (+6)
                 </button>
               </div>
 

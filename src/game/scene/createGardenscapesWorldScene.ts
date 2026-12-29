@@ -1,5 +1,5 @@
 import type PhaserType from 'phaser';
-import { BiomeId, AnimalId, FarmCropBiome } from '@/types/game';
+import { BiomeId, AnimalId, CharacterConfig, FarmCropBiome } from '@/types/game';
 import { ANIMALS } from '@/data/animals';
 import { sounds } from '@/utils/soundEffects';
 import { Hotspot, PhaserWorldBridge } from '@/game/types';
@@ -11,6 +11,37 @@ import {
   findPath,
 } from '@/game/scene/pathfinding';
 import { preloadWorldAssets } from '@/game/scene/preloadAssets';
+import {
+  composeCharacterDataUrl,
+  createRandomCharacterConfig,
+  getCharacterConfigKey,
+} from '@/utils/characterSprite';
+
+interface TownWalkingNpcSnapshot {
+  x: number;
+  y: number;
+  flipX: boolean;
+  speed: number;
+  swayPhase: number;
+  waypoints: { x: number; y: number }[];
+  pauseUntil: number;
+}
+
+interface TownWalkingNpc {
+  index: number;
+  config: CharacterConfig;
+  container: PhaserType.GameObjects.Container;
+  sprite: PhaserType.GameObjects.Image;
+  openTexKey: string | null;
+  blinkTexKey: string | null;
+  isBlinking: boolean;
+  nextBlinkAt: number;
+  blinkEndAt: number;
+  speed: number;
+  swayPhase: number;
+  waypoints: { x: number; y: number }[];
+  pauseUntil: number;
+}
 
 export function createGardenscapesWorldScene(
   Phaser: typeof PhaserType,
@@ -51,6 +82,7 @@ export function createGardenscapesWorldScene(
   private nextStepTime: number = 0;
   private stepInterval: number = 250;
   private ignorePathClickUntil: number = 0;
+  private lastUpdatePerfTime: number = 0;
   private mushroomObj: Phaser.GameObjects.Container | null = null;
   private mushroomJumpTween: Phaser.Tweens.Tween | null = null;
   private tundraIcePatch: Phaser.Geom.Rectangle | null = null;
@@ -66,18 +98,18 @@ export function createGardenscapesWorldScene(
     triggered: boolean;
     readyAt: number;
   } | null = null;
-  private nemoObj: {
+  private lakeFishObj: {
     container: Phaser.GameObjects.Container;
+    rippleContainer: Phaser.GameObjects.Container;
     sprite: Phaser.GameObjects.Image;
     baseX: number;
     baseY: number;
     isSpinning: boolean;
   } | null = null;
-  private nextNemoBubbleTime: number = 0;
+  private nextFishBubbleTime: number = 0;
   private currentSpeechBubble: Phaser.GameObjects.Container | null = null;
   private speechBubbleFollowTarget: { x: number; y: number } | null = null;
   private speechBubbleFollowOffsetY: number = -60;
-  private marlinHoverPrompt: Phaser.GameObjects.Container | null = null;
   private interactiveForestTrees: {
     container: Phaser.GameObjects.Container | Phaser.GameObjects.Image;
     sprite: Phaser.GameObjects.Image;
@@ -91,9 +123,17 @@ export function createGardenscapesWorldScene(
   private retiredFarmerFloatTweens: Phaser.Tweens.Tween[] = [];
   private grandmaPersonSprite: Phaser.GameObjects.Image | null = null;
   private grandmaBubble: Phaser.GameObjects.Container | null = null;
-  private retiredFarmerHome: { x: number; y: number } = { x: 1098, y: 614 };
-  private grandmaPorchPos: { x: number; y: number } = { x: 1126, y: 355 };
+  private retiredFarmerHome: { x: number; y: number } = { x: 1240, y: 604 };
+  private grandmaPorchPos: { x: number; y: number } = { x: 1176, y: 355 };
   private isFarmerVisitingGrandma: boolean = false;
+  private townNpcRoster: CharacterConfig[] = [];
+  private activeTownNpcs: TownWalkingNpc[] = [];
+  private npcTextureLoadPromises: Map<
+    string,
+    Promise<{ openKey: string; blinkKey: string } | null>
+  > = new Map();
+  private townOpenShopXs: number[] = [];
+  private townLitHouseXs: number[] = [];
 
   constructor() {
     super({ key: 'GardenscapesWorldScene' });
@@ -190,9 +230,9 @@ export function createGardenscapesWorldScene(
     this.buildRoom(this.currentRoomId);
     sounds.setBiome(this.currentRoomId);
 
-    // START ZOOMED IN ON MAP & FOLLOW USER AS THEY MOVE IN TIME
+    // START ZOOMED IN ON MAP & FOLLOW USER AT CONSTANT 1:1 SPEED (no lerp ramp-up delay)
     this.applyZoom(this.defaultZoom);
-    this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
+    this.cameras.main.startFollow(this.player, false, 1, 1);
     this.cameras.main.centerOn(this.player.x, this.player.y);
   }
 
@@ -327,7 +367,7 @@ export function createGardenscapesWorldScene(
     if (this.isMovementBlockedByPopup()) return;
 
     const target = this.getClosestPointOnWalkablePath(targetX, targetY);
-    const playerStart = this.isPointOnWalkablePath(this.player.x, this.player.y, 0)
+    const playerStart = this.isPointOnWalkablePath(this.player.x, this.player.y, 4)
       ? { x: this.player.x, y: this.player.y }
       : this.getClosestPointOnWalkablePath(this.player.x, this.player.y);
 
@@ -461,9 +501,9 @@ export function createGardenscapesWorldScene(
         }
       }
 
-      // Center camera immediately over player at new spawn and follow
+      // Center camera immediately over player at new spawn and follow at constant 1:1 speed
       this.cameras.main.centerOn(this.player.x, this.player.y);
-      this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
+      this.cameras.main.startFollow(this.player, false, 1, 1);
 
       this.cameras.main.fadeIn(150, 0, 0, 0);
       this.time.delayedCall(200, () => {
@@ -527,6 +567,22 @@ export function createGardenscapesWorldScene(
   }
 
   private buildRoom(biome: BiomeId) {
+    const previousTownNpcSnapshots = new Map<number, TownWalkingNpcSnapshot>();
+    if (biome === 'town' && this.activeTownNpcs.length > 0) {
+      for (const npc of this.activeTownNpcs) {
+        previousTownNpcSnapshots.set(npc.index, {
+          x: npc.container.x,
+          y: npc.container.y,
+          flipX: npc.sprite.flipX,
+          speed: npc.speed,
+          swayPhase: npc.swayPhase,
+          waypoints: npc.waypoints.map((pt) => ({ x: pt.x, y: pt.y })),
+          pauseUntil: npc.pauseUntil,
+        });
+      }
+    }
+    this.clearActiveTownNpcs();
+
     this.worldContainer.removeAll(true);
     this.easterEggsContainer.removeAll(true);
     this.footprintsContainer.removeAll(true);
@@ -551,14 +607,13 @@ export function createGardenscapesWorldScene(
     this.tundraIcePatch = null;
     this.isSlidingOnIce = false;
     this.grasslandsGrassPatch = null;
-    this.nemoObj = null;
+    this.lakeFishObj = null;
     this.interactiveForestTrees = [];
     if (this.currentSpeechBubble) {
       this.currentSpeechBubble.destroy();
       this.currentSpeechBubble = null;
     }
     this.speechBubbleFollowTarget = null;
-    this.marlinHoverPrompt = null;
     this.retiringFarmerSprite = null;
     this.retiringFarmerBubble = null;
     this.retiredFarmerSprite = null;
@@ -580,7 +635,7 @@ export function createGardenscapesWorldScene(
     const isRestored = currentRestorationVal > 0 || isQuestCompleted;
 
     if (biome === 'town') {
-      this.buildCuteUrbanTownRoom();
+      this.buildCuteUrbanTownRoom(previousTownNpcSnapshots);
     } else if (biome === 'clearing') {
       this.buildMaximalistFarmRoom(isRestored);
     } else {
@@ -913,7 +968,9 @@ export function createGardenscapesWorldScene(
   // ===============================================================
   // 🏘️ CUTE URBAN TOWN: OAKVALE (1400x750 SCREEN-WIDE)
   // ===============================================================
-  private buildCuteUrbanTownRoom() {
+  private buildCuteUrbanTownRoom(
+    previousNpcSnapshots: Map<number, TownWalkingNpcSnapshot> = new Map()
+  ) {
     const w = this.canvasW;
     const h = this.canvasH;
 
@@ -1011,7 +1068,7 @@ export function createGardenscapesWorldScene(
       { x: 1015, y: 342 },
       { x: 1128, y: 342 },
       { x: 1055, y: 520 },
-      { x: 1292, y: 520 },
+      { x: 1338, y: 520 },
     ];
     bushPositions.forEach((bp) => {
       const bush = this.add.image(bp.x, bp.y, 'town_bush');
@@ -1100,17 +1157,25 @@ export function createGardenscapesWorldScene(
       sunflower: 0,
       rice: 0,
     };
+    const supply = bridge.stateRef.current.townFoodSupply;
 
-    const isShopOpen = (id: typeof shopRow[number]['id']): { open: boolean; wantedLabel?: string } => {
+    const isShopOpen = (id: typeof shopRow[number]['id']): { open: boolean } => {
       switch (id) {
         case 'bakery':
-          return { open: (inv.wheat ?? 0) >= 1, wantedLabel: '🌾 Prairie Wheat' };
+          return {
+            open: (inv.wheat ?? 0) >= 1 || (supply?.breadBaked ?? 0) >= 1,
+          };
         case 'coffee_shop':
-          return { open: (inv.coffee_beans ?? 0) >= 1, wantedLabel: '☕ Canopy Coffee Beans' };
+          return {
+            open: (inv.coffee_beans ?? 0) >= 1 || (supply?.coffeeBrewed ?? 0) >= 1,
+          };
         case 'grocer':
           return {
-            open: (inv.corn ?? 0) >= 1 || (inv.apple ?? 0) >= 1 || (inv.sunflower ?? 0) >= 1,
-            wantedLabel: '🌽 Corn, 🍎 Apples, or 🌻 Sunflowers',
+            open:
+              (inv.corn ?? 0) >= 1 ||
+              (inv.apple ?? 0) >= 1 ||
+              (inv.sunflower ?? 0) >= 1 ||
+              (supply?.groceriesStocked ?? 0) >= 1,
           };
         case 'diner':
           return {
@@ -1118,18 +1183,20 @@ export function createGardenscapesWorldScene(
               (inv.corn ?? 0) >= 1 ||
               (inv.apple ?? 0) >= 1 ||
               (inv.sunflower ?? 0) >= 1 ||
-              (inv.wheat ?? 0) >= 1,
-            wantedLabel: '🌽 Corn, 🍎 Apples, 🌻 Sunflowers, or 🌾 Wheat',
+              (inv.wheat ?? 0) >= 1 ||
+              (supply?.mealsServed ?? 0) >= 1,
           };
         case 'florist':
-          return { open: (inv.sunflower ?? 0) >= 1, wantedLabel: '🌻 Tundra Sunflowers' };
+          return {
+            open: (inv.sunflower ?? 0) >= 1 || (supply?.flowersSold ?? 0) >= 1,
+          };
         case 'farm_supply':
           return { open: true };
       }
     };
 
     shopRow.forEach((shop) => {
-      const { open, wantedLabel } = isShopOpen(shop.id);
+      const { open } = isShopOpen(shop.id);
       const textureKey = open ? `shop_${shop.id}` : `shop_${shop.id}_dark`;
       const bldg = this.add.image(shop.x, shop.y, textureKey);
       bldg.setDisplaySize(136, 136);
@@ -1139,7 +1206,7 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             shop.x,
             shop.y - 60,
-            `🔒 Closed! Bring ${wantedLabel} to sell.`
+            'This shop closed down due to lack of supplies.'
           );
           return;
         }
@@ -1179,12 +1246,14 @@ export function createGardenscapesWorldScene(
     this.worldContainer.add(grandmaHouse);
 
     // FULL PERSON: Grandma Evelyn standing right in front of her porch (stays right here when talking!)
-    const grandmaPerson = this.add.image(1126, 355, 'person_grandma');
+    const grandmaX = 1176;
+    const grandmaY = 355;
+    const grandmaPerson = this.add.image(grandmaX, grandmaY, 'person_grandma');
     grandmaPerson.setDisplaySize(38, 76).setOrigin(0.5, 1.0);
     this.grandmaPersonSprite = grandmaPerson;
     this.tweens.add({
       targets: grandmaPerson,
-      y: { from: 355, to: 352 },
+      y: { from: grandmaY, to: grandmaY - 3 },
       duration: 1300,
       yoyo: true,
       repeat: -1,
@@ -1197,14 +1266,14 @@ export function createGardenscapesWorldScene(
     this.makeClickableAndGlow(grandmaPerson, openGrandma, { glowRadius: 72 });
     this.worldContainer.add(grandmaPerson);
 
-    this.grandmaBubble = this.createIdleEllipsisBubble(1126, 355 - 82, openGrandma);
+    this.grandmaBubble = this.createIdleEllipsisBubble(grandmaX, grandmaY - 82, openGrandma);
     this.grandmaBubble.setVisible(bridge.stateRef.current.activeTownBuilding !== 'grandma');
 
     this.registerHotspot({
       id: 'town_bldg_grandma',
       name: 'Talk to Grandma Evelyn',
-      x: 1126,
-      y: 355,
+      x: grandmaX,
+      y: grandmaY,
       iconSprite: 'person_grandma',
       type: 'town_building',
       buildingId: 'grandma',
@@ -1230,7 +1299,7 @@ export function createGardenscapesWorldScene(
     });
 
     // 7b. OAKVALE TOWN SWIMMING POOL (South-East Park) & RETIRED FARMER
-    const poolX = 1200;
+    const poolX = 1246;
     const poolY = 580;
 
     const poolSprite = this.add.image(poolX, poolY, 'town_pool');
@@ -1286,7 +1355,7 @@ export function createGardenscapesWorldScene(
     });
     this.roomTimers.push(poolRippleTimer);
 
-    this.grandmaPorchPos = { x: 1126, y: 355 };
+    this.grandmaPorchPos = { x: grandmaX, y: grandmaY };
     if (bridge.stateRef.current.hasFarmerRetired) {
       const retiredFarmerX = poolX - 6;
       const retiredFarmerY = poolY + 24;
@@ -1338,7 +1407,7 @@ export function createGardenscapesWorldScene(
       { x: 1315, y: 145 },
       // South-East Park Grove (framing the Town Pool)
       { x: 1058, y: 635 },
-      { x: 1308, y: 615 },
+      { x: 1354, y: 615 },
     ];
     treePositions.forEach((pos, idx) => {
       const treeKey = idx % 3 === 1 || idx % 5 === 2 ? 'trees_blossom' : 'trees';
@@ -1406,6 +1475,445 @@ export function createGardenscapesWorldScene(
       type: 'gate',
       targetBiome: 'clearing',
     });
+
+    // 10. Randomly-Generated Walking Town NPCs as Oakvale Becomes Populated
+    const openFoodShopsCount = (
+      ['bakery', 'coffee_shop', 'grocer', 'diner', 'florist'] as const
+    ).filter((id) => isShopOpen(id).open).length;
+    const stockedShopsCount = [
+      (supply?.breadBaked ?? 0) > 0,
+      (supply?.coffeeBrewed ?? 0) > 0,
+      (supply?.groceriesStocked ?? 0) > 0,
+      (supply?.mealsServed ?? 0) > 0,
+      (supply?.flowersSold ?? 0) > 0,
+    ].filter(Boolean).length;
+
+    this.townOpenShopXs = shopRow
+      .filter((s) => isShopOpen(s.id).open)
+      .map((s) => s.x);
+    this.townLitHouseXs = npcXs.filter((_, idx) => idx < returnedCropsCount);
+
+    const fromCrops = returnedCropsCount > 0 ? returnedCropsCount + 1 : 0;
+    const fromShops =
+      stockedShopsCount > 0 ? stockedShopsCount : openFoodShopsCount > 0 ? 1 : 0;
+    const targetNpcCount = Math.min(10, fromCrops + fromShops);
+
+    this.spawnTownWalkingNpcs(targetNpcCount, previousNpcSnapshots);
+  }
+
+  private clearActiveTownNpcs() {
+    for (const npc of this.activeTownNpcs) {
+      if (npc.container && npc.container.scene) {
+        npc.container.destroy();
+      }
+    }
+    this.activeTownNpcs = [];
+  }
+
+  private getTownNpcWalkablePolys(): WalkableRect[] {
+    const maxMainStreetRight = Math.max(1180, this.canvasW - 155);
+    return [
+      // Fountain Cul-de-Sac plaza
+      { x: 142, y: 374, width: 124, height: 116 },
+      // Horizontal Main Street (kept safely west of the Farm exit trigger)
+      { x: 200, y: 402, width: maxMainStreetRight - 200, height: 60 },
+      // South walkway down to the Oakvale Town Pool (overlaps Main Street for A* turns)
+      { x: 1102, y: 430, width: 44, height: 166 },
+    ];
+  }
+
+  private getTownNpcObstacles(): WalkableRect[] {
+    // Stone fountain water basin in the center of the West cul-de-sac
+    return [{ x: 168, y: 404, width: 60, height: 46 }];
+  }
+
+  private loadNpcCharacterTextures(
+    config: CharacterConfig
+  ): Promise<{ openKey: string; blinkKey: string } | null> {
+    const cfgId = getCharacterConfigKey(config).replace(/[^a-z0-9_]/gi, '');
+    const openKey = `npc_char_open_${cfgId}`;
+    const blinkKey = `npc_char_blink_${cfgId}`;
+
+    if (this.textures.exists(openKey) && this.textures.exists(blinkKey)) {
+      return Promise.resolve({ openKey, blinkKey });
+    }
+
+    const existing = this.npcTextureLoadPromises.get(cfgId);
+    if (existing) return existing;
+
+    const loadImg = (src: string) =>
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+
+    const promise = Promise.all([
+      composeCharacterDataUrl(config, { cropToBounds: true, eyesOpen: true }),
+      composeCharacterDataUrl(config, { cropToBounds: true, eyesOpen: false }),
+    ])
+      .then(async ([openUrl, blinkUrl]) => {
+        if (!openUrl || !blinkUrl) return null;
+        const [openImg, blinkImg] = await Promise.all([
+          loadImg(openUrl),
+          loadImg(blinkUrl),
+        ]);
+        if (!this.scene || !this.textures) return null;
+        if (!this.textures.exists(openKey)) {
+          this.textures.addImage(openKey, openImg);
+        }
+        if (!this.textures.exists(blinkKey)) {
+          this.textures.addImage(blinkKey, blinkImg);
+        }
+        return { openKey, blinkKey };
+      })
+      .catch((err) => {
+        console.warn('Could not compose town NPC sprite:', err);
+        this.npcTextureLoadPromises.delete(cfgId);
+        return null;
+      });
+
+    this.npcTextureLoadPromises.set(cfgId, promise);
+    return promise;
+  }
+
+  private pickNextTownNpcDestination(
+    fromX: number,
+    fromY: number
+  ): { x: number; y: number } {
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+    const maxMainStreetRight = Math.max(1180, this.canvasW - 165);
+
+    const candidates: { x: number; y: number }[] = [];
+
+    // Open shopfronts along North side of Main Street + Grandma's porch
+    for (const sx of this.townOpenShopXs) {
+      candidates.push({
+        x: sx + Phaser.Math.Between(-24, 24),
+        y: Phaser.Math.Between(406, 418),
+      });
+    }
+    candidates.push({
+      x: 1140 + Phaser.Math.Between(-24, 24),
+      y: Phaser.Math.Between(406, 420),
+    });
+
+    // Lit residential houses along South side of Main Street
+    for (const hx of this.townLitHouseXs) {
+      candidates.push({
+        x: hx + Phaser.Math.Between(-26, 26),
+        y: Phaser.Math.Between(446, 458),
+      });
+    }
+
+    // Fountain cul-de-sac perimeter spots (around the basin)
+    candidates.push(
+      { x: Phaser.Math.Between(238, 262), y: Phaser.Math.Between(388, 472) },
+      { x: Phaser.Math.Between(170, 226), y: Phaser.Math.Between(378, 396) },
+      { x: Phaser.Math.Between(170, 226), y: Phaser.Math.Between(458, 482) },
+      { x: Phaser.Math.Between(148, 160), y: Phaser.Math.Between(404, 454) }
+    );
+
+    // Town pool walkway
+    candidates.push({
+      x: Phaser.Math.Between(1108, 1138),
+      y: Phaser.Math.Between(500, 586),
+    });
+
+    // Several general Main Street promenade points for lively east-west strolling
+    for (let i = 0; i < 4; i++) {
+      candidates.push({
+        x: Phaser.Math.Between(255, maxMainStreetRight),
+        y: Phaser.Math.Between(408, 456),
+      });
+    }
+
+    // Shuffle and pick a destination comfortably far away so NPCs take real walks
+    const shuffled = Phaser.Utils.Array.Shuffle([...candidates]);
+    for (const raw of shuffled) {
+      const snapped = getClosestPointOnWalkablePath(
+        polys,
+        raw.x,
+        raw.y,
+        obstacles,
+        4,
+        3
+      );
+      if (Phaser.Math.Distance.Between(fromX, fromY, snapped.x, snapped.y) >= 120) {
+        return snapped;
+      }
+    }
+
+    const fallback = shuffled[0] ?? { x: 640, y: 430 };
+    return getClosestPointOnWalkablePath(
+      polys,
+      fallback.x,
+      fallback.y,
+      obstacles,
+      4,
+      3
+    );
+  }
+
+  private assignTownNpcRoute(npc: TownWalkingNpc) {
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+    const startX = npc.container.x;
+    const startY = npc.container.y;
+    const dest = this.pickNextTownNpcDestination(startX, startY);
+
+    const route = findPath(
+      polys,
+      this.canvasW,
+      this.canvasH,
+      this.TILE_SIZE,
+      startX,
+      startY,
+      dest.x,
+      dest.y,
+      obstacles,
+      2
+    );
+
+    if (
+      route.length > 0 &&
+      Phaser.Math.Distance.Between(startX, startY, route[0].x, route[0].y) < 2
+    ) {
+      route.shift();
+    }
+
+    npc.waypoints = route;
+  }
+
+  private spawnTownWalkingNpcs(
+    targetCount: number,
+    previousSnapshots: Map<number, TownWalkingNpcSnapshot>
+  ) {
+    if (targetCount <= 0) {
+      // Reset roster if town is completely unpopulated (e.g. new game / game reset)
+      this.townNpcRoster = [];
+      return;
+    }
+
+    const playerConfig = bridge.stateRef.current.characterConfig;
+    while (this.townNpcRoster.length < targetCount) {
+      const exclude = playerConfig
+        ? [playerConfig, ...this.townNpcRoster]
+        : [...this.townNpcRoster];
+      this.townNpcRoster.push(createRandomCharacterConfig(exclude));
+    }
+
+    if (!this.textures.exists('player_placeholder')) {
+      const canvasTex = this.textures.createCanvas('player_placeholder', 1, 1);
+      canvasTex?.refresh();
+    }
+
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+    const now = this.time ? this.time.now : 0;
+
+    // Curated spawn anchors across Oakvale so townsfolk appear well-spaced
+    const spawnAnchors: { x: number; y: number }[] = [
+      ...this.townLitHouseXs.map((hx) => ({ x: hx, y: 452 })),
+      ...this.townOpenShopXs.map((sx) => ({ x: sx, y: 412 })),
+      { x: 248, y: 428 },
+      { x: 520, y: 432 },
+      { x: 780, y: 424 },
+      { x: 1045, y: 436 },
+      { x: 1124, y: 535 },
+    ];
+
+    for (let i = 0; i < targetCount; i++) {
+      const config = this.townNpcRoster[i];
+      const snapshot = previousSnapshots.get(i);
+
+      let startX: number;
+      let startY: number;
+      if (snapshot) {
+        startX = snapshot.x;
+        startY = snapshot.y;
+      } else {
+        const anchor = spawnAnchors[i % spawnAnchors.length];
+        const jitterX = anchor.x + ((i * 37) % 36) - 18;
+        const jitterY = anchor.y + ((i * 19) % 16) - 8;
+        const snapped = getClosestPointOnWalkablePath(
+          polys,
+          jitterX,
+          jitterY,
+          obstacles,
+          4,
+          3
+        );
+        startX = snapped.x;
+        startY = snapped.y;
+      }
+
+      const container = this.add.container(startX, startY);
+      container.setDepth(42 + (startY / this.canvasH) * 10);
+
+      const shadow = this.add.ellipse(0, 0, 30, 9, 0x000000, 0.42);
+      const sprite = this.add.image(0, 0, 'player_placeholder');
+      sprite.setDisplaySize(44, 58);
+      sprite.setOrigin(0.5, 1.0);
+      sprite.setVisible(false);
+      if (snapshot) {
+        sprite.setFlipX(snapshot.flipX);
+      } else {
+        sprite.setFlipX(i % 2 === 0);
+      }
+
+      container.add([shadow, sprite]);
+
+      const npc: TownWalkingNpc = {
+        index: i,
+        config,
+        container,
+        sprite,
+        openTexKey: null,
+        blinkTexKey: null,
+        isBlinking: false,
+        nextBlinkAt: now + Phaser.Math.Between(1200, 3800),
+        blinkEndAt: 0,
+        speed: snapshot ? snapshot.speed : Phaser.Math.Between(64, 92),
+        swayPhase: snapshot ? snapshot.swayPhase : Phaser.Math.FloatBetween(0, Math.PI * 2),
+        waypoints: snapshot ? snapshot.waypoints : [],
+        pauseUntil: snapshot
+          ? snapshot.pauseUntil
+          : i % 3 === 2
+          ? now + Phaser.Math.Between(600, 1600)
+          : now,
+      };
+
+      if (!snapshot && npc.pauseUntil <= now) {
+        this.assignTownNpcRoute(npc);
+      }
+
+      this.activeTownNpcs.push(npc);
+
+      this.loadNpcCharacterTextures(config).then((keys) => {
+        if (!keys || !npc.sprite || !npc.sprite.scene || !this.textures) return;
+        npc.openTexKey = keys.openKey;
+        npc.blinkTexKey = keys.blinkKey;
+        const activeKey = npc.isBlinking ? keys.blinkKey : keys.openKey;
+        if (this.textures.exists(activeKey)) {
+          npc.sprite.setTexture(activeKey);
+          npc.sprite.setDisplaySize(44, 58);
+          npc.sprite.setOrigin(0.5, 1.0);
+          npc.sprite.setVisible(true);
+        }
+      });
+    }
+  }
+
+  private updateTownWalkingNpcs(time: number, dt: number) {
+    if (this.currentRoomId !== 'town' || this.activeTownNpcs.length === 0) return;
+
+    const polys = this.getTownNpcWalkablePolys();
+    const obstacles = this.getTownNpcObstacles();
+
+    for (const npc of this.activeTownNpcs) {
+      if (!npc.container || !npc.container.scene) continue;
+
+      // Periodic randomized eye blinking (matching main character)
+      if (npc.openTexKey && npc.blinkTexKey) {
+        if (!npc.isBlinking && time >= npc.nextBlinkAt) {
+          if (this.textures.exists(npc.blinkTexKey)) {
+            npc.isBlinking = true;
+            npc.blinkEndAt = time + 130;
+            npc.sprite.setTexture(npc.blinkTexKey);
+            npc.sprite.setDisplaySize(44, 58);
+            npc.sprite.setOrigin(0.5, 1.0);
+          } else {
+            npc.nextBlinkAt = time + 2800;
+          }
+        } else if (npc.isBlinking && time >= npc.blinkEndAt) {
+          npc.isBlinking = false;
+          npc.nextBlinkAt = time + Phaser.Math.Between(2400, 4200);
+          if (this.textures.exists(npc.openTexKey)) {
+            npc.sprite.setTexture(npc.openTexKey);
+            npc.sprite.setDisplaySize(44, 58);
+            npc.sprite.setOrigin(0.5, 1.0);
+          }
+        }
+      }
+
+      if (time < npc.pauseUntil) {
+        npc.sprite.angle = 0;
+        continue;
+      }
+
+      if (npc.waypoints.length === 0) {
+        this.assignTownNpcRoute(npc);
+        if (npc.waypoints.length === 0) {
+          npc.pauseUntil = time + Phaser.Math.Between(900, 1800);
+          npc.sprite.angle = 0;
+          continue;
+        }
+      }
+
+      let remainingStep = npc.speed * dt;
+      let curX = npc.container.x;
+      let curY = npc.container.y;
+      let moveDirX = 0;
+
+      while (remainingStep > 0 && npc.waypoints.length > 0) {
+        const target = npc.waypoints[0];
+        const dx = target.x - curX;
+        const dy = target.y - curY;
+        const dist = Math.hypot(dx, dy);
+
+        if (Math.abs(dx) > 0.05) {
+          moveDirX = dx;
+        }
+
+        if (dist <= remainingStep) {
+          curX = target.x;
+          curY = target.y;
+          remainingStep -= dist;
+          npc.waypoints.shift();
+          if (npc.waypoints.length === 0) {
+            // Reached destination: pause briefly to browse/chat/admire before strolling on
+            npc.pauseUntil = time + Phaser.Math.Between(1200, 3400);
+          }
+        } else {
+          const nx = curX + (dx / dist) * remainingStep;
+          const ny = curY + (dy / dist) * remainingStep;
+          if (isPointOnWalkablePath(polys, nx, ny, 3, obstacles, 1)) {
+            curX = nx;
+            curY = ny;
+          } else {
+            npc.waypoints = [];
+            npc.pauseUntil = time + Phaser.Math.Between(500, 1200);
+          }
+          remainingStep = 0;
+        }
+      }
+
+      const movedDist = Phaser.Math.Distance.Between(
+        npc.container.x,
+        npc.container.y,
+        curX,
+        curY
+      );
+
+      if (movedDist > 0.05) {
+        npc.container.setPosition(curX, curY);
+        npc.container.setDepth(42 + (curY / this.canvasH) * 10);
+
+        // Same facing convention as main character (flipX=true facing right, false facing left)
+        if (moveDirX > 0.05) {
+          npc.sprite.setFlipX(true);
+        } else if (moveDirX < -0.05) {
+          npc.sprite.setFlipX(false);
+        }
+
+        npc.sprite.angle = Math.sin(time * 0.012 + npc.swayPhase) * 4.2;
+      } else {
+        npc.sprite.angle = 0;
+      }
+    }
   }
 
   // ===============================================================
@@ -1519,13 +2027,9 @@ export function createGardenscapesWorldScene(
     });
     this.roomTimers.push(orchardLeafTimer);
 
-    // Barn & Silo (clickable with hover glow - opens Red Barn Crop Market)
+    // Barn & Silo (decorative farm scenery)
     const barn = this.add.image(w / 2 + 350, 120, 'barn');
     barn.setDisplaySize(150, 150);
-    this.makeClickableAndGlow(barn, () => {
-      sounds.playClick();
-      bridge.stateRef.current.setIsBarnModalOpen(true);
-    });
     this.worldContainer.add(barn);
 
     // 4. Six Dedicated Crop Fields (Displays Specific Dead, Baby, or Flourishing Image!)
@@ -1930,8 +2434,8 @@ export function createGardenscapesWorldScene(
           x,
           y - 55,
           !hasFarmerRetired
-            ? '🔒 Closed! Talk to Farmer Barnaby to take over the farm first.'
-            : '🔒 Closed! Fix the farm grass (Water Usage Pledge) before accessing Prairie Wheat.'
+            ? 'Closed! Talk to Farmer Barnaby to take over the farm first.'
+            : 'Closed! Fix the farm grass (Water Usage Pledge) before accessing Prairie Wheat.'
         );
       };
 
@@ -1977,7 +2481,7 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.'
+            'Nothing seems to be growing... ask Farmer Barnaby what to do.'
           );
         }
       }, { parentContainer: container, glowRadius: 110 });
@@ -2002,7 +2506,7 @@ export function createGardenscapesWorldScene(
             this.spawnFloatingBubble(
               x,
               y - 55,
-              '🕳️ Empty plot! Buy seeds at Oakvale Farm Supply, or ask the retired Farmer by the town pool.'
+              'Nothing seems to be growing... ask Farmer Barnaby what to do.'
             );
           }
         },
@@ -2086,21 +2590,14 @@ export function createGardenscapesWorldScene(
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🌱 Baby sprouts growing! Ask the retired Farmer in town.'
+          'Not ripe yet!'
         );
       } else if (isWheatBlockedByDeadGrass && isRestored) {
         sounds.playBuzzer();
         this.spawnFloatingBubble(
           x,
           y - 55,
-          '🌿 Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
-        );
-      } else {
-        sounds.playClick();
-        this.spawnFloatingBubble(
-          x,
-          y - 55,
-          '🥀 Won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about this crop.'
+          'Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
         );
       }
     }, { parentContainer: container, glowRadius: 130 });
@@ -2139,14 +2636,14 @@ export function createGardenscapesWorldScene(
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🌱 Baby sprouts growing! Ask the retired Farmer in town.'
+            'Not ripe yet!'
           );
-        } else {
-          sounds.playClick();
+        } else if (isWheatBlockedByDeadGrass && isRestored) {
+          sounds.playBuzzer();
           this.spawnFloatingBubble(
             x,
             y - 55,
-            '🥀 Won\'t grow! Click the retired Farmer at the Oakvale Town pool to ask about this crop.'
+            'Restore the farm grass (Water Usage Pledge) before harvesting Prairie Wheat!'
           );
         }
       },
@@ -2242,7 +2739,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 1. 🌊 LAKE DOCK (Fade-in lake water image path + wooden pier + swimming clownfish)
+  // 1. 🌊 LAKE DOCK (Fade-in lake water image path + wooden pier + swimming fish)
   private createLakeDockPortal(x: number, y: number) {
     const container = this.add.container(x, y);
 
@@ -2282,8 +2779,8 @@ export function createGardenscapesWorldScene(
     const rope = this.add.rectangle(26, -20, 12, 4, 0xfde68a);
     dockElements.push(piling, rope);
 
-    // Real clownfish image sprite swimming beside the dock
-    const fish = this.add.image(-28, 22, 'nemo');
+    // Procedural freshwater fish sprite swimming beside the dock
+    const fish = this.add.image(-28, 22, 'fish');
     fish.setDisplaySize(28, 28);
     this.tweens.add({
       targets: fish,
@@ -2339,7 +2836,7 @@ export function createGardenscapesWorldScene(
       name: 'Lake Dock',
       x,
       y,
-      iconSprite: 'nemo',
+      iconSprite: 'fish',
       type: 'gate',
       targetBiome: 'lake',
     });
@@ -2585,18 +3082,27 @@ export function createGardenscapesWorldScene(
     reefsTile.setScale(0.55).setCrop(412, 0, 200, 242).setAngle(90);
     reefsTile.setAlpha(0.0, 1.0, 0.0, 1.0);
 
-    // Real marine life sprite swimming in the translucent tidal water
-    const creature = this.add.image(16, 6, 'nemo');
-    creature.setDisplaySize(28, 28);
-    this.tweens.add({
-      targets: creature,
-      y: 0,
-      angle: 6,
-      duration: 1300,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    // Swaying procedural sea anemone cluster in the translucent tidal water
+    const anemoneCluster = this.add.container(16, 10);
+    const portalTentacleColors = [0xf472b6, 0xa855f7, 0x38bdf8, 0xec4899, 0xf472b6];
+    for (let i = -2; i <= 2; i++) {
+      const tentacle = this.add.ellipse(
+        i * 3.5,
+        Math.abs(i) * 1.2,
+        4.5,
+        15,
+        portalTentacleColors[i + 2]
+      );
+      this.tweens.add({
+        targets: tentacle,
+        angle: { from: -12, to: 12 },
+        duration: 1000 + (i + 2) * 120,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      anemoneCluster.add(tentacle);
+    }
 
     // Ascending sea bubble
     const bubble = this.add.circle(4, 12, 2.5, 0xffffff, 0.7);
@@ -2609,7 +3115,7 @@ export function createGardenscapesWorldScene(
       ease: 'Cubic.easeOut',
     });
 
-    container.add([reefsTile, creature, bubble]);
+    container.add([reefsTile, anemoneCluster, bubble]);
 
     const triggerReefs = () => {
       sounds.playClick();
@@ -2707,7 +3213,7 @@ export function createGardenscapesWorldScene(
 
     this.currentHotspots.push({
       id: 'gate_clearing',
-      name: '🏡 Return to Central Farm',
+      name: 'Return to Central Farm',
       x,
       y,
       iconSprite: 'npc_bldg_1',
@@ -2798,6 +3304,11 @@ export function createGardenscapesWorldScene(
       this.createDynamicForestEnvironment(isRestored);
     }
 
+    // Generic procedural fish swimming in the lake (spins when clicked)
+    if (biome === 'lake') {
+      this.spawnLakeFish();
+    }
+
     // 5. Miniature Biome Easter Eggs (Only unlocked after environment has been healed!)
     if (isRestored) {
       if (biome === 'forest') {
@@ -2810,8 +3321,6 @@ export function createGardenscapesWorldScene(
         this.spawnDesertEasterEggs();
       } else if (biome === 'reefs') {
         this.spawnReefEasterEggs();
-      } else if (biome === 'lake') {
-        this.spawnLakeEasterEggs();
       }
     }
 
@@ -3876,7 +4385,7 @@ export function createGardenscapesWorldScene(
         waveTween.setTimeScale(2.5);
         this.time.delayedCall(1600, () => waveTween.setTimeScale(1.0));
 
-        this.spawnFloatingBubble(pos.x, pos.y - 48, '🌵 👋 Howdy!');
+        this.spawnFloatingBubble(pos.x, pos.y - 48, 'Howdy!');
       };
 
       // Clickable & glows on hover
@@ -3887,7 +4396,7 @@ export function createGardenscapesWorldScene(
     });
   }
 
-  // 5. 🐠 REEF EASTER EGG: Marlin (and reunited Nemo) in their sea anemone
+  // 5. 🪸 REEF EASTER EGG: Swaying sea anemone on the coral seabed
   private spawnReefEasterEggs() {
     const w = this.canvasW;
 
@@ -3902,6 +4411,7 @@ export function createGardenscapesWorldScene(
     anemoneContainer.add(shadow);
 
     const tentacleColors = [0xf472b6, 0xa855f7, 0xec4899, 0x38bdf8];
+    const tentacleTweens: Phaser.Tweens.Tween[] = [];
     for (let i = -4; i <= 4; i++) {
       const tentacle = this.add.ellipse(
         i * 6,
@@ -3910,7 +4420,7 @@ export function createGardenscapesWorldScene(
         28,
         tentacleColors[(i + 4) % tentacleColors.length]
       );
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: tentacle,
         angle: { from: -14, to: 14 },
         duration: 1100 + i * 100,
@@ -3918,338 +4428,132 @@ export function createGardenscapesWorldScene(
         repeat: -1,
         ease: 'Sine.easeInOut',
       });
+      tentacleTweens.push(tween);
       anemoneContainer.add(tentacle);
     }
-    this.easterEggsContainer.add(anemoneContainer);
 
-    // Marlin (adult clownfish) container
-    const marlinContainer = this.add.container(reefX, reefY);
-    marlinContainer.setDepth(25);
-
-    const marlinSprite = this.add.image(0, 0, 'marlin');
-    marlinSprite.setDisplaySize(62, 62);
-    marlinSprite.setOrigin(0.5, 0.5);
-    marlinContainer.add(marlinSprite);
-
-    // Reunited Nemo if guided home!
-    let nemoSprite: Phaser.GameObjects.Image | null = null;
-    if (bridge.stateRef.current.isNemoGuidedHome) {
-      nemoSprite = this.add.image(-28, -14, 'nemo');
-      nemoSprite.setDisplaySize(42, 42);
-      nemoSprite.setOrigin(0.5, 0.5);
-      nemoSprite.setData('baseScale', nemoSprite.scaleX);
-      marlinContainer.add(nemoSprite);
-    }
-
-    this.easterEggsContainer.add(marlinContainer);
-
-    const reefFishData = {
-      container: marlinContainer,
-      sprite: marlinSprite,
-      nemoSprite: nemoSprite,
-      baseX: reefX,
-      baseY: reefY,
-      isSpinning: false,
-    };
-    this.nemoObj = reefFishData as any;
-
-    const onReefFishClick = (pointer: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
-      event?.stopPropagation?.();
-      pointer.event?.stopPropagation?.();
+    anemoneContainer.setSize(68, 44);
+    this.makeClickableAndGlow(anemoneContainer, (pointer: Phaser.Input.Pointer) => {
+      pointer?.event?.stopPropagation?.();
       this.ignorePathClickUntil = this.time.now + 250;
       if (bridge.stateRef.current.isAnyPopupOpen) return;
-
-      if (bridge.stateRef.current.isNemoGuidedHome) {
-        // Reunited loop-de-loop spin!
-        this.triggerNemoLoop(reefFishData as any);
-        this.showSpeechBubble(
-          marlinContainer.x,
-          marlinContainer.y - 56,
-          [
-            { text: 'Marlin: "Thank you for bringing Nemo home!"', color: '#fed7aa' },
-            { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
-          ],
-          3800,
-          marlinContainer,
-          -56
+      sounds.playBubble();
+      tentacleTweens.forEach((tw) => tw.setTimeScale(2.4));
+      this.time.delayedCall(1200, () => {
+        tentacleTweens.forEach((tw) => tw.setTimeScale(1.0));
+      });
+      for (let i = 0; i < 6; i++) {
+        this.spawnWaterBubble(
+          reefX + Phaser.Math.Between(-20, 20),
+          reefY + 35 + Phaser.Math.Between(-10, 10)
         );
-      } else {
-        // User interacts with Marlin first:
-        // "If a user interacts with Marlin first, the text should say 'I'm searching for my son, have you seen him?'"
-        sounds.playBubble();
-        bridge.stateRef.current.setHasInteractedWithMarlin(true);
-
-        this.showSpeechBubble(
-          marlinContainer.x,
-          marlinContainer.y - 56,
-          [
-            { text: 'Marlin: "I\'m searching for my son, have you seen him?"', color: '#fed7aa' },
-          ],
-          3800,
-          marlinContainer,
-          -56
-        );
-
-        // Little squish relative to Marlin's on-screen size (scale 1 would be his full image size)
-        const marlinBase = marlinSprite.scaleX;
-        this.tweens.add({
-          targets: marlinSprite,
-          scaleX: { from: marlinBase, to: marlinBase * 1.15 },
-          scaleY: { from: marlinBase, to: marlinBase * 0.9 },
-          yoyo: true,
-          duration: 250,
-        });
       }
-    };
+    }, { parentContainer: anemoneContainer, glowRadius: 72 });
 
-    marlinSprite.setInteractive({ useHandCursor: true });
-    marlinSprite.on('pointerdown', onReefFishClick);
-    if (nemoSprite) {
-      nemoSprite.setInteractive({ useHandCursor: true });
-      nemoSprite.on('pointerdown', onReefFishClick);
-    }
+    this.easterEggsContainer.add(anemoneContainer);
+  }
 
-    // Floating interaction indicator when nearby Marlin (no popup at the bottom)
-    const hoverContainer = this.add.container(reefX, reefY - 48);
-    hoverContainer.setDepth(26);
-    hoverContainer.setAlpha(0);
+  // 6. 🐟 LAKE GENERIC FISH: Procedurally generated freshwater fish that spins around when clicked
+  private spawnLakeFish() {
+    // Northeast lake water coordinates beside the pier
+    const fishX = 1140;
+    const fishY = 245;
 
-    const crispFont = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-    const hoverText = this.add.text(0, 0, '💬 Tap to interact', {
-      fontSize: '10px',
-      fontStyle: 'bold',
-      fontFamily: crispFont,
-      color: '#ffffff',
-      stroke: '#140702',
-      strokeThickness: 1.2,
-      resolution: 3,
-      shadow: { offsetX: 0.5, offsetY: 0.8, color: '#140702', blur: 0, fill: true },
-    }).setOrigin(0.5);
-
-    const padW = hoverText.width + 16;
-    const padH = hoverText.height + 8;
-    const hoverBg = this.add.rectangle(0, 0, padW, padH, 0x1c1917, 0.88)
-      .setStrokeStyle(1.2, 0xf59e0b, 0.9);
-
-    hoverContainer.add([hoverBg, hoverText]);
-    this.easterEggsContainer.add(hoverContainer);
-    this.marlinHoverPrompt = hoverContainer;
-
-    hoverBg.setInteractive({ useHandCursor: true });
-    hoverBg.on('pointerdown', (pointer: Phaser.Input.Pointer, _lx: number, _ly: number, event?: any) => {
-      event?.stopPropagation?.();
-      pointer.event?.stopPropagation?.();
-      this.ignorePathClickUntil = this.time.now + 250;
-      if (bridge.stateRef.current.isAnyPopupOpen) return;
-      this.triggerMarlinInteract();
-    });
-
+    // Layered aquatic ripples beneath the swimming fish
+    const rippleContainer = this.add.container(fishX, fishY + 18);
+    rippleContainer.setDepth(14);
+    const waterRipple1 = this.add.ellipse(0, 0, 56, 24, 0x38bdf8, 0.45);
+    const waterRipple2 = this.add.ellipse(0, 0, 38, 16, 0xbae6fd, 0.35);
     this.tweens.add({
-      targets: hoverContainer,
-      y: reefY - 52,
-      duration: 1200,
-      yoyo: true,
+      targets: waterRipple1,
+      scaleX: { from: 0.8, to: 1.35 },
+      scaleY: { from: 0.8, to: 1.35 },
+      alpha: { from: 0.5, to: 0.05 },
+      duration: 1500,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
+    this.tweens.add({
+      targets: waterRipple2,
+      scaleX: { from: 0.7, to: 1.2 },
+      scaleY: { from: 0.7, to: 1.2 },
+      alpha: { from: 0.4, to: 0.08 },
+      duration: 1200,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    rippleContainer.add([waterRipple1, waterRipple2]);
+    this.easterEggsContainer.add(rippleContainer);
+
+    const fishContainer = this.add.container(fishX, fishY);
+    fishContainer.setDepth(25);
+
+    const fishSprite = this.add.image(0, 0, 'fish');
+    fishSprite.setDisplaySize(54, 54);
+    fishSprite.setOrigin(0.5, 0.5);
+
+    fishContainer.add(fishSprite);
+    this.easterEggsContainer.add(fishContainer);
+
+    const lakeFishData = {
+      container: fishContainer,
+      rippleContainer,
+      sprite: fishSprite,
+      baseX: fishX,
+      baseY: fishY,
+      isSpinning: false,
+    };
+    this.lakeFishObj = lakeFishData;
+
+    const onFishClick = (pointer?: Phaser.Input.Pointer) => {
+      pointer?.event?.stopPropagation?.();
+      this.ignorePathClickUntil = this.time.now + 250;
+      if (bridge.stateRef.current.isAnyPopupOpen) return;
+      this.triggerFishSpin(lakeFishData);
+    };
+
+    this.makeClickableAndGlow(fishSprite, onFishClick, {
+      parentContainer: fishContainer,
+      glowRadius: 72,
+    });
   }
 
-  // 6. 🌊 LAKE EASTER EGGS: Nemo lost in freshwater pond (triggers modal)
-  // Note: Butterflies, tall grass, and trees have been removed as lake is an aquatic habitat!
-  private spawnLakeEasterEggs() {
-    // Northeast pond water coordinates: center (1140, 245) directly in deep blue water right beside the dock
-    const nemoX = 1140;
-    const nemoY = 245;
-
-    if (!bridge.stateRef.current.isNemoGuidedHome) {
-      // 1. 🐠 Nemo is lost swimming in the northeast pond water right beside the dock!
-      // Layered aquatic ripples under Nemo in the pond
-      const rippleContainer = this.add.container(nemoX, nemoY + 18);
-      rippleContainer.setDepth(14);
-      const waterRipple1 = this.add.ellipse(0, 0, 56, 24, 0x38bdf8, 0.45);
-      const waterRipple2 = this.add.ellipse(0, 0, 38, 16, 0xbae6fd, 0.35);
-      this.tweens.add({
-        targets: waterRipple1,
-        scaleX: { from: 0.8, to: 1.35 },
-        scaleY: { from: 0.8, to: 1.35 },
-        alpha: { from: 0.5, to: 0.05 },
-        duration: 1500,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
-      this.tweens.add({
-        targets: waterRipple2,
-        scaleX: { from: 0.7, to: 1.2 },
-        scaleY: { from: 0.7, to: 1.2 },
-        alpha: { from: 0.4, to: 0.08 },
-        duration: 1200,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
-      rippleContainer.add([waterRipple1, waterRipple2]);
-      this.easterEggsContainer.add(rippleContainer);
-
-      const nemoContainer = this.add.container(nemoX, nemoY);
-      nemoContainer.setDepth(25);
-
-      const nemoSprite = this.add.image(0, 0, 'nemo');
-      nemoSprite.setDisplaySize(54, 54);
-      nemoSprite.setOrigin(0.5, 0.5);
-      nemoSprite.setData('baseScale', nemoSprite.scaleX);
-
-      nemoContainer.add(nemoSprite);
-      this.easterEggsContainer.add(nemoContainer);
-
-      const onNemoInteract = (pointer?: Phaser.Input.Pointer, _lx?: number, _ly?: number, event?: any) => {
-        event?.stopPropagation?.();
-        pointer?.event?.stopPropagation?.();
-        this.ignorePathClickUntil = this.time.now + 250;
-        if (bridge.stateRef.current.isAnyPopupOpen) return;
-        sounds.playBubble();
-        this.growNemo(nemoSprite);
-
-        // If user interacts with nemo first (has NOT spoken to Marlin yet):
-        if (!bridge.stateRef.current.hasInteractedWithMarlin) {
-          // Popup and direct home button should NOT be available!
-          // There should just be text:
-          // "what's nemo doing here?" and nemo should just say "just keep swimming"
-          this.showSpeechBubble(
-            nemoContainer.x,
-            nemoContainer.y - 45,
-            [
-              { text: "What's Nemo doing here?", color: '#bae6fd' },
-              { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
-            ],
-            3800,
-            nemoContainer,
-            -45
-          );
-        } else {
-          // User has interacted with Marlin!
-          // Now the popup modal and "Direct Nemo Home to Coral Reefs" button are available:
-          bridge.stateRef.current.openNemoModal();
-        }
-      };
-
-      nemoSprite.setInteractive({ useHandCursor: true });
-      nemoSprite.on('pointerdown', onNemoInteract);
-
-      // Register nemoObj so update loop generates swimming path & bubbles in pond
-      const lakeNemoData = {
-        container: nemoContainer,
-        sprite: nemoSprite,
-        nemoSprite: null,
-        baseX: nemoX,
-        baseY: nemoY,
-        isSpinning: false,
-      };
-      this.nemoObj = lakeNemoData as any;
-    } else {
-      // Nemo has been safely guided home to Coral Reef!
-      // Serene freshwater water lily on the lake pond surface (no sign)
-      const lilyContainer = this.add.container(nemoX, nemoY);
-      lilyContainer.setDepth(15);
-      const pad = this.add.ellipse(0, 0, 48, 22, 0x15803d, 0.85);
-      const flower = this.add.circle(6, -4, 6, 0xf472b6, 0.9);
-      const petal = this.add.circle(6, -4, 3, 0xfde68a, 1.0);
-      lilyContainer.add([pad, flower, petal]);
-      this.easterEggsContainer.add(lilyContainer);
-    }
-  }
-
-  private triggerNemoLoop(nemoData: {
+  private triggerFishSpin(fishData: {
     container: Phaser.GameObjects.Container;
+    rippleContainer: Phaser.GameObjects.Container;
     sprite: Phaser.GameObjects.Image;
-    nemoSprite?: Phaser.GameObjects.Image | null;
     baseX: number;
     baseY: number;
     isSpinning: boolean;
   }) {
-    if (nemoData.isSpinning) return;
-    nemoData.isSpinning = true;
+    if (fishData.isSpinning) return;
+    fishData.isSpinning = true;
     sounds.playBubble();
 
-    // Burst bubbles
+    // Burst water bubbles around the spinning fish
     for (let i = 0; i < 7; i++) {
-      this.spawnReefBubble(
-        nemoData.container.x + Phaser.Math.Between(-18, 18),
-        nemoData.container.y + Phaser.Math.Between(-12, 12)
+      this.spawnWaterBubble(
+        fishData.container.x + Phaser.Math.Between(-18, 18),
+        fishData.container.y + Phaser.Math.Between(-12, 12)
       );
     }
 
-    // 360 loop-de-loop spin. Sizes are left alone here: these sprites are drawn smaller than
-    // their image, so forcing scale 1 used to blow them up to full image size.
-    const targets = [nemoData.sprite];
-    if (nemoData.nemoSprite) targets.push(nemoData.nemoSprite);
-    if (nemoData.nemoSprite) this.growNemo(nemoData.nemoSprite);
+    const startAngle = fishData.sprite.angle;
+    const spinDelta = fishData.sprite.flipX ? 360 : -360;
 
     this.tweens.add({
-      targets,
-      angle: 360,
+      targets: fishData.sprite,
+      angle: { from: startAngle, to: startAngle + spinDelta },
       duration: 650,
       ease: 'Cubic.easeInOut',
       onComplete: () => {
-        nemoData.sprite.angle = 0;
-        if (nemoData.nemoSprite) nemoData.nemoSprite.angle = 0;
-        nemoData.isSpinning = false;
+        fishData.sprite.angle = 0;
+        fishData.isSpinning = false;
       },
     });
   }
 
-  // Nemo grows a little when clicked (relative to his normal on-screen size),
-  // then shrinks back after 5 seconds. Clicking again restarts the 5 seconds.
-  private growNemo(sprite: Phaser.GameObjects.Image) {
-    const NEMO_GROW = 1.35;
-    const base = (sprite.getData('baseScale') as number | undefined) ?? sprite.scaleX;
-    sprite.setData('baseScale', base);
-    (sprite.getData('shrinkTimer') as Phaser.Time.TimerEvent | undefined)?.remove();
-    this.tweens.add({ targets: sprite, scale: base * NEMO_GROW, duration: 250, ease: 'Back.easeOut' });
-    sprite.setData(
-      'shrinkTimer',
-      this.time.delayedCall(5000, () => {
-        this.tweens.add({ targets: sprite, scale: base, duration: 400, ease: 'Sine.easeInOut' });
-        sprite.setData('shrinkTimer', undefined);
-      })
-    );
-  }
-
-  public triggerNemoInteract() {
-    if (this.currentRoomId !== 'lake' || bridge.stateRef.current.isNemoGuidedHome) return;
-    const nemoX = 1140;
-    const nemoY = 245;
-    sounds.playBubble();
-
-    if (!bridge.stateRef.current.hasInteractedWithMarlin) {
-      this.showSpeechBubble(nemoX, nemoY - 45, [
-        { text: "What's Nemo doing here?", color: '#bae6fd' },
-        { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
-      ]);
-    } else {
-      bridge.stateRef.current.openNemoModal();
-    }
-  }
-
-  public triggerMarlinInteract() {
-    if (this.currentRoomId !== 'reefs') return;
-    const reefX = this.canvasW / 2 + 250;
-    const reefY = 270;
-
-    if (bridge.stateRef.current.isNemoGuidedHome) {
-      if (this.nemoObj) this.triggerNemoLoop(this.nemoObj as any);
-      this.showSpeechBubble(reefX, reefY - 56, [
-        { text: 'Marlin: "Thank you for bringing Nemo home!"', color: '#fed7aa' },
-        { text: 'Nemo: "Just keep swimming"', color: '#fde68a', italic: true },
-      ]);
-    } else {
-      sounds.playBubble();
-      bridge.stateRef.current.setHasInteractedWithMarlin(true);
-      this.showSpeechBubble(reefX, reefY - 56, [
-        { text: 'Marlin: "I\'m searching for my son, have you seen him?"', color: '#fed7aa' },
-      ]);
-    }
-  }
-
-  private spawnReefBubble(x: number, y: number) {
+  private spawnWaterBubble(x: number, y: number) {
     const bubble = this.add.circle(x, y, Phaser.Math.Between(3, 6), 0xbae6fd, 0.85)
       .setStrokeStyle(1, 0xffffff, 0.9);
     bubble.setDepth(55);
@@ -4510,7 +4814,7 @@ export function createGardenscapesWorldScene(
     this.stopRetiredFarmerFloat();
 
     const farmer = this.retiredFarmerSprite;
-    const targetX = this.grandmaPorchPos.x - 44;
+    const targetX = this.grandmaPorchPos.x + 44;
     const targetY = this.grandmaPorchPos.y + 4;
 
     farmer.setTexture('old_farmer');
@@ -4548,7 +4852,7 @@ export function createGardenscapesWorldScene(
           2500
         );
 
-        // Beat 2: Grandma Evelyn responds + floating cookie/heart
+        // Beat 2: Grandma Evelyn responds
         const t2 = this.time.delayedCall(2600, () => {
           if (!farmer.scene || this.currentRoomId !== 'town') return;
           this.showSpeechBubble(
@@ -4560,21 +4864,6 @@ export function createGardenscapesWorldScene(
             ],
             2600
           );
-          const treatPop = this.add.text(
-            (targetX + this.grandmaPorchPos.x) / 2,
-            targetY - 54,
-            '🍪❤️',
-            { fontSize: '18px' }
-          ).setOrigin(0.5);
-          this.worldContainer.add(treatPop);
-          this.tweens.add({
-            targets: treatPop,
-            y: treatPop.y - 28,
-            alpha: 0,
-            duration: 1800,
-            ease: 'Sine.easeOut',
-            onComplete: () => treatPop.destroy(),
-          });
         });
         this.roomTimers.push(t2);
 
@@ -4628,6 +4917,11 @@ export function createGardenscapesWorldScene(
   }
 
   update(time: number, delta: number) {
+    const perfNow = typeof performance !== 'undefined' ? performance.now() : time;
+    const rawElapsedSec =
+      this.lastUpdatePerfTime > 0 ? (perfNow - this.lastUpdatePerfTime) / 1000 : (delta || 16.67) / 1000;
+    this.lastUpdatePerfTime = perfNow;
+
     if (this.isTransitioning) return;
 
     // Freeze all player movement whenever any modal, overlay, or speech bubble pop-up is open
@@ -4639,6 +4933,11 @@ export function createGardenscapesWorldScene(
       }
       if (this.playerSprite && !this.mushroomJumpTween && !this.isShivering) {
         this.playerSprite.angle = 0;
+      }
+      for (const npc of this.activeTownNpcs) {
+        if (npc.sprite && npc.sprite.scene) {
+          npc.sprite.angle = 0;
+        }
       }
       if (this.currentSpeechBubble && this.speechBubbleFollowTarget) {
         this.currentSpeechBubble.x = this.speechBubbleFollowTarget.x;
@@ -4695,7 +4994,8 @@ export function createGardenscapesWorldScene(
       if (this.cursors.down?.isDown) vy += 1;
     }
 
-    const dt = delta ? Math.min(delta / 1000, 0.05) : 0.016;
+    // Use unsmoothed wall-clock elapsed time so Phaser's focus cooldown / delta smoothing never slows initial movement
+    const dt = rawElapsedSec > 0 ? Math.min(rawElapsedSec, 0.12) : 0.016;
 
     // Check if sprite is on Tundra Glacial Ice Patch
     const isOnIce =
@@ -4808,6 +5108,12 @@ export function createGardenscapesWorldScene(
 
     if (newX !== prevX || newY !== prevY) {
       this.player.setPosition(newX, newY);
+    }
+    if (this.currentRoomId === 'town') {
+      this.player.setDepth(42 + (newY / this.canvasH) * 10);
+      this.updateTownWalkingNpcs(time, dt);
+    } else if (this.player.depth !== 50) {
+      this.player.setDepth(50);
     }
     if (this.playerBody) {
       this.playerBody.reset(newX, newY);
@@ -4939,24 +5245,21 @@ export function createGardenscapesWorldScene(
     }
 
     // ===============================================================
-    // 🐠 REEF & LAKE CLOWNFISH SWIMMING EASTER EGG
+    // 🐟 LAKE GENERIC FISH SWIMMING & BUBBLES
     // ===============================================================
-    if ((this.currentRoomId === 'reefs' || this.currentRoomId === 'lake') && this.nemoObj) {
-      const nemo = this.nemoObj;
-      if (!nemo.isSpinning) {
-        const t = time * 0.0016;
-        nemo.container.x = nemo.baseX + Math.sin(t) * 44;
-        nemo.container.y = nemo.baseY + Math.sin(t * 2) * 16;
-        nemo.sprite.flipX = Math.cos(t) > 0;
-        nemo.sprite.angle = Math.sin(time * 0.012) * 6;
-        if ((nemo as any).nemoSprite) {
-          (nemo as any).nemoSprite.flipX = Math.cos(t) > 0;
-          (nemo as any).nemoSprite.angle = Math.sin(time * 0.012 + 0.5) * 8;
-        }
+    if (this.currentRoomId === 'lake' && this.lakeFishObj) {
+      const fish = this.lakeFishObj;
+      const t = time * 0.0016;
+      fish.container.x = fish.baseX + Math.sin(t) * 44;
+      fish.container.y = fish.baseY + Math.sin(t * 2) * 16;
+      fish.rippleContainer.setPosition(fish.container.x, fish.container.y + 18);
+      if (!fish.isSpinning) {
+        fish.sprite.flipX = Math.cos(t) > 0;
+        fish.sprite.angle = Math.sin(time * 0.012) * 6;
       }
-      if (time >= this.nextNemoBubbleTime) {
-        this.spawnReefBubble(nemo.container.x, nemo.container.y - 10);
-        this.nextNemoBubbleTime = time + Phaser.Math.Between(800, 1600);
+      if (time >= this.nextFishBubbleTime) {
+        this.spawnWaterBubble(fish.container.x, fish.container.y - 10);
+        this.nextFishBubbleTime = time + Phaser.Math.Between(800, 1600);
       }
     }
 
@@ -4964,23 +5267,6 @@ export function createGardenscapesWorldScene(
     if (this.currentSpeechBubble && this.speechBubbleFollowTarget) {
       this.currentSpeechBubble.x = this.speechBubbleFollowTarget.x;
       this.currentSpeechBubble.y = this.speechBubbleFollowTarget.y + this.speechBubbleFollowOffsetY;
-    }
-
-    // Proximity hover prompt for Marlin in Coral Reefs (fades in when near, disappears when speech active)
-    if (this.currentRoomId === 'reefs' && this.marlinHoverPrompt) {
-      const marlinPos = this.nemoObj ? this.nemoObj.container : { x: this.canvasW / 2 + 250, y: 270 };
-      this.marlinHoverPrompt.x = marlinPos.x;
-      this.marlinHoverPrompt.y = marlinPos.y - 48;
-      const distToMarlin = Phaser.Math.Distance.Between(this.player.x, this.player.y, marlinPos.x, marlinPos.y);
-      const shouldShow = distToMarlin < 140 && !this.currentSpeechBubble;
-      const targetAlpha = shouldShow ? 1 : 0;
-      if (this.marlinHoverPrompt.alpha !== targetAlpha) {
-        const nextAlpha = Phaser.Math.Linear(this.marlinHoverPrompt.alpha, targetAlpha, 0.15);
-        this.marlinHoverPrompt.setAlpha(nextAlpha);
-        if (Math.abs(this.marlinHoverPrompt.alpha - targetAlpha) < 0.05) {
-          this.marlinHoverPrompt.setAlpha(targetAlpha);
-        }
-      }
     }
 
     // Keep idle "..." speech bubbles attached to NPCs and hidden while speaking
@@ -5075,12 +5361,13 @@ export function createGardenscapesWorldScene(
 
     // Proximity to hotspots for interactive prompt display
     let nearest: Hotspot | null = null;
-    let minDistance = 75;
+    let nearestDist = Infinity;
 
     for (const hs of this.currentHotspots) {
       const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, hs.x, hs.y);
-      if (dist < minDistance) {
-        minDistance = dist;
+      const radius = hs.type === 'farmer_consult' ? 120 : 75;
+      if (dist < radius && dist < nearestDist) {
+        nearestDist = dist;
         nearest = hs;
       }
     }
@@ -5094,7 +5381,7 @@ export function createGardenscapesWorldScene(
 
     // Update screen-space position so the popup tracks the portal during camera movement.
     // Only push to React state when the rounded-pixel position actually changes (avoids 60fps re-renders).
-    if (nearest) {
+    if (nearest && nearest.type !== 'town_building') {
       const cam = this.cameras.main;
       const canvasEl = this.game?.canvas;
       const containerEl = bridge.getContainerElement();
@@ -5127,6 +5414,15 @@ export function createGardenscapesWorldScene(
 
   public broadcastNpcScreenPositions(force: boolean = false) {
     if (!this.game?.canvas || typeof window === 'undefined') return;
+    const s = bridge.stateRef.current;
+    if (
+      !force &&
+      s.activeTownBuilding !== 'grandma' &&
+      !s.isFarmerIntroOpen &&
+      !s.isFarmerConsultOpen
+    ) {
+      return;
+    }
     const cam = this.cameras.main;
     const rect = this.game.canvas.getBoundingClientRect();
     const toViewport = (worldX: number, worldY: number) => ({
@@ -5135,8 +5431,8 @@ export function createGardenscapesWorldScene(
     });
 
     if (this.currentRoomId === 'town') {
-      const gX = this.grandmaPersonSprite ? this.grandmaPersonSprite.x : 1126;
-      const gY = this.grandmaPersonSprite ? this.grandmaPersonSprite.y - 82 : 273;
+      const gX = this.grandmaPersonSprite ? this.grandmaPersonSprite.x : this.grandmaPorchPos.x;
+      const gY = this.grandmaPersonSprite ? this.grandmaPersonSprite.y - 82 : this.grandmaPorchPos.y - 82;
       const gPos = toViewport(gX, gY);
       const prevG = (this as any)._lastGrandmaViewPos as { x: number; y: number } | null;
       if (force || !prevG || prevG.x !== gPos.x || prevG.y !== gPos.y) {

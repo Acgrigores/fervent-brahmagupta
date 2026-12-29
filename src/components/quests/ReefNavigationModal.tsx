@@ -16,9 +16,9 @@ import {
 } from 'lucide-react';
 
 const SETTINGS_OPTIONS = [
-  { id: 'school', label: 'School', icon: '🏫' },
-  { id: 'workplace', label: 'Workplace', icon: '🏢' },
-  { id: 'neighborhood', label: 'Neighborhood', icon: '🏘️' },
+  { id: 'school', label: 'School' },
+  { id: 'workplace', label: 'Workplace' },
+  { id: 'neighborhood', label: 'Neighborhood' },
 ];
 
 const THEME_OPTIONS = [
@@ -108,7 +108,6 @@ export default function ReefNavigationModal() {
         {/* Header */}
         <div className="flex items-center justify-between p-3.5 border-b-4 border-[#2e1005] bg-[#5c2c16] text-[#fffbeb]">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">🐢</span>
             <div>
               <h3 className="font-pixel-heading text-xs text-[#fde68a] tracking-wider">
                 SEA THEMED CAMPAIGN CHECKLIST
@@ -153,8 +152,7 @@ export default function ReefNavigationModal() {
                         : 'bg-[#fffbeb] border-[#d6c7a9] text-[#5c2c16] hover:border-[#5c2c16]'
                     }`}
                   >
-                    <div className="text-lg">{opt.icon}</div>
-                    <div className="text-[10.5px] mt-1">{opt.label}</div>
+                    <div className="text-[10.5px]">{opt.label}</div>
                   </button>
                 );
               })}

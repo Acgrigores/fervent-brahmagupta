@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useGameState, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG } from '@/context/GameStateContext';
+import { useGameState, CROP_SELL_PRICES, CROP_SEED_CATALOG, CROP_UPGRADE_CATALOG } from '@/context/GameStateContext';
 import { FARM_CROPS } from '@/data/animals';
 import { CropInventoryKey } from '@/types/game';
 import { sounds } from '@/utils/soundEffects';
@@ -14,12 +14,12 @@ const INVENTORY_CROPS: Array<{
   icon: string;
   usedAt: string;
 }> = [
-  { key: 'wheat', label: 'Wheat', price: 15, icon: '/assets/crops/produce_wheat.png', usedAt: 'Bakery, Diner & Red Barn' },
-  { key: 'corn', label: 'Sweet Corn', price: 12, icon: '/assets/crops/produce_corn.png', usedAt: 'Grocer, Diner & Red Barn' },
-  { key: 'apple', label: 'Oasis Apples', price: 16, icon: '/assets/crops/produce_apple.png', usedAt: 'Grocer, Diner & Red Barn' },
-  { key: 'coffee_beans', label: 'Coffee Beans', price: 18, icon: '/assets/crops/produce_coffee.png', usedAt: 'Coffee Shop, Red Barn & 2x Speed' },
-  { key: 'rice', label: 'Tidal Rice', price: 15, icon: '/assets/crops/produce_rice.png', usedAt: 'Grocer, Diner & Red Barn' },
-  { key: 'sunflower', label: 'Tundra Flowers', price: 13, icon: '/assets/crops/produce_tundra_flower.png', usedAt: 'Florist, Grocer, Diner & Red Barn' },
+  { key: 'wheat', label: 'Wheat', price: CROP_SELL_PRICES.wheat, icon: '/assets/crops/produce_wheat.png', usedAt: 'Bakery & Diner' },
+  { key: 'corn', label: 'Sweet Corn', price: CROP_SELL_PRICES.corn, icon: '/assets/crops/produce_corn.png', usedAt: 'Grocer & Diner' },
+  { key: 'apple', label: 'Oasis Apples', price: CROP_SELL_PRICES.apple, icon: '/assets/crops/produce_apple.png', usedAt: 'Grocer & Diner' },
+  { key: 'coffee_beans', label: 'Coffee Beans', price: CROP_SELL_PRICES.coffee_beans, icon: '/assets/crops/produce_coffee.png', usedAt: 'Coffee Shop' },
+  { key: 'rice', label: 'Tidal Rice', price: CROP_SELL_PRICES.rice, icon: '/assets/crops/produce_rice.png', usedAt: 'Grocer & Diner' },
+  { key: 'sunflower', label: 'Tundra Flowers', price: CROP_SELL_PRICES.sunflower, icon: '/assets/crops/produce_tundra_flower.png', usedAt: 'Florist, Grocer & Diner' },
 ];
 
 export default function InventoryModal() {
@@ -31,7 +31,6 @@ export default function InventoryModal() {
     ownedUpgrades,
     cropPlots,
     townMoney,
-    drinkCoffee,
     speedBoostUntil,
     openCropModal,
   } = useGameState();
@@ -58,7 +57,7 @@ export default function InventoryModal() {
                 FARMER&apos;S INVENTORY
               </h3>
               <p className="text-[9.5px] text-[#fed7aa] mt-0.5">
-                Harvested produce &amp; seeds ready for Oakvale Town or Red Barn Market
+                Harvested produce &amp; seeds ready for Oakvale Town shops
               </p>
             </div>
           </div>
@@ -97,7 +96,7 @@ export default function InventoryModal() {
         <div className="p-4 bg-[#fcf6e8] space-y-4 overflow-y-auto flex-1">
           {speedBoostUntil && speedBoostUntil > Date.now() && (
             <div className="p-2.5 bg-[#fef08a] border-2 border-[#ca8a04] text-[#451a03] text-[10px] font-bold flex items-center justify-between">
-              <span>☕ Espresso Rush Active! You have 2x walking speed.</span>
+              <span>Espresso Rush Active! You have 2x walking speed.</span>
               <span>
                 {Math.ceil((speedBoostUntil - Date.now()) / 1000)}s left
               </span>
@@ -138,15 +137,6 @@ export default function InventoryModal() {
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {item.key === 'coffee_beans' && hasStock && (
-                        <button
-                          onClick={() => drinkCoffee(false)}
-                          className="px-2 py-1 border-2 bg-[#fef08a] hover:bg-[#fde047] border-[#92400e] text-[#451a03] text-[9px] font-bold cursor-pointer"
-                          title="Drink 1 Coffee for 2x walking speed for 2 minutes!"
-                        >
-                          ☕ Drink (2x Speed)
-                        </button>
-                      )}
                       <div
                         className={`px-2.5 py-1 border-2 text-xs font-bold ${
                           hasStock
@@ -197,7 +187,7 @@ export default function InventoryModal() {
           {/* Bayer Crop Upgrades & Harm Factor Status */}
           <div className="pt-2 border-t-2 border-[#ecd9ba]">
             <h4 className="text-[10px] font-bold text-[#5c2c16] uppercase tracking-wide mb-2 flex items-center gap-1.5">
-              <span>🔬 Bayer Crop Science Upgrades &amp; Harm Factors</span>
+              <span>Bayer Crop Science Upgrades &amp; Harm Factors</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {CROP_UPGRADE_CATALOG.map((upgrade) => {
@@ -219,8 +209,8 @@ export default function InventoryModal() {
                       <div className="font-bold truncate">{crop.produceName || crop.name}</div>
                       <div className="text-[8px] truncate">
                         {isUpgraded
-                          ? `✓ ${upgrade.shortUpgradeName} (2x Yield)`
-                          : `⚠️ ${upgrade.problemShort} (1x Yield)`}
+                          ? `${upgrade.shortUpgradeName} (2x Yield)`
+                          : `${upgrade.problemShort} (1x Yield)`}
                       </div>
                     </div>
                     <button
@@ -244,7 +234,7 @@ export default function InventoryModal() {
         {/* Footer */}
         <div className="p-3 border-t-2 border-[#5c2c16] bg-[#fffbf2] flex items-center justify-between gap-2">
           <span className="text-[8.5px] text-[#78350f]">
-            Tip: Sell crops at the Red Barn or Oakvale Town shops!
+            Tip: Sell crops at the Oakvale Town shops!
           </span>
           <button
             onClick={() => {

@@ -1,0 +1,4 @@
+# Exclude local asset generation scripts and pitch deck artifacts from Vercel deployments
+scripts/
+*.pptx
+*.gs

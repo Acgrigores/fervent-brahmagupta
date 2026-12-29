@@ -22,9 +22,8 @@ import DesertAquiferModal from '@/components/quests/DesertAquiferModal';
 // Story & Crop Context Modals
 import GamePremiseModal from '@/components/popups/GamePremiseModal';
 import CropCrisisModal from '@/components/popups/CropCrisisModal';
-import NemoLostModal from '@/components/popups/NemoLostModal';
+import PipLostModal from '@/components/popups/PipLostModal';
 import TownBuildingModal from '@/components/town/TownBuildingModal';
-import BarnMarketModal from '@/components/popups/BarnMarketModal';
 import FarmerModal from '@/components/popups/FarmerModal';
 import InventoryModal from '@/components/popups/InventoryModal';
 import CharacterPickerModal from '@/components/popups/CharacterPickerModal';
@@ -54,9 +53,8 @@ export default function Home() {
           <QuestsDrawer />
           <GamePremiseModal />
           <CropCrisisModal />
-          <NemoLostModal />
+          <PipLostModal />
           <TownBuildingModal />
-          <BarnMarketModal />
           <FarmerModal />
           <InventoryModal />
           <CharacterPickerModal />

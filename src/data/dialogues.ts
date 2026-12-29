@@ -1,4 +1,5 @@
 import { TownBuildingId } from '@/types/game';
+import { CROP_SELL_PRICES, COFFEE_BEAN_PRICE, COFFEE_CUP_PRICE } from '@/context/gameStateDefaults';
 
 /**
  * ============================================================================
@@ -16,25 +17,25 @@ import { TownBuildingId } from '@/types/game';
  */
 
 export const GRANDMA_DIALOGUES: string[] = [
-  "Oh, hello dearie! It's so lovely to see a friendly face in Oakvale. Look how quiet our little street has been—not a single warm loaf in Pierre's bakery window yet.",
-  "I still remember when the aroma of fresh prairie-wheat bread and roasted Canopy coffee drifted down Main Street every morning. Everyone used to gather by the fountain!",
-  "Oh! I almost forgot—I baked one last batch of oatmeal cookies with the very last bit of flour in my pantry. Would you like one, sweetheart?",
-  "Whenever the shops have fresh wheat, coffee beans, corn, apples, and flowers again, Oakvale will be bustling like old times!",
+  "Oh, hello darling! It's so lovely to see a young, friendly face in Honeybrook! Our little street has been so quiet today. Pierre hasn’t set out any warm loaves at his bakery for the day yet.",
+  "I still remember when the aroma of freshly baked bread and roasted Canopy coffee wafted down Main Street every morning. Everyone would gather by the fountain and share heartwarming stories.",
+  "Oh, I almost forgot! I baked a warm batch of oatmeal cookies with the last of my flour. Would you like to take some with you, sweetheart?",
+  "Our shops have been missing fresh wheat, coffee beans, corn, apples, and flowers for weeks. Once our townspeople can buy these crops again, the warm spirit of Honeybrook will be restored! Oh also, I think you dropped this!",
 ];
 
 export const GRANDMA_FARMER_CRUSH_DIALOGUES: string[] = [
-  "Oh my... have you seen Barnaby lounging by the pool in those sunglasses? *blushes* Not that I've been peeking out my porch window or anything, dearie!",
-  "Between you and me, I baked an extra tray of oatmeal cookies just in case Barnaby wanders over from the pool... Oh, listen to me rambling like a schoolgirl!",
+  "Oh my... have you seen Barnaby lounging by the pool in those sunglasses and overalls? *blushes* Do you think he’s seen my new hairstyle?",
+  "Can you keep a secret? I saved an extra tray of oatmeal cookies for Barnaby just in case he comes to visit from the pool... Oh, look at me blushing like a schoolgirl!",
 ];
 
 export const FARMER_INTRO_DIALOGUES: string[] = [
-  "Howdy, neighbor! I've tended this Central Eco-Farm for forty years, but lately I can't get any of my crops to grow anymore. Something's wrong in all the surrounding biomes.",
-  "I'm retiring to relax by the pool in Oakvale Town, and I'm giving the whole farm to you! Restore the biomes to revive the crops, sell harvest in town, and buy new seeds at Farm Supply.",
+    "Hey there, neighbor! I've been running this farm for forty years, but lately the crops won’t flourish anymore. Something has gone wrong in all the biomes.",
+    "I've decided to retire and relax by the pool in Honeybrook, and I'm giving the whole farm to you! Restore the biomes to save the crops, sell harvest in town, and buy new seeds at the Farm Supply shop. The town of Honeybrook is counting on you!",
   "Keep an eye out: every crop has TWO harm factors—its biome crisis AND a real farming challenge like depleted uncycled soil or wind lodging that makes yields suboptimal. Ask me by the town pool anytime and I'll tell you which Bayer upgrade to buy at Farm Supply!",
 ];
 
 export const FARMER_CONSULT_GREETING =
-  "Ah, nothing beats retiring by the pool! What's on your mind, neighbor?";
+  "Ah, retirement is wonderful! There's no place in the world I'd rather be. What's on your mind, neighbor?";
 
 export interface ShopDialogueEntry {
   shopkeeperName: string;
@@ -50,49 +51,49 @@ export const SHOP_DIALOGUES: Record<ShopBuildingId, ShopDialogueEntry> = {
     shopkeeperName: 'Baker Pierre',
     shopkeeperRole: 'Master Boulanger',
     shopkeeperEmpty:
-      'Bonjour! Look at my poor bakery—every shelf is empty and the oven is cold. Bring me Prairie Wheat and I’ll bake fresh bread for $15 a sheaf!',
+      `Bonjour, mon ami! Look at my poor bakery. Every shelf is empty, and the townspeople are so hungry. Bring me Prairie Wheat and I’ll bake fresh bread for $${CROP_SELL_PRICES.wheat} a basket!`,
     shopkeeperStocked:
-      'Magnifique! We have {count} golden loaves on the shelves! Care to bake more Prairie Wheat?',
+      'Magnifique! We have {count} golden loaves on the shelves. Now I can feed the hungry townspeople! Merci, mon ami!',
   },
   coffee_shop: {
     shopkeeperName: 'Barista Maya',
     shopkeeperRole: 'Head Roaster',
     shopkeeperEmpty:
-      'My espresso hopper is completely empty! Supply Canopy Coffee Beans for $18 a bag—or drink a fresh cup for 2x walking speed for 2 minutes!',
+      `Hi, friend! I’m so glad to see you, and I really need your help. I’ve run out of espresso beans, and I only have a few cups of coffee left to give out! Supply Canopy Coffee Beans for $${COFFEE_BEAN_PRICE} a bag or buy a fresh cup of coffee for $${COFFEE_CUP_PRICE} to get 2x walking speed for 2 minutes!`,
     shopkeeperStocked:
-      'Look at those full bean racks—we’ve brewed {count} cups for Oakvale! Want to brew more or drink a cup for 2x speed?',
+      `Wow, I can make so much coffee now! Thanks, friend! I knew I could count on you. We’ve brewed {count} cups for Honeybrook! Want to brew more beans (+$${COFFEE_BEAN_PRICE}) or buy a cup of coffee ($${COFFEE_CUP_PRICE}) for 2x speed for 2 minutes?`,
   },
   grocer: {
     shopkeeperName: 'Grocer Arthur',
     shopkeeperRole: 'Market Keeper',
     shopkeeperEmpty:
-      'Every produce crate in my store is bare! Bring Sweet Corn, Oasis Apples, or Sunflowers to fill the bins!',
+      'Oh darling, thank goodness you’re here! I just sold the last of my produce, and I have none left to give out. This is a disaster! The townspeople are so hungry! Bring Sweet Corn, Oasis Apples, Tidal Rice, or Tundraflowers to fill the bins!',
     shopkeeperStocked:
-      'We’ve stocked {count} fresh produce crates! Have more harvest to share?',
+      'Wow darling, you’re the best! We’ve stocked {count} fresh produce crates! Have more harvest to share?',
   },
   diner: {
     shopkeeperName: 'Chef Rosie',
     shopkeeperRole: 'Diner Cook',
     shopkeeperEmpty:
-      'My counter has zero plates of food! Sell me Corn, Apples, Wheat, or Sunflowers so I can fire up the grill!',
+      'Hi there, sweetie pie! I have had to turn so many hungry souls away because I’ve got no supplies left! Sell me Wheat, Corn, Apples, Rice, or Tundraflowers so I can feed these hungry customers!',
     shopkeeperStocked:
-      'Order up! We’ve served {count} hot diner meals today!',
+      'Ah, thank you for the supplies, sweetie pie! We’ve served {count} hot diner meals today! The customers are calling you a hero!',
   },
   florist: {
     shopkeeperName: 'Florist Flora',
     shopkeeperRole: 'Master Florist',
     shopkeeperEmpty:
-      'Every vase in my conservatory is empty! Bring me Giant Sunflowers and I’ll pay $16 per bouquet!',
+      `Hey, buttercup! I could really use your help. All my vases are standing empty. I have no fresh flowers left! Bring me Tundraflowers and I’ll pay you $${CROP_SELL_PRICES.sunflower} per bouquet!`,
     shopkeeperStocked:
-      'Look how bright the shop is with {count} sunflower bouquets arranged!',
+      'My shop is blossoming with color thanks to you! Look how bright the shop is with {count} bouquets arranged! You really are the best, buttercup!',
   },
-  farm_supply: {
+  farm_supply: { 
     shopkeeperName: 'Shopkeeper Hank',
     shopkeeperRole: 'Seed & Bayer Agronomy Merchant',
     shopkeeperEmpty:
-      'Howdy! You have ${cash} in Town Cash. I stock seeds for new plots AND Bayer Crop Science upgrades to cure on-farm harm factors and double your harvest yields!',
+      'Howdy, cupcake! You have ${cash}. I stock seeds for new plots AND Bayer Crop Science upgrades to cure on-farm harm factors and double your harvest yields!',
     shopkeeperStocked:
-      'Howdy! You have ${cash} in Town Cash. Browse our Crop Seeds or pick up Bayer Crop Science upgrades to solve suboptimal yields and double production!',
+      'Howdy, cupcake! You have ${cash}. Browse our Crop Seeds or pick up Bayer Crop Science upgrades to solve suboptimal yields and double production!',
   },
 };
 
