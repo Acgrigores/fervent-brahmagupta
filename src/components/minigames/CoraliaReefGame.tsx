@@ -673,7 +673,7 @@ export default function CoraliaReefGame({ animal, isHappy, quest, onClose, onSta
             )}
           </div>
         ) : (
-          <div className="flex-1 min-h-0 flex flex-col gap-2 bg-[#fcf6e8] p-2.5 overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col gap-2 bg-[#fcf6e8] p-2.5 overflow-hidden portrait:overflow-y-auto">
             {/* Coralia asks the question */}
             <div className="flex items-start gap-2 flex-shrink-0">
               <img src={avatar} alt={animal.name} className="w-10 h-10 flex-shrink-0" style={{ imageRendering: 'pixelated' }} />
@@ -699,7 +699,7 @@ export default function CoraliaReefGame({ animal, isHappy, quest, onClose, onSta
             </div>
 
             {/* Reef canvas: scales to fill the leftover space */}
-            <div ref={stageRef} className="flex-1 min-h-0 flex items-center justify-center">
+            <div ref={stageRef} className="flex-1 min-h-0 portrait:min-h-[165px] flex items-center justify-center">
               <div className="relative border-4 border-[#2e1005] shadow-[3px_3px_0px_#2e1005] select-none" style={{ width: canvasSize.w, height: canvasSize.h }}>
                 <canvas
                   ref={canvasRef}
@@ -754,7 +754,7 @@ export default function CoraliaReefGame({ animal, isHappy, quest, onClose, onSta
                       setDrag({ option: i, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false });
                     }}
                     disabled={mode !== 'asking'}
-                    className={`flex items-center gap-2 px-2 py-1.5 border-2 text-left shadow-[2px_2px_0px_#2e1005] touch-none cursor-grab active:cursor-grabbing disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`flex items-center gap-2 portrait:gap-1.5 px-2 py-1.5 portrait:px-1.5 portrait:py-1 border-2 text-left shadow-[2px_2px_0px_#2e1005] touch-none cursor-grab active:cursor-grabbing disabled:opacity-50 disabled:cursor-not-allowed ${
                       isSelected ? 'border-[#b45309] bg-[#fde68a]' : 'border-[#5c2c16] bg-[#fffbf2] hover:bg-[#fef3c7]'
                     }`}
                     aria-pressed={isSelected}
@@ -765,7 +765,7 @@ export default function CoraliaReefGame({ animal, isHappy, quest, onClose, onSta
                     ) : (
                       <span className="w-8 h-8 flex-shrink-0" style={{ background: color.base }} />
                     )}
-                    <span className="text-[10.5px] leading-snug">
+                    <span className="text-[10.5px] portrait:text-[9px] leading-snug">
                       <span className="block font-bold text-[8.5px] opacity-70">{color.name} CORAL</span>
                       {opt}
                     </span>

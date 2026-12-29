@@ -110,8 +110,11 @@ export function createGardenscapesWorldScene(
   } | null = null;
   private nextPipBubbleTime: number = 0;
   private currentSpeechBubble: Phaser.GameObjects.Container | null = null;
+  private currentSpeechBubbleHalfW: number = 70;
+  private currentSpeechBubbleTail: Phaser.GameObjects.Triangle | null = null;
   private speechBubbleFollowTarget: { x: number; y: number } | null = null;
   private speechBubbleFollowOffsetY: number = -60;
+  private virtualDir: { x: number; y: number } = { x: 0, y: 0 };
   private koaHoverPrompt: Phaser.GameObjects.Container | null = null;
   private interactiveForestTrees: {
     container: Phaser.GameObjects.Container | Phaser.GameObjects.Image;
@@ -164,12 +167,29 @@ export function createGardenscapesWorldScene(
     }
   }
 
+  public setVirtualDirection(dx: number, dy: number) {
+    this.virtualDir = { x: dx, y: dy };
+  }
+
+  public suppressNextPathClick(ms: number = 350) {
+    if (this.time) {
+      this.ignorePathClickUntil = Math.max(this.ignorePathClickUntil, this.time.now + ms);
+    }
+  }
+
+  private isVerticalViewport(): boolean {
+    if (typeof window !== 'undefined') {
+      return window.innerHeight > window.innerWidth;
+    }
+    return this.scale.height > this.scale.width;
+  }
+
   preload() {
     preloadWorldAssets(this);
   }
 
   create() {
-    this.canvasW = this.scale.width || 1400;
+    this.canvasW = Math.max(1400, this.scale.width || 1400);
     this.canvasH = 750;
 
     this.physics.world.setBounds(0, 0, this.canvasW, this.canvasH);
@@ -205,6 +225,11 @@ export function createGardenscapesWorldScene(
     // Click-to-move along paths (supports multi-turn navigation, obstacle avoidance & path-snapping)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       sounds.initCtx();
+      const rawTouchEvent = pointer.event as TouchEvent | undefined;
+      if (rawTouchEvent?.touches && rawTouchEvent.touches.length >= 2) {
+        this.ignorePathClickUntil = this.time.now + 350;
+        return;
+      }
       if (this.isTransitioning) return;
       if (this.isMovementBlockedByPopup()) return;
       if (this.time.now < this.ignorePathClickUntil) return;
@@ -217,8 +242,9 @@ export function createGardenscapesWorldScene(
       const target = this.getClosestPointOnWalkablePath(clickX, clickY);
       const clickDistFromPath = Phaser.Math.Distance.Between(clickX, clickY, target.x, target.y);
 
-      // Allow clicks directly on path or within 95px (e.g. clicking animals, signs, or path edges)
-      if (clickDistFromPath <= 95) {
+      // Allow clicks directly on path or within 95px (wider snap radius in vertical phone mode where touch is primary)
+      const maxSnapDist = this.isVerticalViewport() ? 260 : 95;
+      if (clickDistFromPath <= maxSnapDist) {
         this.walkPlayerTo(clickX, clickY);
       }
     });
@@ -621,6 +647,7 @@ export function createGardenscapesWorldScene(
       this.currentSpeechBubble.destroy();
       this.currentSpeechBubble = null;
     }
+    this.currentSpeechBubbleTail = null;
     this.speechBubbleFollowTarget = null;
     this.koaHoverPrompt = null;
     this.retiringFarmerSprite = null;
@@ -4583,7 +4610,7 @@ export function createGardenscapesWorldScene(
   private spawnReefEasterEggs() {
     const w = this.canvasW;
 
-    const reefX = w / 2 + 250;
+    const reefX = this.isVerticalViewport() ? w / 2 + 108 : w / 2 + 250;
     const reefY = 270;
 
     // Sea anemone cluster on the coral seabed
@@ -4909,7 +4936,7 @@ export function createGardenscapesWorldScene(
 
   public triggerKoaInteract() {
     if (this.currentRoomId !== 'reefs') return;
-    const reefX = this.canvasW / 2 + 250;
+    const reefX = this.isVerticalViewport() ? this.canvasW / 2 + 108 : this.canvasW / 2 + 250;
     const reefY = 270;
 
     if (bridge.stateRef.current.isPipGuidedHome) {
@@ -4947,21 +4974,33 @@ export function createGardenscapesWorldScene(
     const bubbleCont = this.add.container(x, y);
     bubbleCont.setDepth(60);
 
+    const isVert = this.isVerticalViewport();
+    const camView = this.cameras.main.worldView;
+    const wrapWidth =
+      isVert && camView.width > 0
+        ? Math.min(250, Math.max(150, Math.floor(camView.width - 36)))
+        : 250;
+
     const label = this.add.text(0, 0, text, {
       fontSize: '10px',
       fontStyle: 'bold',
       fontFamily: '"Silkscreen", monospace',
       color: '#3b200d',
       align: 'center',
-      wordWrap: { width: 250 },
+      wordWrap: { width: wrapWidth },
     }).setOrigin(0.5);
 
     const padW = Math.max(84, label.width + 22);
     const padH = label.height + 16;
 
-    // Clamp horizontally so bubbles near farm edges never clip off-screen
+    // Clamp horizontally so bubbles near farm/camera edges never clip off-screen
     const halfW = padW / 2 + 12;
-    const clampedX = Phaser.Math.Clamp(x, halfW, Math.max(halfW, this.canvasW - halfW));
+    const minClampX = isVert && camView.width > 0 ? Math.max(halfW, camView.x + halfW) : halfW;
+    const maxClampX =
+      isVert && camView.width > 0
+        ? Math.max(minClampX, Math.min(this.canvasW - halfW, camView.right - halfW))
+        : Math.max(halfW, this.canvasW - halfW);
+    const clampedX = Phaser.Math.Clamp(x, minClampX, maxClampX);
     bubbleCont.x = clampedX;
 
     const bg = this.add.graphics();
@@ -5059,6 +5098,10 @@ export function createGardenscapesWorldScene(
     const textObjects: Phaser.GameObjects.Text[] = [];
     let maxW = 0;
     let totalH = 0;
+    const isVert = this.isVerticalViewport();
+    const camView = this.cameras.main.worldView;
+    const speechWrapW =
+      isVert && camView.width > 0 ? Math.max(150, Math.floor(camView.width - 36)) : undefined;
 
     lines.forEach((l, i) => {
       const txt = this.add.text(0, totalH, l.text, {
@@ -5069,6 +5112,8 @@ export function createGardenscapesWorldScene(
         stroke: '#140702',
         strokeThickness: 1.5,
         resolution: 3,
+        align: 'center',
+        ...(speechWrapW ? { wordWrap: { width: speechWrapW } } : {}),
         shadow: { offsetX: 0.5, offsetY: 0.8, color: '#140702', blur: 0, fill: true },
       }).setOrigin(0.5, 0);
 
@@ -5095,6 +5140,17 @@ export function createGardenscapesWorldScene(
       0, 7,
       0x1c1917
     );
+    this.currentSpeechBubbleHalfW = bubbleW / 2;
+    this.currentSpeechBubbleTail = tail;
+
+    if (isVert && camView.width > 0) {
+      const halfBW = bubbleW / 2 + 6;
+      const minBX = Math.max(halfBW, camView.x + halfBW);
+      const maxBX = Math.max(minBX, Math.min(this.canvasW - halfBW, camView.right - halfBW));
+      const clampedBX = Phaser.Math.Clamp(x, minBX, maxBX);
+      bubble.x = clampedBX;
+      tail.x = Phaser.Math.Clamp(x - clampedBX, -bubbleW / 2 + 12, bubbleW / 2 - 12);
+    }
 
     // Reposition texts centered in bubble
     let startY = -bubbleH + padY;
@@ -5322,6 +5378,7 @@ export function createGardenscapesWorldScene(
     if (this.isMovementBlockedByPopup()) {
       this.currentPathWaypoints = [];
       this.moveTarget = null;
+      this.virtualDir = { x: 0, y: 0 };
       if (this.playerBody) {
         this.playerBody.setVelocity(0, 0);
       }
@@ -5368,7 +5425,7 @@ export function createGardenscapesWorldScene(
     let vx = 0;
     let vy = 0;
 
-    // 1. Navigation uses ARROW KEYS ONLY (disabled while typing in inputs)
+    // 1. Navigation uses ARROW KEYS (or portrait touch D-pad) (disabled while typing in inputs)
     const isArrowDown =
       !isTypingInInput &&
       this.cursors &&
@@ -5376,16 +5433,23 @@ export function createGardenscapesWorldScene(
         this.cursors.right?.isDown ||
         this.cursors.up?.isDown ||
         this.cursors.down?.isDown);
+    const hasVirtualDir =
+      !isTypingInInput && (this.virtualDir.x !== 0 || this.virtualDir.y !== 0);
 
-    if (isArrowDown) {
-      // Arrow keys immediately override click waypoints
+    if (isArrowDown || hasVirtualDir) {
+      // Arrow keys / virtual D-pad immediately override click waypoints
       this.currentPathWaypoints = [];
       this.moveTarget = null;
 
-      if (this.cursors.left?.isDown) vx -= 1;
-      if (this.cursors.right?.isDown) vx += 1;
-      if (this.cursors.up?.isDown) vy -= 1;
-      if (this.cursors.down?.isDown) vy += 1;
+      if (isArrowDown) {
+        if (this.cursors.left?.isDown) vx -= 1;
+        if (this.cursors.right?.isDown) vx += 1;
+        if (this.cursors.up?.isDown) vy -= 1;
+        if (this.cursors.down?.isDown) vy += 1;
+      } else {
+        vx = this.virtualDir.x;
+        vy = this.virtualDir.y;
+      }
     }
 
     // Use unsmoothed wall-clock elapsed time so Phaser's focus cooldown / delta smoothing never slows initial movement
@@ -5416,7 +5480,7 @@ export function createGardenscapesWorldScene(
     const minBoundY = 20;
     const maxBoundY = this.canvasH - 8;
 
-    if (isArrowDown && (vx !== 0 || vy !== 0)) {
+    if ((isArrowDown || hasVirtualDir) && (vx !== 0 || vy !== 0)) {
       moveDirX = vx;
       const len = Math.hypot(vx, vy);
       const nvx = vx / len;
@@ -5734,13 +5798,31 @@ export function createGardenscapesWorldScene(
 
     // Keep active Phaser speech bubble attached to moving character if it has a follow target
     if (this.currentSpeechBubble && this.speechBubbleFollowTarget) {
-      this.currentSpeechBubble.x = this.speechBubbleFollowTarget.x;
+      const targetX = this.speechBubbleFollowTarget.x;
+      if (this.isVerticalViewport() && this.cameras.main.worldView.width > 0) {
+        const camView = this.cameras.main.worldView;
+        const halfBW = this.currentSpeechBubbleHalfW + 6;
+        const minBX = Math.max(halfBW, camView.x + halfBW);
+        const maxBX = Math.max(minBX, Math.min(this.canvasW - halfBW, camView.right - halfBW));
+        const clampedBX = Phaser.Math.Clamp(targetX, minBX, maxBX);
+        this.currentSpeechBubble.x = clampedBX;
+        if (this.currentSpeechBubbleTail && this.currentSpeechBubbleTail.scene) {
+          this.currentSpeechBubbleTail.x = Phaser.Math.Clamp(
+            targetX - clampedBX,
+            -this.currentSpeechBubbleHalfW + 12,
+            this.currentSpeechBubbleHalfW - 12
+          );
+        }
+      } else {
+        this.currentSpeechBubble.x = targetX;
+      }
       this.currentSpeechBubble.y = this.speechBubbleFollowTarget.y + this.speechBubbleFollowOffsetY;
     }
 
     // Proximity hover prompt for Koa in Coral Reefs (fades in when near, disappears when speech active)
     if (this.currentRoomId === 'reefs' && this.koaHoverPrompt) {
-      const koaPos = this.pipObj ? this.pipObj.container : { x: this.canvasW / 2 + 250, y: 270 };
+      const koaDefaultX = this.isVerticalViewport() ? this.canvasW / 2 + 108 : this.canvasW / 2 + 250;
+      const koaPos = this.pipObj ? this.pipObj.container : { x: koaDefaultX, y: 270 };
       this.koaHoverPrompt.x = koaPos.x;
       this.koaHoverPrompt.y = koaPos.y - 48;
       const distToKoa = Phaser.Math.Distance.Between(this.player.x, this.player.y, koaPos.x, koaPos.y);
@@ -5887,11 +5969,13 @@ export function createGardenscapesWorldScene(
       if (canvasEl && containerEl) {
         const cRect = canvasEl.getBoundingClientRect();
         const pRect = containerEl.getBoundingClientRect();
+        const scaleW = this.scale.width || this.canvasW;
+        const scaleH = this.scale.height || this.canvasH;
         screenX = Math.round(
-          cRect.left - pRect.left + (nearest.x - cam.worldView.x) * cam.zoom * (cRect.width / this.canvasW)
+          cRect.left - pRect.left + (nearest.x - cam.worldView.x) * cam.zoom * (cRect.width / scaleW)
         );
         screenY = Math.round(
-          cRect.top - pRect.top + (nearest.y - cam.worldView.y) * cam.zoom * (cRect.height / this.canvasH)
+          cRect.top - pRect.top + (nearest.y - cam.worldView.y) * cam.zoom * (cRect.height / scaleH)
         );
       }
       const prev = (this as any)._lastHotspotScreenPos as { x: number; y: number } | null;
@@ -5922,9 +6006,11 @@ export function createGardenscapesWorldScene(
     }
     const cam = this.cameras.main;
     const rect = this.game.canvas.getBoundingClientRect();
+    const scaleW = this.scale.width || this.canvasW;
+    const scaleH = this.scale.height || this.canvasH;
     const toViewport = (worldX: number, worldY: number) => ({
-      x: Math.round(rect.left + ((worldX - cam.worldView.x) * cam.zoom) * (rect.width / this.canvasW)),
-      y: Math.round(rect.top + ((worldY - cam.worldView.y) * cam.zoom) * (rect.height / this.canvasH)),
+      x: Math.round(rect.left + ((worldX - cam.worldView.x) * cam.zoom) * (rect.width / scaleW)),
+      y: Math.round(rect.top + ((worldY - cam.worldView.y) * cam.zoom) * (rect.height / scaleH)),
     });
 
     if (this.currentRoomId === 'town') {

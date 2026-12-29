@@ -27,11 +27,12 @@ import TownBuildingModal from '@/components/town/TownBuildingModal';
 import FarmerModal from '@/components/popups/FarmerModal';
 import InventoryModal from '@/components/popups/InventoryModal';
 import CharacterPickerModal from '@/components/popups/CharacterPickerModal';
+import CardboardVROverlay from '@/components/vr/CardboardVROverlay';
 
 export default function Home() {
   return (
     <GameStateProvider>
-      <main className="relative flex flex-col h-screen w-screen overflow-hidden bg-[#1c1917] text-stone-900 font-sans">
+      <main data-vr-main="true" className="relative flex flex-col h-screen portrait:h-[100dvh] w-screen portrait:max-w-[100vw] overflow-hidden bg-[#1c1917] text-stone-900 font-sans">
         {/* Top Navigation HUD with World Flourish Meter & Treasury */}
         <TopNavHUD />
 
@@ -41,6 +42,7 @@ export default function Home() {
           <NotificationToast />
 
         {/* Dialogue & Quest Modals Overlay */}
+          <div data-vr-modals="true" className="contents">
           <DialogueModal />
           <WildfireQuenchModal />
           <LakeRecyclingModal />
@@ -58,6 +60,7 @@ export default function Home() {
           <FarmerModal />
           <InventoryModal />
           <CharacterPickerModal />
+          </div>
         </div>
 
         {/* Bottom Dummy Ad Banner for Eco-Sponsorship */}
@@ -65,6 +68,7 @@ export default function Home() {
           <DummyAdBanner />
         </div>
       </main>
+      <CardboardVROverlay />
     </GameStateProvider>
   );
 }

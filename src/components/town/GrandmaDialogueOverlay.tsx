@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { getGrandmaDialogues } from '@/data/dialogues';
 import { sounds } from '@/utils/soundEffects';
@@ -24,12 +24,28 @@ export default function GrandmaDialogueOverlay({
   onTakeCookie,
   onClose,
 }: GrandmaDialogueOverlayProps) {
+  const [isPortrait, setIsPortrait] = useState(false);
+  useEffect(() => {
+    const check = () => setIsPortrait(window.innerHeight > window.innerWidth);
+    check();
+    window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', check);
+    return () => {
+      window.removeEventListener('resize', check);
+      window.removeEventListener('orientationchange', check);
+    };
+  }, []);
+
   const grandmaDialogues = getGrandmaDialogues(isBarnabyMode);
   const clampedStep = Math.min(grandmaDialogStep, grandmaDialogues.length - 1);
   const isLastStep = clampedStep >= grandmaDialogues.length - 1;
   const currentGrandmaLine = grandmaDialogues[clampedStep];
-  const clampedLeft = `clamp(185px, ${grandmaScreenPos.x}px, calc(100vw - 185px))`;
-  const clampedTop = `clamp(240px, calc(${grandmaScreenPos.y}px - 8px), calc(100vh - 24px))`;
+  const clampedLeft = isPortrait
+    ? `clamp(calc(min(92vw, 340px) / 2 + 8px), ${grandmaScreenPos.x}px, calc(100vw - min(92vw, 340px) / 2 - 8px))`
+    : `clamp(185px, ${grandmaScreenPos.x}px, calc(100vw - 185px))`;
+  const clampedTop = isPortrait
+    ? `clamp(260px, calc(${grandmaScreenPos.y}px - 8px), calc(100dvh - 68px))`
+    : `clamp(240px, calc(${grandmaScreenPos.y}px - 8px), calc(100vh - 24px))`;
 
   return (
     <div className="fixed inset-0 z-40 pointer-events-none font-pixel">
@@ -38,7 +54,7 @@ export default function GrandmaDialogueOverlay({
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         style={{ left: clampedLeft, top: clampedTop, transform: 'translate(-50%, -100%)' }}
-        className="pointer-events-auto fixed w-[340px] sm:w-[355px] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
+        className="pointer-events-auto fixed w-[340px] sm:w-[355px] portrait:w-[min(92vw,340px)] flex flex-col items-center animate-in fade-in zoom-in-95 duration-150"
       >
         <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[26px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
           <div className="absolute -top-3.5 left-5 px-3 py-0.5 rounded-full bg-[#7e22ce] text-[#fffbeb] border-2 border-[#3b200d] text-[9.5px] font-bold shadow-sm">

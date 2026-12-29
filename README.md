@@ -21,7 +21,7 @@ Every action in the game earns biome-specific conservation coins that translate 
 [ Frontend: React / Next.js 14 + Tailwind CSS ]
 ├── HTML5 Canvas Engine: Phaser 3 (Expansive 3200x2400 world, 7 biomes, character physics, ambient particles)
 ├── WebGL Shader & Filter Layer: Dynamic desaturation/ash filter (0%) → flourishing HDR greens & blooms (100%)
-└── DOM Overlays: Quests Drawer, Badges Showcase, Gemini 1.5 Flash Dialogue Modal, Mini-Map Radar, Dummy Ad Banner
+└── DOM Overlays: Quests Drawer, Gemini 1.5 Flash Dialogue Modal, Mini-Map Radar, Dummy Ad Banner
 │
 ▼ [ Backend / API Route: Next.js API Routes ]
 ├── LLM Orchestration: Gemini 1.5 Flash (Animal personas with streaming dialogue & conservation facts)

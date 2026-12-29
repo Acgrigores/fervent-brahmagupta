@@ -308,7 +308,7 @@ export default function MoSortingGame({ animal, isHappy, quest, onClose, onStart
             )}
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto bg-[#fcf6e8] p-3.5 space-y-3">
+          <div className="flex-1 overflow-y-auto bg-[#fcf6e8] p-3.5 portrait:p-2.5 space-y-3 portrait:space-y-2">
             {/* Mo's speech bubble */}
             <div className="flex items-start gap-3">
               <img src={avatar} alt={animal.name} className="w-14 h-14 flex-shrink-0" style={{ imageRendering: 'pixelated' }} />
@@ -329,8 +329,8 @@ export default function MoSortingGame({ animal, isHappy, quest, onClose, onStart
 
             {/* Item tray */}
             {!isFinished ? (
-              <div className="pixel-card p-2.5 bg-[#fefce8]">
-                <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 gap-1.5">
+              <div className="pixel-card p-2.5 portrait:p-1.5 bg-[#fefce8]">
+                <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 portrait:grid-cols-6 gap-1.5 portrait:gap-1">
                   {tray.map((item) => (
                     <button
                       key={item.id}
@@ -353,10 +353,10 @@ export default function MoSortingGame({ animal, isHappy, quest, onClose, onStart
                         src={itemImage(item.id)}
                         alt=""
                         draggable={false}
-                        className="w-12 h-12"
+                        className="w-12 h-12 portrait:w-8 portrait:h-8"
                         style={{ imageRendering: 'pixelated' }}
                       />
-                      <span className="text-[7.5px] leading-tight text-center mt-0.5">{item.name}</span>
+                      <span className="text-[7.5px] portrait:text-[6.5px] leading-tight text-center mt-0.5">{item.name}</span>
                     </button>
                   ))}
                 </div>
@@ -388,7 +388,7 @@ export default function MoSortingGame({ animal, isHappy, quest, onClose, onStart
                       e.preventDefault();
                       placeItem(e.dataTransfer.getData('text/plain'), bin.id);
                     }}
-                    className={`border-4 p-2 text-left flex flex-col min-h-[120px] shadow-[3px_3px_0px_#2e1005] transition-transform ${bin.classes} ${
+                    className={`border-4 p-2 portrait:p-1.5 text-left flex flex-col min-h-[120px] portrait:min-h-[92px] shadow-[3px_3px_0px_#2e1005] transition-transform ${bin.classes} ${
                       active || (selectedId && !isFinished) ? 'scale-[1.02]' : ''
                     } ${active ? 'ring-4 ring-[#fde68a]' : ''}`}
                   >

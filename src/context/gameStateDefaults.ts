@@ -4,7 +4,6 @@ import {
   AnimalId,
   CoinLedger,
   Quest,
-  Badge,
   ActionRecord,
   GameSettings,
   CropPlotState,
@@ -120,7 +119,6 @@ export interface GameStateContextType {
   totalMoneyRaised: number;
   donationPoolDollars: number;
   quests: Quest[];
-  badges: Badge[];
   actions: ActionRecord[];
   activeDialogueAnimal: AnimalId | null;
   openDialogue: (animalId: AnimalId) => void;
@@ -136,7 +134,7 @@ export interface GameStateContextType {
   updateSettings: (newSettings: Partial<GameSettings>) => void;
   isProfileOpen: boolean;
   setIsProfileOpen: (open: boolean) => void;
-  profileInitialTab: 'coins' | 'badges' | 'donations' | 'actions';
+  profileInitialTab: 'coins' | 'donations' | 'actions';
   openProfileOnDonations: () => void;
   isQuestsOpen: boolean;
   setIsQuestsOpen: (open: boolean) => void;

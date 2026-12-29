@@ -1,4 +1,4 @@
-import { AnimalId, AnimalInfo, BiomeId, FarmCropBiome, Badge, Quest, CropInfo, CharityOrg } from '@/types/game';
+import { AnimalId, AnimalInfo, BiomeId, FarmCropBiome, Quest, CropInfo, CharityOrg } from '@/types/game';
 
 export const BIOMES_INFO: Record<BiomeId, {
   name: string;
@@ -545,81 +545,6 @@ export const INITIAL_QUESTS: Quest[] = [
     completed: false,
     actionType: 'desert_aquifer',
     icon: 'solar',
-  },
-];
-
-export const INITIAL_BADGES: Badge[] = [
-  {
-    id: 'badge_ash_cleared',
-    title: 'Water Guardian',
-    description: 'Signed the water conservation pledge to prevent droughts and safeguard agricultural watersheds.',
-    icon: 'droplets',
-    biome: 'clearing',
-    unlocked: false,
-    rarity: 'Common',
-  },
-  {
-    id: 'badge_canopy_shield',
-    title: 'Canopy Sentinel',
-    description: 'Published the forest fire prevention campaign and advocated for old-growth biodiversity.',
-    icon: 'canopy',
-    biome: 'forest',
-    unlocked: false,
-    rarity: 'Rare',
-  },
-  {
-    id: 'badge_clear_waters',
-    title: 'Marsh Guardian',
-    description: 'Mastered watershed circular recycling and cleared plastic hazards from the lagoon.',
-    icon: 'water',
-    biome: 'lake',
-    unlocked: false,
-    rarity: 'Rare',
-  },
-  {
-    id: 'badge_ice_protector',
-    title: 'Arctic Sovereign',
-    description: 'Delivered the petition to decommission the coal plant and safeguard sea ice floes.',
-    icon: 'ice',
-    biome: 'tundra',
-    unlocked: false,
-    rarity: 'Epic',
-  },
-  {
-    id: 'badge_smart_farmer',
-    title: 'Sow Good Master',
-    description: 'Harnessed Bayer Smart Farming techniques to feed communities while nurturing monarch corridors.',
-    icon: 'farming',
-    biome: 'grasslands',
-    unlocked: false,
-    rarity: 'Legendary',
-  },
-  {
-    id: 'badge_reef_navigator',
-    title: 'Oceanic Navigator',
-    description: 'Successfully redirected maritime shipping traffic around fragile hawksbill coral nurseries.',
-    icon: 'marine',
-    biome: 'reefs',
-    unlocked: false,
-    rarity: 'Epic',
-  },
-  {
-    id: 'badge_desert_oasis',
-    title: 'Oasis Wellspring Restorer',
-    description: 'Drilled solar artesian wells to quench droughts and revived the Sunfire Savanna Oasis for Zuri.',
-    icon: 'solar',
-    biome: 'desert',
-    unlocked: false,
-    rarity: 'Epic',
-  },
-  {
-    id: 'badge_world_flourish',
-    title: 'Earth Flourish Champion',
-    description: 'Achieved 100% restoration across all biomes, transforming ash destruction into an Eden of biodiversity.',
-    icon: 'earth',
-    biome: 'global',
-    unlocked: false,
-    rarity: 'Legendary',
   },
 ];
 

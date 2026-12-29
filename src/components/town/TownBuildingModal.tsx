@@ -836,28 +836,28 @@ export default function TownBuildingModal() {
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      className="fixed top-[48px] inset-x-0 bottom-0 z-30 bg-[#140702] flex flex-col select-none font-pixel overflow-hidden animate-in fade-in duration-150"
+      className="fixed top-[48px] inset-x-0 bottom-0 portrait:absolute portrait:inset-0 portrait:top-0 z-30 bg-[#140702] flex flex-col select-none font-pixel overflow-hidden animate-in fade-in duration-150"
     >
       {/* Top Interior Room Header Bar */}
-      <div className="bg-[#2e1005] border-b-4 border-[#140702] px-4 py-2 flex items-center justify-between text-[#fffbeb] z-[130]">
-        <div className="flex items-center gap-3">
+      <div className="bg-[#2e1005] border-b-4 border-[#140702] px-4 py-2 portrait:px-2.5 portrait:py-1.5 flex portrait:flex-wrap items-center justify-between portrait:gap-1.5 text-[#fffbeb] z-[130]">
+        <div className="flex items-center gap-3 portrait:gap-2 portrait:min-w-0 portrait:flex-1">
           <button
             onClick={() => {
               sounds.playClick();
               closeTownBuilding();
             }}
-            className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 bg-[#b45309] hover:bg-[#92400e] text-[#fffbeb] border-2 border-[#fde68a] text-[10px] font-bold shadow-md"
+            className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 portrait:px-2 portrait:py-1 bg-[#b45309] hover:bg-[#92400e] text-[#fffbeb] border-2 border-[#fde68a] text-[10px] portrait:text-[8.5px] font-bold shadow-md flex-shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#fde68a]" />
+            <ArrowLeft className="w-3.5 h-3.5 portrait:w-3 portrait:h-3 text-[#fde68a]" />
             <span>EXIT TO TOWN</span>
           </button>
 
-          <div>
-            <h2 className="text-xs sm:text-sm font-bold text-[#fde68a] tracking-wide flex items-center gap-2">
-              <img src={theme.emblemSrc} alt="" className="w-4 h-4 object-contain" />
-              <span>{theme.name}</span>
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm portrait:text-[9.5px] portrait:leading-tight font-bold text-[#fde68a] tracking-wide flex items-center gap-2 portrait:gap-1.5">
+              <img src={theme.emblemSrc} alt="" className="w-4 h-4 portrait:w-3.5 portrait:h-3.5 object-contain flex-shrink-0" />
+              <span className="portrait:truncate">{theme.name}</span>
             </h2>
-            <p className="text-[9px] text-[#fed7aa]">
+            <p className="text-[9px] text-[#fed7aa] portrait:hidden">
               Move with <strong className="text-[#fde68a]">WASD / Arrows</strong> or{' '}
               <strong className="text-[#fde68a]">Click Floor</strong> • Walk to the{' '}
               <strong className="text-[#86efac]">Exit Door</strong> to leave
@@ -865,23 +865,23 @@ export default function TownBuildingModal() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 portrait:gap-1.5 portrait:w-full portrait:justify-between">
           {shopId === 'farm_supply' ? (
             <button
               onClick={() => {
                 sounds.playClick();
                 setActiveSpeaker((prev) => (prev === 'shopkeeper' ? null : 'shopkeeper'));
               }}
-              className="px-3 py-1 bg-[#14532d] hover:bg-[#166534] border-2 border-[#86efac] text-[#bbf7d0] text-[10px] font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1 portrait:px-2 portrait:py-0.5 bg-[#14532d] hover:bg-[#166534] border-2 border-[#86efac] text-[#bbf7d0] text-[10px] portrait:text-[8.5px] font-bold flex items-center gap-1.5 cursor-pointer"
             >
-              <MessageCircle className="w-3.5 h-3.5 text-[#fde68a]" />
+              <MessageCircle className="w-3.5 h-3.5 portrait:w-3 portrait:h-3 text-[#fde68a]" />
               <span>
                 {activeSpeaker === 'shopkeeper' ? 'HIDE STORE CATALOG' : 'OPEN SEEDS & BAYER UPGRADES'}
               </span>
             </button>
           ) : (
             <div
-              className={`px-3 py-1 border-2 text-[10px] font-bold flex items-center gap-2 ${
+              className={`px-3 py-1 portrait:px-2 portrait:py-0.5 border-2 text-[10px] portrait:text-[8.5px] font-bold flex items-center gap-2 ${
                 isEmpty
                   ? 'bg-[#7f1d1d] border-[#fca5a5] text-[#fecaca]'
                   : 'bg-[#14532d] border-[#86efac] text-[#bbf7d0]'
@@ -894,7 +894,7 @@ export default function TownBuildingModal() {
               </span>
             </div>
           )}
-          <div className="px-3 py-1 bg-[#451a03] border-2 border-[#fde68a] text-[#86efac] text-[10px] font-bold">
+          <div className="px-3 py-1 portrait:px-2 portrait:py-0.5 bg-[#451a03] border-2 border-[#fde68a] text-[#86efac] text-[10px] portrait:text-[8.5px] font-bold">
             Cash: ${townMoney}
           </div>
         </div>
@@ -923,17 +923,17 @@ export default function TownBuildingModal() {
           }}
         >
           {/* Upper Wall Windows & Hanging Sign */}
-          <div className="flex-1 flex items-end justify-between px-10 sm:px-14 pb-0.5">
+          <div className="flex-1 flex items-end justify-between px-10 sm:px-14 portrait:px-2.5 pb-0.5">
             {/* Left Illustrated Window */}
             <img
               src="/assets/interiors/shop_window.png"
               alt="Shop Window"
-              className="w-24 h-28 sm:w-28 sm:h-32 object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.35)] translate-y-2"
+              className="w-24 h-28 sm:w-28 sm:h-32 portrait:w-14 portrait:h-16 object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.35)] translate-y-2 flex-shrink-0"
             />
 
             {/* Integrated Center Shop Crest */}
-            <div className="self-start mt-3 px-5 py-1.5 bg-[#2e1005]/90 border-2 border-[#fde68a] text-[#fde68a] text-[10px] font-bold tracking-widest shadow-lg flex items-center gap-2">
-              <img src={theme.emblemSrc} alt="" className="w-5 h-5 object-contain" />
+            <div className="self-start mt-3 portrait:mt-1.5 px-5 py-1.5 portrait:px-2 portrait:py-1 bg-[#2e1005]/90 border-2 border-[#fde68a] text-[#fde68a] text-[10px] portrait:text-[7.5px] font-bold tracking-widest portrait:tracking-normal shadow-lg flex items-center justify-center gap-2 portrait:gap-1 portrait:max-w-[58%] portrait:text-center portrait:leading-tight">
+              <img src={theme.emblemSrc} alt="" className="w-5 h-5 portrait:w-3.5 portrait:h-3.5 object-contain flex-shrink-0" />
               <span>{theme.name}</span>
             </div>
 
@@ -941,7 +941,7 @@ export default function TownBuildingModal() {
             <img
               src="/assets/interiors/shop_window.png"
               alt="Shop Window"
-              className="w-24 h-28 sm:w-28 sm:h-32 object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.35)] translate-y-2"
+              className="w-24 h-28 sm:w-28 sm:h-32 portrait:w-14 portrait:h-16 object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.35)] translate-y-2 flex-shrink-0"
             />
           </div>
 
@@ -1033,11 +1033,11 @@ export default function TownBuildingModal() {
               />
 
               {/* Generated Produce Items Displayed on the Counter / Shelf */}
-              <div className="absolute inset-x-2 top-[10%] h-[58%] flex items-center justify-around pointer-events-none">
+              <div className="absolute inset-x-2 portrait:inset-x-0.5 top-[10%] h-[58%] flex items-center justify-around pointer-events-none">
                 {fixture.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className={`w-7 h-7 sm:w-9 sm:h-9 rounded flex items-center justify-center ${
+                    className={`w-7 h-7 sm:w-9 sm:h-9 portrait:w-4 portrait:h-4 rounded flex items-center justify-center ${
                       item.active ? '' : 'opacity-25'
                     }`}
                   >
@@ -1045,7 +1045,7 @@ export default function TownBuildingModal() {
                       <img
                         src={item.src}
                         alt={item.alt}
-                        className="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]"
+                        className="w-7 h-7 sm:w-8 sm:h-8 portrait:w-4 portrait:h-4 object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]"
                       />
                     ) : (
                       <span className="text-[9px] text-[#3b200d] font-bold">•</span>
@@ -1055,7 +1055,7 @@ export default function TownBuildingModal() {
               </div>
 
               {/* Subtle Wood Plaque Label */}
-              <span className="absolute -bottom-2.5 px-2 py-0.5 rounded bg-[#2e1005]/90 border border-[#fde68a]/60 text-[7px] sm:text-[7.5px] font-bold text-[#fde68a] tracking-wide whitespace-nowrap pointer-events-none">
+              <span className="absolute -bottom-2.5 px-2 py-0.5 portrait:px-1 rounded bg-[#2e1005]/90 border border-[#fde68a]/60 text-[7px] sm:text-[7.5px] portrait:text-[5.5px] font-bold text-[#fde68a] tracking-wide whitespace-nowrap pointer-events-none">
                 {fixture.label}
               </span>
             </div>
@@ -1115,10 +1115,10 @@ export default function TownBuildingModal() {
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
-            className="absolute left-1/2 -translate-x-1/2 top-[5%] z-[120] w-[94%] max-w-[680px] max-h-[83%] flex flex-col bg-[#fffdf4] text-[#3b200d] rounded-[18px] border-[3px] border-[#5c2c16] shadow-[0_8px_0_rgba(46,16,5,0.45)] overflow-hidden animate-in zoom-in-95 duration-150"
+            className="absolute left-1/2 -translate-x-1/2 top-[5%] portrait:top-[2%] z-[120] w-[94%] max-w-[680px] max-h-[83%] portrait:max-h-[87%] flex flex-col bg-[#fffdf4] text-[#3b200d] rounded-[18px] border-[3px] border-[#5c2c16] shadow-[0_8px_0_rgba(46,16,5,0.45)] overflow-hidden animate-in zoom-in-95 duration-150"
           >
             {/* Shopkeeper Hank Header */}
-            <div className="px-4 py-3 bg-[#78350f] text-[#fffbeb] border-b-[3px] border-[#5c2c16] flex items-center justify-between gap-2">
+            <div className="px-4 py-3 portrait:px-2.5 portrait:py-2 bg-[#78350f] text-[#fffbeb] border-b-[3px] border-[#5c2c16] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={theme.personSprite}
@@ -1132,7 +1132,7 @@ export default function TownBuildingModal() {
                       Cash: ${townMoney}
                     </span>
                   </div>
-                  <p className="text-[9px] text-[#fed7aa] leading-snug mt-0.5 truncate">
+                  <p className="text-[9px] text-[#fed7aa] leading-snug mt-0.5 truncate portrait:whitespace-normal portrait:line-clamp-2">
                     &ldquo;{shopkeeperText}&rdquo;
                   </p>
                 </div>
@@ -1158,7 +1158,7 @@ export default function TownBuildingModal() {
                   sounds.playClick();
                   setFarmSupplyTab('upgrades');
                 }}
-                className={`py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 cursor-pointer border-r border-[#5c2c16] ${
+                className={`py-2 px-3 portrait:px-1.5 portrait:py-1.5 text-[10px] portrait:text-[8.5px] font-bold flex items-center justify-center gap-1.5 portrait:gap-1 cursor-pointer border-r border-[#5c2c16] ${
                   farmSupplyTab === 'upgrades'
                     ? 'bg-[#dcfce7] text-[#14532d] shadow-inner'
                     : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
@@ -1175,7 +1175,7 @@ export default function TownBuildingModal() {
                   sounds.playClick();
                   setFarmSupplyTab('seeds');
                 }}
-                className={`py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2 px-3 portrait:px-1.5 portrait:py-1.5 text-[10px] portrait:text-[8.5px] font-bold flex items-center justify-center gap-1.5 portrait:gap-1 cursor-pointer ${
                   farmSupplyTab === 'seeds'
                     ? 'bg-[#fef08a] text-[#451a03] shadow-inner'
                     : 'bg-[#f5e6c8] text-[#5c2c16] hover:bg-[#fef3c7]'
@@ -1355,7 +1355,7 @@ export default function TownBuildingModal() {
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
-            className="absolute left-1/2 -translate-x-1/2 top-[18%] z-[120] w-[315px] sm:w-[390px] flex flex-col items-center animate-in zoom-in-95 duration-150"
+            className="absolute left-1/2 -translate-x-1/2 top-[18%] portrait:top-[14%] z-[120] w-[315px] sm:w-[390px] portrait:w-[min(92%,320px)] flex flex-col items-center animate-in zoom-in-95 duration-150"
           >
             <div className="relative w-full bg-[#fffdf4] text-[#3b200d] rounded-[24px] border-[3px] border-[#5c2c16] px-5 pt-5 pb-4 shadow-[0_6px_0_rgba(62,26,6,0.32)]">
               <div
