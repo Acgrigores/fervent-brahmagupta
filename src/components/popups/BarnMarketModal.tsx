@@ -17,7 +17,7 @@ const BARN_CROP_PRICES: Array<{
   { key: 'apple', label: 'Oasis Apples', price: 16, icon: '/assets/crops/produce_apple.png' },
   { key: 'coffee_beans', label: 'Coffee Beans', price: 18, icon: '/assets/crops/produce_coffee.png' },
   { key: 'rice', label: 'Tidal Rice', price: 15, icon: '/assets/crops/produce_rice.png' },
-  { key: 'sunflower', label: 'Tundra Flowers', price: 13, icon: '/assets/crops/produce_sunflower.png' },
+  { key: 'sunflower', label: 'Tundra Flowers', price: 13, icon: '/assets/crops/produce_tundra_flower.png' },
 ];
 
 export default function BarnMarketModal() {
